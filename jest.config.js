@@ -9,6 +9,8 @@ module.exports = {
       '<rootDir>/node_modules/lucide-react-native/dist/cjs/lucide-react-native.js',
     '^@react-native-community/datetimepicker$':
       '<rootDir>/__tests__/__mocks__/dateTimePickerMock.js',
+    '^@notifee/react-native$':
+      '<rootDir>/__tests__/__mocks__/notifeeMock.js',
     '\\.(wav|mp3|png|jpg|jpeg|gif)$':
       '<rootDir>/__tests__/__mocks__/fileMock.js',
   },

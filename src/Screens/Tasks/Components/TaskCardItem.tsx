@@ -207,7 +207,11 @@ export const TaskCardItem: React.FC<TaskCardItemProps> = ({
       closeSwipe();
       return;
     }
-    handlePress();
+    if (onDetails) {
+      onDetails(task);
+    } else {
+      handlePress();
+    }
   };
 
   const animateChipScale = useCallback((anim: Animated.Value, toValue: number) => {

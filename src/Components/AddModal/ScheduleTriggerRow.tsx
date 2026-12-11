@@ -117,6 +117,7 @@ export const ScheduleTriggerRow: React.FC<ScheduleTriggerRowProps> = React.memo(
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
             style={styles.quickDateScroll}
             contentContainerStyle={styles.quickDateRow}
           >

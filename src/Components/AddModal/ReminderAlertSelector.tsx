@@ -299,7 +299,7 @@ export const ReminderAlertSelector: React.FC<ReminderAlertSelectorProps> = ({
         />
       </View>
 
-      {/* Urgent Alarm */}
+      {/* High Priority */}
       <View
         style={[
           styles.urgentAlarmCard,
@@ -335,14 +335,14 @@ export const ReminderAlertSelector: React.FC<ReminderAlertSelectorProps> = ({
                 ]}
                 numberOfLines={1}
               >
-                Urgent Alarm
+                High Priority
               </Text>
-              <Badge variant="red" size="sm" label="CRITICAL" />
+              <Badge variant="red" size="sm" label="PRIORITY" />
             </View>
             <Text style={styles.urgentSubtitle} numberOfLines={2}>
               {urgentAlarm
-                ? 'Time-sensitive alert (iOS Silent override requires Critical Alert entitlement)'
-                : 'Override Silent Mode & Ring aloud'}
+                ? 'Elevated alert priority on supported devices'
+                : 'Elevated alert priority (respects Silent Mode & Do Not Disturb)'}
             </Text>
           </View>
         </View>

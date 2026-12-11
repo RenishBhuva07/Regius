@@ -170,8 +170,23 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
   const [isTimeAnytime, setIsTimeAnytime] = useState<boolean>(false);
   const [selectedRecurrence, setSelectedRecurrence] =
     useState<TaskRecurrence>('none');
-  const [voiceNudgeEnabled, setVoiceNudgeEnabled] = useState<boolean>(true);
+  const [voiceNudgeEnabled, setVoiceNudgeEnabled] = useState<boolean>(false);
   const [titleInputHeight, setTitleInputHeight] = useState<number>(48);
+  const [androidKeyboardHeight, setAndroidKeyboardHeight] = useState(0);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const showSub = Keyboard.addListener('keyboardDidShow', e => {
+      setAndroidKeyboardHeight(e.endCoordinates?.height || 0);
+    });
+    const hideSub = Keyboard.addListener('keyboardDidHide', () => {
+      setAndroidKeyboardHeight(0);
+    });
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
 
   // Subtasks State
   const [subtasks, setSubtasks] = useState<SubtaskItem[]>([]);
@@ -220,7 +235,7 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
     setSelectedRecurrence('none');
     setDateValue(initialDateObj);
     setTimeValue(parseTimeStringToDate('10:00 AM', initialDateObj));
-    setVoiceNudgeEnabled(true);
+    setVoiceNudgeEnabled(false);
     setSubtasks([]);
     setNewSubtaskInput('');
     setTitleInputHeight(48);
@@ -303,7 +318,7 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
         setSelectedRecurrence(taskToEdit.recurrence || 'none');
         setDateValue(hydratedDateObj);
         setTimeValue(parseTimeStringToDate(editTime, hydratedDateObj));
-        setVoiceNudgeEnabled(taskToEdit.voiceNudge ?? true);
+        setVoiceNudgeEnabled(taskToEdit.voiceNudge ?? false);
         setSubtasks(
           taskToEdit.subtasks ? taskToEdit.subtasks.map(s => ({ ...s })) : [],
         );
@@ -475,7 +490,10 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
 
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.keyboardWrap}
+          style={[
+            styles.keyboardWrap,
+            androidKeyboardHeight > 0 && { paddingBottom: androidKeyboardHeight },
+          ]}
         >
           <Animated.ScrollView
             style={styles.scrollArea}

@@ -338,12 +338,11 @@ export function isTaskRelevantToday(
   const dueDate = resolveTaskDueDate(task, todayISO);
   if (dueDate === todayISO) return true;
   if (dueDate !== null && dueDate < todayISO && !task.done) return true;
-  if (
-    task.done &&
-    task.completedAt &&
-    task.completedAt.slice(0, 10) === todayISO
-  ) {
-    return true;
+  if (task.done && task.completedAt) {
+    const completedDate = new Date(task.completedAt);
+    if (!Number.isNaN(completedDate.getTime())) {
+      return toLocalISODate(completedDate) === todayISO;
+    }
   }
   return false;
 }

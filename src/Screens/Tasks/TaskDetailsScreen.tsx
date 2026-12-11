@@ -67,6 +67,7 @@ import { UnifiedSchedulePickerModal } from '../../Common/UnifiedSchedulePickerMo
 import AddTaskModal from '../../Components/AddTaskModal';
 import { KokoroTTSService } from '../../Services/Kokoro/KokoroTTSService';
 import { AudioPlayerService } from '../../Services/AudioPlayerService';
+import { AudioSessionCoordinator } from '../../Services/AudioSessionCoordinator';
 import { TaskDetailsBackgroundSvg } from './Components/TaskDetailsBackgroundSvg';
 import {
   toLocalISODate,
@@ -321,10 +322,15 @@ export const TaskDetailsScreen: React.FC = () => {
     if (isPlayingBriefing) {
       await KokoroTTSService.stop();
       await AudioPlayerService.stop();
+      AudioSessionCoordinator.release('task');
       setIsPlayingBriefing(false);
       return;
     }
 
+    AudioSessionCoordinator.acquire('task', () => {
+      KokoroTTSService.stop().catch(() => {});
+      setIsPlayingBriefing(false);
+    });
     setIsPlayingBriefing(true);
     const priorityText = task.priority
       ? `${task.priority} priority`
@@ -340,6 +346,7 @@ export const TaskDetailsScreen: React.FC = () => {
     const spokenText = `Task briefing: ${task.label}. Category: ${categoryTheme.label}. Marked as ${priorityText}, ${scheduleText}.`;
 
     const unsub = AudioPlayerService.onPlaybackFinished(() => {
+      AudioSessionCoordinator.release('task');
       if (sessionIdRef.current === currentSession) {
         setIsPlayingBriefing(false);
       }
@@ -351,11 +358,32 @@ export const TaskDetailsScreen: React.FC = () => {
     playbackUnsubRef.current = unsub;
 
     try {
-      await KokoroTTSService.speak(spokenText);
+      const spoke = await KokoroTTSService.speak(spokenText);
+      if (!spoke) {
+        AudioSessionCoordinator.release('task');
+        if (playbackUnsubRef.current) {
+          playbackUnsubRef.current();
+          playbackUnsubRef.current = null;
+        }
+        if (sessionIdRef.current === currentSession) {
+          setIsPlayingBriefing(false);
+        }
+        Toast.show({
+          type: 'info',
+          text1: 'Voice unavailable offline',
+          text2: spokenText,
+        });
+      }
     } catch {
+      AudioSessionCoordinator.release('task');
       if (sessionIdRef.current === currentSession) {
         setIsPlayingBriefing(false);
       }
+      Toast.show({
+        type: 'info',
+        text1: 'Voice unavailable offline',
+        text2: spokenText,
+      });
     }
   }, [task, isPlayingBriefing, categoryTheme.label, todayISO]);
 

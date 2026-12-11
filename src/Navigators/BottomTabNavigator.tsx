@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
+import Toast from 'react-native-toast-message';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Plus, House, CheckSquare, Bell, Flame } from 'lucide-react-native';
 
@@ -107,6 +108,11 @@ const CustomTabBar: React.FC<BottomTabBarProps> = ({ state, navigation }) => {
 
   const { openTaskModal, openReminderModal, openHabitModal } =
     useTaskReminder();
+  const {
+    hasNotificationPermission,
+    hasExactAlarmPermission,
+    openPermissionSheet,
+  } = useReminders();
   const { triggerWakeWord } = useVoiceWakeWord();
 
   const scaleAnims = React.useRef(
@@ -353,6 +359,19 @@ const CustomTabBar: React.FC<BottomTabBarProps> = ({ state, navigation }) => {
           closeSheet();
           openHabitModal();
         }}
+        alertStatusLabel={
+          !hasNotificationPermission
+            ? 'Notifications off · Fix'
+            : !hasExactAlarmPermission
+            ? 'Timing may be delayed · Fix'
+            : undefined
+        }
+        onPressAlertStatus={() => {
+          closeSheet();
+          openPermissionSheet(
+            hasNotificationPermission ? 'exact_alarm' : 'notifications',
+          );
+        }}
         bottomOffset={btnBottom + BTN_SIZE + BTN_RING + 14}
         onDismissed={() => setIsWrapperExpanded(false)}
       />
@@ -473,8 +492,15 @@ export default function BottomTabNavigator() {
         prefillDate={taskModalPrefill?.dueDate}
         prefillCategory={taskModalPrefill?.category}
         onCreateTask={taskData => {
-          addTask(taskData);
+          const created = addTask(taskData);
           closeTaskModal();
+          if (created) {
+            Toast.show({
+              type: 'success',
+              text1: 'Task Created',
+              text2: `"${created.label}" added to your tasks.`,
+            });
+          }
         }}
       />
 

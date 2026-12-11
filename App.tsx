@@ -8,10 +8,14 @@ import AppNavigator from './src/Navigators/AppNavigator';
 import { ThemeProvider, useTheme } from './src/Theme/ThemeContext';
 import { PremiumProvider } from './src/Context/PremiumContext';
 import { AuthProvider } from './src/Context/AuthContext';
-import { ReminderProvider } from './src/Context/ReminderContext';
+import {
+  ReminderProvider,
+  useReminders,
+} from './src/Context/ReminderContext';
 import { TaskReminderProvider } from './src/Context/TaskReminderContext';
 import { MilestoneProvider } from './src/Context/MilestoneContext';
 import { MilestoneFullScreenSheet } from './src/Screens/Milestones';
+import NotificationPermissionSheet from './src/Screens/Reminders/Components/NotificationPermissionSheet';
 import Toast from 'react-native-toast-message';
 import { toastConfig } from './src/Common/ToastConfig';
 import { Colors } from './src/Assets/StyleUtilities/Colors';
@@ -48,6 +52,30 @@ const ThemedToast: React.FC = () => {
   return <Toast config={toastConfig} topOffset={topOffset} />;
 };
 
+const ReminderPermissionOverlay: React.FC = () => {
+  const {
+    isPermissionSheetVisible,
+    permissionSheetMode,
+    hasExactAlarmPermission,
+    requestNotificationPermission,
+    openNotificationSettings,
+    openAlarmPermissionSettings,
+    dismissPermissionSheet,
+  } = useReminders();
+
+  return (
+    <NotificationPermissionSheet
+      visible={isPermissionSheetVisible}
+      mode={permissionSheetMode}
+      hasExactAlarmPermission={hasExactAlarmPermission}
+      onAllow={requestNotificationPermission}
+      onOpenNotificationSettings={openNotificationSettings}
+      onOpenAlarmSettings={openAlarmPermissionSettings}
+      onDismiss={dismissPermissionSheet}
+    />
+  );
+};
+
 function App() {
   useEffect(() => {
     LogBox.ignoreAllLogs(true);
@@ -64,6 +92,7 @@ function App() {
                   <ThemedStatusBar />
                   <AppNavigator />
                   <MilestoneFullScreenSheet />
+                  <ReminderPermissionOverlay />
                   <ThemedToast />
                 </SafeAreaProvider>
               </MilestoneProvider>

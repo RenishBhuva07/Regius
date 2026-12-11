@@ -50,6 +50,7 @@ import { Colors, withAlpha } from '../../Assets/StyleUtilities/Colors';
 import ResponsivePixels from '../../Assets/StyleUtilities/ResponsivePixels';
 import { useTheme } from '../../Theme/ThemeContext';
 import { useReminders } from '../../Context/ReminderContext';
+import { getReminderAlertStatus } from '../../Services/Reminders/ReminderService';
 import {
   format24hTo12h,
   getNextReminderDateISO,
@@ -70,6 +71,7 @@ import { MiniAcousticBars } from '../../Common/MiniAcousticBars';
 import AddReminderModal from '../../Components/AddReminderModal';
 import { KokoroTTSService } from '../../Services/Kokoro/KokoroTTSService';
 import { AudioPlayerService } from '../../Services/AudioPlayerService';
+import { AudioSessionCoordinator } from '../../Services/AudioSessionCoordinator';
 import { ReminderDetailsBackgroundSvg } from './Components/ReminderDetailsBackgroundSvg';
 
 export interface ReminderDetailsScreenRouteParams {
@@ -159,6 +161,8 @@ export const ReminderDetailsScreen: React.FC = () => {
   const {
     reminders,
     hasNotificationPermission,
+    hasExactAlarmPermission,
+    openPermissionSheet,
     toggleReminder,
     updateReminder,
     deleteReminder,
@@ -168,6 +172,17 @@ export const ReminderDetailsScreen: React.FC = () => {
   const reminder = useMemo(
     () => reminders.find(r => r.id === reminderId),
     [reminders, reminderId],
+  );
+
+  const alertStatus = useMemo(
+    () =>
+      reminder
+        ? getReminderAlertStatus(reminder, {
+            notificationsGranted: hasNotificationPermission,
+            exactAlarmGranted: hasExactAlarmPermission,
+          })
+        : null,
+    [reminder, hasNotificationPermission, hasExactAlarmPermission],
   );
 
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -287,10 +302,15 @@ export const ReminderDetailsScreen: React.FC = () => {
     if (isPlayingAlert) {
       await KokoroTTSService.stop();
       await AudioPlayerService.stop();
+      AudioSessionCoordinator.release('reminder');
       setIsPlayingAlert(false);
       return;
     }
 
+    AudioSessionCoordinator.acquire('reminder', () => {
+      KokoroTTSService.stop().catch(() => {});
+      setIsPlayingAlert(false);
+    });
     setIsPlayingAlert(true);
     const repeatText = reminder.repeat
       ? `Repeats ${reminder.repeat}`
@@ -302,6 +322,7 @@ export const ReminderDetailsScreen: React.FC = () => {
     const spokenText = `Reminder alert: ${reminder.title}. ${timeText}${dateText}. ${repeatText}.`;
 
     const unsub = AudioPlayerService.onPlaybackFinished(() => {
+      AudioSessionCoordinator.release('reminder');
       if (sessionIdRef.current === currentSession) {
         setIsPlayingAlert(false);
       }
@@ -313,11 +334,32 @@ export const ReminderDetailsScreen: React.FC = () => {
     playbackUnsubRef.current = unsub;
 
     try {
-      await KokoroTTSService.speak(spokenText);
+      const spoke = await KokoroTTSService.speak(spokenText);
+      if (!spoke) {
+        AudioSessionCoordinator.release('reminder');
+        if (playbackUnsubRef.current) {
+          playbackUnsubRef.current();
+          playbackUnsubRef.current = null;
+        }
+        if (sessionIdRef.current === currentSession) {
+          setIsPlayingAlert(false);
+        }
+        Toast.show({
+          type: 'info',
+          text1: 'Voice unavailable offline',
+          text2: spokenText,
+        });
+      }
     } catch {
+      AudioSessionCoordinator.release('reminder');
       if (sessionIdRef.current === currentSession) {
         setIsPlayingAlert(false);
       }
+      Toast.show({
+        type: 'info',
+        text1: 'Voice unavailable offline',
+        text2: spokenText,
+      });
     }
   }, [reminder, isPlayingAlert]);
 
@@ -518,46 +560,11 @@ export const ReminderDetailsScreen: React.FC = () => {
                       color={Colors.CategoryRedAccent}
                       strokeWidth={2.2}
                     />
-                    <Text style={styles.urgentChipText}>URGENT ALARM</Text>
+                    <Text style={styles.urgentChipText}>HIGH PRIORITY</Text>
                   </View>
                 )}
               </View>
             </View>
-          </View>
-
-          {nextOccurrenceLabel && (
-            <View style={styles.nextOccRow}>
-              <RotateCw
-                size={ResponsivePixels.size12}
-                color={Colors.LavenderPurple}
-                strokeWidth={2.2}
-              />
-              <Text
-                style={[styles.nextOccText, isDarkMode && styles.textMuted]}
-              >
-                Next occurrence: {nextOccurrenceLabel}
-              </Text>
-            </View>
-          )}
-
-          <View style={styles.notifStatusRow}>
-            <Badge
-              label={
-                reminder.done
-                  ? 'Completed'
-                  : hasNotificationPermission
-                  ? 'Notification scheduled'
-                  : 'Notification permission needed'
-              }
-              variant={
-                reminder.done
-                  ? 'green'
-                  : hasNotificationPermission
-                  ? 'purple'
-                  : 'orange'
-              }
-              size="sm"
-            />
           </View>
         </View>
 
@@ -846,7 +853,7 @@ export const ReminderDetailsScreen: React.FC = () => {
                     !reminder.urgentAlarm && isDarkMode && styles.textWhite,
                   ]}
                 >
-                  {reminder.urgentAlarm ? 'Urgent Loud Alarm' : 'Gentle Chime'}
+                  {reminder.urgentAlarm ? 'High Priority Alert' : 'Gentle Chime'}
                 </Text>
               </View>
             </View>
@@ -867,25 +874,36 @@ export const ReminderDetailsScreen: React.FC = () => {
             </View>
           )}
 
-          <View style={styles.notifStatusRow}>
-            <Badge
-              label={
-                reminder.done
-                  ? 'Completed'
-                  : hasNotificationPermission
-                  ? 'Notification scheduled'
-                  : 'Notification permission needed'
-              }
-              variant={
-                reminder.done
-                  ? 'green'
-                  : hasNotificationPermission
-                  ? 'purple'
-                  : 'orange'
-              }
-              size="sm"
-            />
-          </View>
+          {alertStatus && (
+            <View style={styles.notifStatusRow}>
+              {alertStatus.needsSettingsAction ? (
+                <TouchableOpacity
+                  activeOpacity={0.8}
+                  onPress={() =>
+                    openPermissionSheet(
+                      alertStatus.status === 'notifications_off'
+                        ? 'notifications'
+                        : 'exact_alarm',
+                    )
+                  }
+                  accessibilityRole="button"
+                  accessibilityLabel={`${alertStatus.label}. Tap to adjust settings`}
+                >
+                  <Badge
+                    label={`${alertStatus.label} · Fix`}
+                    variant={alertStatus.badgeVariant}
+                    size="sm"
+                  />
+                </TouchableOpacity>
+              ) : (
+                <Badge
+                  label={alertStatus.label}
+                  variant={alertStatus.badgeVariant}
+                  size="sm"
+                />
+              )}
+            </View>
+          )}
         </View>
 
         {/* Destructive Delete Button */}
@@ -996,11 +1014,6 @@ export const ReminderDetailsScreen: React.FC = () => {
         onUpdateReminder={(id, remData) => {
           updateReminder(id, remData);
           setIsEditModalOpen(false);
-          Toast.show({
-            type: 'success',
-            text1: 'Reminder Updated',
-            text2: 'Alert parameters successfully saved.',
-          });
         }}
         onDeleteReminder={id => {
           deleteReminder(id);

@@ -8,6 +8,7 @@ import React, {
   useRef,
   ReactNode,
 } from 'react';
+import { AppState, AppStateStatus } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Colors } from '../Assets/StyleUtilities/Colors';
 import { BadgeVariant } from '../Common/Badge';
@@ -35,9 +36,16 @@ import {
   resolveTaskDueDate,
   getNextOccurrenceISO,
 } from '../Utils/taskDateUtils';
+import {
+  deriveHabitState,
+  hydrateStoredHabit,
+  markHabitCheckedIn,
+  toggleHabitCheckIn,
+} from '../Utils/habitUtils';
 
 const TASKS_STORAGE_KEY = '@regius_tasks_v1';
 const TASK_CATEGORIES_STORAGE_KEY = '@regius_task_categories_v1';
+const HABITS_STORAGE_KEY = '@regius_habits_v1';
 
 export type TaskCategoryIconKey =
   | 'bag'
@@ -160,6 +168,9 @@ export interface HabitItem {
   completed: boolean;
   timeOfDay: string;
   accentColor: string;
+  completedDates?: string[];
+  notes?: string;
+  createdAt?: string;
 }
 
 export const INITIAL_HABITS: HabitItem[] = [
@@ -391,8 +402,10 @@ interface TaskReminderContextType {
     frequency?: string;
     timeOfDay?: string;
     accentColor?: string;
+    notes?: string;
   }) => HabitItem | null;
   toggleHabit: (id: string) => HabitItem | null;
+  completeHabit: (id: string) => HabitItem | null;
   updateHabit: (
     id: string,
     updates: Partial<Omit<HabitItem, 'id'>>,
@@ -404,7 +417,7 @@ interface TaskReminderContextType {
 }
 
 const TaskReminderContext = createContext<TaskReminderContextType>({
-  tasks: INITIAL_TASKS,
+  tasks: [],
   isTasksHydrated: false,
   addTask: () => null,
   toggleTask: () => null,
@@ -412,7 +425,7 @@ const TaskReminderContext = createContext<TaskReminderContextType>({
   deleteTask: () => {},
   rescheduleTask: () => null,
   rescheduleOverdueToToday: () => 0,
-  selectedTasks: new Set(['1']),
+  selectedTasks: new Set(),
   setSelectedTasks: () => {},
   selectAllTasks: () => {},
 
@@ -423,12 +436,12 @@ const TaskReminderContext = createContext<TaskReminderContextType>({
     Icon: cat.Icon || OfficeBagIcon,
   }),
 
-  reminders: INITIAL_REMINDERS,
+  reminders: [],
   addReminder: () => null,
   toggleReminder: () => null,
   updateReminder: () => null,
   deleteReminder: () => {},
-  selectedReminders: new Set(['2']),
+  selectedReminders: new Set(),
   setSelectedReminders: () => {},
   selectAllReminders: () => {},
 
@@ -441,9 +454,10 @@ const TaskReminderContext = createContext<TaskReminderContextType>({
   openReminderModal: () => {},
   closeReminderModal: () => {},
 
-  habits: INITIAL_HABITS,
+  habits: [],
   addHabit: () => null,
   toggleHabit: () => null,
+  completeHabit: () => null,
   updateHabit: () => null,
   deleteHabit: () => {},
   isHabitModalOpen: false,
@@ -454,14 +468,12 @@ const TaskReminderContext = createContext<TaskReminderContextType>({
 export const TaskReminderProvider: React.FC<{ children: ReactNode }> = ({
   children,
 }) => {
-  const [tasks, setTasks] = useState<Task[]>(INITIAL_TASKS);
+  const [tasks, setTasks] = useState<Task[]>([]);
   const [isTasksHydrated, setIsTasksHydrated] = useState(false);
   const [customCategories, setCustomCategories] = useState<TaskCategoryItem[]>(
     [],
   );
-  const [selectedTasks, setSelectedTasks] = useState<Set<string>>(
-    new Set(['1']),
-  );
+  const [selectedTasks, setSelectedTasks] = useState<Set<string>>(new Set());
 
   const {
     reminders,
@@ -475,7 +487,7 @@ export const TaskReminderProvider: React.FC<{ children: ReactNode }> = ({
     completeAllReminders,
   } = useReminders();
   const [selectedReminders, setSelectedReminders] = useState<Set<string>>(
-    new Set(['2']),
+    new Set(),
   );
 
   const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
@@ -488,13 +500,15 @@ export const TaskReminderProvider: React.FC<{ children: ReactNode }> = ({
     let mounted = true;
     const hydrate = async () => {
       try {
-        const [storedTasksRaw, storedCatsRaw] = await Promise.all([
-          AsyncStorage.getItem(TASKS_STORAGE_KEY),
-          AsyncStorage.getItem(TASK_CATEGORIES_STORAGE_KEY),
-        ]);
+        const [storedTasksRaw, storedCatsRaw, storedHabitsRaw] =
+          await Promise.all([
+            AsyncStorage.getItem(TASKS_STORAGE_KEY),
+            AsyncStorage.getItem(TASK_CATEGORIES_STORAGE_KEY),
+            AsyncStorage.getItem(HABITS_STORAGE_KEY),
+          ]);
         if (!mounted) return;
 
-        if (storedTasksRaw) {
+        if (storedTasksRaw !== null) {
           const parsed = JSON.parse(storedTasksRaw);
           if (Array.isArray(parsed)) {
             const hydrated = parsed.map(hydrateStoredTask);
@@ -505,7 +519,7 @@ export const TaskReminderProvider: React.FC<{ children: ReactNode }> = ({
           }
         }
 
-        if (storedCatsRaw) {
+        if (storedCatsRaw !== null) {
           const parsedCats: StoredCustomCategory[] = JSON.parse(storedCatsRaw);
           if (Array.isArray(parsedCats)) {
             setCustomCategories(
@@ -517,8 +531,23 @@ export const TaskReminderProvider: React.FC<{ children: ReactNode }> = ({
             );
           }
         }
+
+        if (storedHabitsRaw !== null) {
+          const parsedHabits = JSON.parse(storedHabitsRaw);
+          if (Array.isArray(parsedHabits)) {
+            const todayISO = toLocalISODate();
+            setHabits(
+              parsedHabits
+                .filter(
+                  (item): item is Partial<HabitItem> & { id: string; title: string } =>
+                    Boolean(item && typeof item.id === 'string' && typeof item.title === 'string'),
+                )
+                .map(item => hydrateStoredHabit<HabitItem>(item, todayISO)),
+            );
+          }
+        }
       } catch {
-        // Fallback silently to initial seed data if storage is unavailable
+        // Leave default empty state if storage is unavailable
       } finally {
         if (mounted) {
           hasHydratedRef.current = true;
@@ -638,7 +667,7 @@ export const TaskReminderProvider: React.FC<{ children: ReactNode }> = ({
       dueTime: resolvedDueTime,
       recurrence: data.recurrence || 'none',
       subtasks: data.subtasks,
-      voiceNudge: data.voiceNudge ?? true,
+      voiceNudge: data.voiceNudge ?? false,
       createdAt: new Date().toISOString(),
       completedAt: null,
     };
@@ -852,70 +881,161 @@ export const TaskReminderProvider: React.FC<{ children: ReactNode }> = ({
   }, []);
 
   // Habits state and handlers
-  const [habits, setHabits] = useState<HabitItem[]>(INITIAL_HABITS);
+  const [habits, setHabits] = useState<HabitItem[]>([]);
   const [isHabitModalOpen, setIsHabitModalOpen] = useState(false);
+  const habitsRef = useRef<HabitItem[]>(habits);
+  habitsRef.current = habits;
 
-  const addHabit = (data: {
+  useEffect(() => {
+    if (!hasHydratedRef.current) return;
+    AsyncStorage.setItem(HABITS_STORAGE_KEY, JSON.stringify(habits)).catch(
+      () => {},
+    );
+  }, [habits]);
+
+  const refreshHabitsForDate = useCallback(() => {
+    const todayISO = toLocalISODate();
+    setHabits(prev => {
+      let changed = false;
+      const next = prev.map(h => {
+        const derived = deriveHabitState(h, todayISO);
+        if (
+          derived.completed !== h.completed ||
+          derived.streak !== h.streak
+        ) {
+          changed = true;
+        }
+        return derived;
+      });
+      return changed ? next : prev;
+    });
+  }, []);
+
+  useEffect(() => {
+    const sub = AppState?.addEventListener?.(
+      'change',
+      (nextState: AppStateStatus) => {
+        if (nextState === 'active' && hasHydratedRef.current) {
+          refreshHabitsForDate();
+        }
+      },
+    );
+
+    let midnightTimer: ReturnType<typeof setTimeout> | null = null;
+    const scheduleMidnightRefresh = () => {
+      const now = new Date();
+      const nextMidnight = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate() + 1,
+        0,
+        0,
+        1,
+      );
+      const delayMs = Math.max(nextMidnight.getTime() - now.getTime(), 1000);
+      midnightTimer = setTimeout(() => {
+        if (hasHydratedRef.current) {
+          refreshHabitsForDate();
+        }
+        scheduleMidnightRefresh();
+      }, delayMs);
+    };
+    scheduleMidnightRefresh();
+
+    return () => {
+      sub?.remove?.();
+      if (midnightTimer) clearTimeout(midnightTimer);
+    };
+  }, [refreshHabitsForDate]);
+
+  const addHabit = useCallback((data: {
     title: string;
     category?: 'morning' | 'mindful' | 'evening';
     frequency?: string;
     timeOfDay?: string;
     accentColor?: string;
+    notes?: string;
   }): HabitItem | null => {
     if (!data.title.trim()) return null;
     const newHabit: HabitItem = {
       id: `habit-${Date.now()}`,
       title: data.title.trim(),
       category: data.category || 'morning',
-      streak: 1,
+      streak: 0,
       frequency: data.frequency || 'Daily',
       completed: false,
+      completedDates: [],
       timeOfDay: data.timeOfDay || '08:00 AM',
       accentColor: data.accentColor || Colors.HabitForestSage,
+      notes: data.notes?.trim() || undefined,
+      createdAt: new Date().toISOString(),
     };
-    setHabits(prev => [newHabit, ...prev]);
+    const nextList = [newHabit, ...habitsRef.current];
+    habitsRef.current = nextList;
+    setHabits(nextList);
     return newHabit;
-  };
+  }, []);
 
-  const toggleHabit = (id: string): HabitItem | null => {
+  const toggleHabit = useCallback((id: string): HabitItem | null => {
+    const todayISO = toLocalISODate();
     let updatedHabit: HabitItem | null = null;
-    setHabits(prev =>
-      prev.map(h => {
-        if (h.id === id) {
-          const next = !h.completed;
-          updatedHabit = {
-            ...h,
-            completed: next,
-            streak: next ? h.streak + 1 : Math.max(h.streak - 1, 0),
-          };
-          return updatedHabit;
-        }
-        return h;
-      }),
-    );
+    const nextList = habitsRef.current.map(h => {
+      if (h.id === id) {
+        updatedHabit = toggleHabitCheckIn(h, todayISO);
+        return updatedHabit;
+      }
+      return h;
+    });
+    habitsRef.current = nextList;
+    setHabits(nextList);
     return updatedHabit;
-  };
+  }, []);
 
-  const updateHabit = (
+  const completeHabit = useCallback((id: string): HabitItem | null => {
+    const todayISO = toLocalISODate();
+    let updatedHabit: HabitItem | null = null;
+    const nextList = habitsRef.current.map(h => {
+      if (h.id === id) {
+        updatedHabit = markHabitCheckedIn(h, todayISO);
+        return updatedHabit;
+      }
+      return h;
+    });
+    habitsRef.current = nextList;
+    setHabits(nextList);
+    return updatedHabit;
+  }, []);
+
+  const updateHabit = useCallback((
     id: string,
     updates: Partial<Omit<HabitItem, 'id'>>,
   ): HabitItem | null => {
+    const todayISO = toLocalISODate();
     let updated: HabitItem | null = null;
-    setHabits(prev =>
-      prev.map(h => {
-        if (h.id === id) {
-          updated = { ...h, ...updates };
-          return updated;
-        }
-        return h;
-      }),
-    );
+    const nextList = habitsRef.current.map(h => {
+      if (h.id === id) {
+        updated = deriveHabitState(
+          {
+            ...h,
+            ...updates,
+            completedDates: updates.completedDates ?? h.completedDates ?? [],
+          },
+          todayISO,
+        );
+        return updated;
+      }
+      return h;
+    });
+    habitsRef.current = nextList;
+    setHabits(nextList);
     return updated;
-  };
+  }, []);
 
-  const deleteHabit = (id: string) => {
-    setHabits(prev => prev.filter(h => h.id !== id));
-  };
+  const deleteHabit = useCallback((id: string) => {
+    const nextList = habitsRef.current.filter(h => h.id !== id);
+    habitsRef.current = nextList;
+    setHabits(nextList);
+  }, []);
 
   const openHabitModal = () => setIsHabitModalOpen(true);
   const closeHabitModal = () => setIsHabitModalOpen(false);
@@ -958,6 +1078,7 @@ export const TaskReminderProvider: React.FC<{ children: ReactNode }> = ({
       habits,
       addHabit,
       toggleHabit,
+      completeHabit,
       updateHabit,
       deleteHabit,
       isHabitModalOpen,
@@ -992,6 +1113,11 @@ export const TaskReminderProvider: React.FC<{ children: ReactNode }> = ({
       openReminderModal,
       closeReminderModal,
       habits,
+      addHabit,
+      toggleHabit,
+      completeHabit,
+      updateHabit,
+      deleteHabit,
       isHabitModalOpen,
     ],
   );

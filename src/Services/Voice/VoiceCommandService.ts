@@ -355,10 +355,10 @@ export const VoiceCommandService = {
             const habitToToggle =
               matchingHabits.find(h => !h.completed) || matchingHabits[0];
             if (!habitToToggle.completed) {
-              const toggled = ctx.toggleHabit(habitToToggle.id) as
-                | HabitItem
-                | undefined;
-              loggedHabit = toggled || habitToToggle;
+              const completed = ctx.completeHabit
+                ? (ctx.completeHabit(habitToToggle.id) as HabitItem | undefined)
+                : (ctx.toggleHabit(habitToToggle.id) as HabitItem | undefined);
+              loggedHabit = completed || habitToToggle;
             } else {
               loggedHabit = habitToToggle;
             }
@@ -370,7 +370,11 @@ export const VoiceCommandService = {
               frequency: 'Daily',
             }) as HabitItem | undefined;
             if (loggedHabit) {
-              ctx.toggleHabit(loggedHabit.id);
+              loggedHabit =
+                (ctx.completeHabit
+                  ? (ctx.completeHabit(loggedHabit.id) as HabitItem | undefined)
+                  : (ctx.toggleHabit(loggedHabit.id) as HabitItem | undefined)) ||
+                loggedHabit;
             }
           }
 

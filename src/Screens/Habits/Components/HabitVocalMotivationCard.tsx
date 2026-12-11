@@ -248,12 +248,12 @@ export const HabitVocalMotivationCard: React.FC<HabitVocalMotivationCardProps> =
       const spokenScript = useMemo(() => {
         const cat = (category || '').toLowerCase();
         if (cat === 'morning') {
-          return `“Dawn activation secured. Sia will chime at ${timeOfDay} to ignite your ${habitTitle.toLowerCase()} ritual, anchoring dopamine focus for peak daily execution.”`;
+          return `“Dawn activation ready for your ${habitTitle.toLowerCase()} ritual around ${timeOfDay}, anchoring focus for daily execution.”`;
         }
         if (cat === 'evening') {
-          return `“Twilight reflection active. Sia will nudge your ${habitTitle.toLowerCase()} ritual at ${timeOfDay}, clearing cognitive clutter to pre-align tomorrow’s victories.”`;
+          return `“Twilight reflection ready for your ${habitTitle.toLowerCase()} ritual around ${timeOfDay}, clearing cognitive clutter for tomorrow.”`;
         }
-        return `“Mindful stoic alignment. Sia channels undivided presence at ${timeOfDay} for your ${habitTitle.toLowerCase()} routine, safeguarding mental equilibrium.”`;
+        return `“Mindful alignment ready for your ${habitTitle.toLowerCase()} routine around ${timeOfDay}, safeguarding mental equilibrium.”`;
       }, [category, habitTitle, timeOfDay]);
 
       const pulseAnim = useRef(new Animated.Value(1)).current;

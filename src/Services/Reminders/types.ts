@@ -14,6 +14,12 @@ export type ReminderStatus =
 
 export type RemindBefore = 0 | 5 | 15 | 60 | 1440;
 
+export type ReminderScheduleStatus =
+  | 'scheduled_exact'
+  | 'scheduled_inexact'
+  | 'notifications_off'
+  | 'not_scheduled';
+
 export interface Reminder {
   id: string;
   title: string;
@@ -39,6 +45,10 @@ export interface Reminder {
   snoozedUntil?: string | null;
 
   notificationId?: string;
+  snoozeNotificationId?: string | null;
+  seriesId?: string;
+  nextOccurrenceId?: string | null;
+  scheduleStatus?: ReminderScheduleStatus;
   remindBeforeMinutes: RemindBefore;
   remindBefore?: string;
   urgentAlarm: boolean;
@@ -47,6 +57,7 @@ export interface Reminder {
   color?: string;
 
   createdAt: string;
+  updatedAt?: string;
   completedAt?: string | null;
 }
 

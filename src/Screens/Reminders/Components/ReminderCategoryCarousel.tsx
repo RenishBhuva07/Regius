@@ -12,13 +12,84 @@ import { Typography } from '../../../Theme/Typographys';
 import { Fonts } from '../../../Theme/fonts';
 import { SVGS } from '../../../Assets/Images';
 import ResponsivePixels from '../../../Assets/StyleUtilities/ResponsivePixels';
-import { Reminder } from '../../../Context/ReminderContext';
+import {
+  Reminder,
+  ReminderCategoryItem,
+  DEFAULT_REMINDER_CATEGORIES,
+} from '../../../Context/ReminderContext';
 import { CircularProgress } from '../../../Common/CircularProgress';
 import { OfficeBagIcon } from '../../../Common/EmblemIcons';
 import { Colors, withAlpha } from '../../../Assets/StyleUtilities/Colors';
 import { useAppTheme } from '../../../Theme/useAppTheme';
 
-export interface ReminderCategoryItem {
+const ALL_CATEGORY_ITEM: ReminderCategoryCardItem = {
+  id: 'all',
+  label: 'All',
+  bgColor: Colors.CreamSurfaceAlt,
+  borderColor: Colors.RingBorder,
+  shadowColor: Colors.MidnightCharcoal,
+  Icon: Sparkles,
+  accentColor: Colors.MidnightCharcoal,
+  trackColor: Colors.RingBorder,
+  progressColor: Colors.MidnightCharcoal,
+  textColor: Colors.MidnightCharcoal,
+};
+
+function toCarouselCategoryItem(
+  cat: ReminderCategoryItem,
+): ReminderCategoryCardItem {
+  if (cat.id === 'daily') {
+    return {
+      ...cat,
+      shadowColor: Colors.AccentYellow,
+      Icon: SVGS.FloatHeart,
+      trackColor: Colors.WorkLightBorder,
+      progressColor: Colors.WorkTextAccent,
+      textColor: Colors.WorkTextAccent,
+    };
+  }
+  if (cat.id === 'work') {
+    return {
+      ...cat,
+      shadowColor: Colors.LavenderPurple,
+      Icon: OfficeBagIcon,
+      trackColor: Colors.MindfulLightBorder,
+      progressColor: Colors.MindfulTextAccent,
+      textColor: Colors.MindfulTextAccent,
+    };
+  }
+  if (cat.id === 'health') {
+    return {
+      ...cat,
+      shadowColor: Colors.AccentGreen,
+      Icon: SVGS.FloatPicture,
+      trackColor: Colors.WellnessLightBorder,
+      progressColor: Colors.GreenGracious,
+      textColor: Colors.GreenGracious,
+    };
+  }
+  if (cat.id === 'events') {
+    return {
+      ...cat,
+      bgColor: Colors.EventIconBgLight,
+      borderColor: Colors.EventLightBorder,
+      shadowColor: Colors.AccentAmber,
+      Icon: CalendarCheck,
+      accentColor: Colors.AccentAmber,
+      trackColor: Colors.EventLightBorder,
+      progressColor: Colors.EventTextAccent,
+      textColor: Colors.EventTextAccent,
+    };
+  }
+  return {
+    ...cat,
+    trackColor: withAlpha(cat.accentColor, 0.24),
+    progressColor: cat.accentColor,
+    textColor: cat.checkColor || cat.accentColor,
+  };
+}
+
+interface ReminderCategoryCardItem {
   id: string;
   label: string;
   bgColor: string;
@@ -31,71 +102,9 @@ export interface ReminderCategoryItem {
   textColor: string;
 }
 
-const CATEGORY_ITEMS: ReminderCategoryItem[] = [
-  {
-    id: 'all',
-    label: 'All',
-    bgColor: Colors.CreamSurfaceAlt,
-    borderColor: Colors.RingBorder,
-    shadowColor: Colors.MidnightCharcoal,
-    Icon: Sparkles,
-    accentColor: Colors.MidnightCharcoal,
-    trackColor: Colors.RingBorder,
-    progressColor: Colors.MidnightCharcoal,
-    textColor: Colors.MidnightCharcoal,
-  },
-  {
-    id: 'daily',
-    label: 'Daily',
-    bgColor: Colors.WorkLightBg,
-    borderColor: Colors.WorkLightBorder,
-    shadowColor: Colors.AccentYellow,
-    Icon: SVGS.FloatHeart,
-    accentColor: Colors.TaskGoldVivid,
-    trackColor: Colors.WorkLightBorder,
-    progressColor: Colors.WorkTextAccent,
-    textColor: Colors.WorkTextAccent,
-  },
-  {
-    id: 'work',
-    label: 'Work',
-    bgColor: Colors.MindfulLightBg,
-    borderColor: Colors.MindfulLightBorder,
-    shadowColor: Colors.LavenderPurple,
-    Icon: OfficeBagIcon,
-    accentColor: Colors.LavenderPurple,
-    trackColor: Colors.MindfulLightBorder,
-    progressColor: Colors.MindfulTextAccent,
-    textColor: Colors.MindfulTextAccent,
-  },
-  {
-    id: 'health',
-    label: 'Health',
-    bgColor: Colors.WellnessLightBg,
-    borderColor: Colors.WellnessLightBorder,
-    shadowColor: Colors.AccentGreen,
-    Icon: SVGS.FloatPicture,
-    accentColor: Colors.AccentGreen,
-    trackColor: Colors.WellnessLightBorder,
-    progressColor: Colors.GreenGracious,
-    textColor: Colors.GreenGracious,
-  },
-  {
-    id: 'events',
-    label: 'Events',
-    bgColor: Colors.EventIconBgLight,
-    borderColor: Colors.EventLightBorder,
-    shadowColor: Colors.AccentAmber,
-    Icon: CalendarCheck,
-    accentColor: Colors.AccentAmber,
-    trackColor: Colors.EventLightBorder,
-    progressColor: Colors.EventTextAccent,
-    textColor: Colors.EventTextAccent,
-  },
-];
-
 interface ReminderCategoryCarouselProps {
   reminders: Reminder[];
+  categories?: ReminderCategoryItem[];
   selectedCategory: string | null;
   onSelectCategory: (id: string | null) => void;
   onAddPress: () => void;
@@ -103,8 +112,27 @@ interface ReminderCategoryCarouselProps {
 
 export const ReminderCategoryCarousel: React.FC<
   ReminderCategoryCarouselProps
-> = ({ reminders, selectedCategory, onSelectCategory, onAddPress }) => {
+> = ({
+  reminders,
+  categories = DEFAULT_REMINDER_CATEGORIES,
+  selectedCategory,
+  onSelectCategory,
+  onAddPress,
+}) => {
   const { isDarkMode, textPrimary } = useAppTheme();
+
+  const carouselItems = React.useMemo<ReminderCategoryCardItem[]>(
+    () => [
+      {
+        ...ALL_CATEGORY_ITEM,
+        trackColor: Colors.RingBorder,
+        progressColor: Colors.MidnightCharcoal,
+        textColor: Colors.MidnightCharcoal,
+      },
+      ...categories.map(toCarouselCategoryItem),
+    ],
+    [categories],
+  );
 
   const getCategoryMetrics = (catId: string) => {
     const catReminders =
@@ -183,7 +211,7 @@ export const ReminderCategoryCarousel: React.FC<
       {/* Horizontal Carousel */}
       <FlatList
         horizontal
-        data={CATEGORY_ITEMS}
+        data={carouselItems}
         keyExtractor={item => item.id}
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.categoriesRow}

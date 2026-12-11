@@ -21,6 +21,7 @@ import {
   Reminder,
   AddReminderInput,
   ReminderModalPrefill,
+  useReminders,
 } from '../Context/ReminderContext';
 import {
   toLocalISODate,
@@ -154,6 +155,7 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
 }) => {
   const insets = useSafeAreaInsets();
   const { isDarkMode, bgMain, cardBg } = useAppTheme();
+  const { reminderCategories, addReminderCategory } = useReminders();
   const voiceContext = useOptionalVoiceWakeWord();
   const assistantName = voiceContext?.assistantName || 'Regius';
   const isEditing = !!reminderToEdit;
@@ -187,9 +189,6 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
   );
 
   // Dynamic Category State
-  const [categoryList, setCategoryList] = useState<CategoryItem[]>(
-    DEFAULT_REMINDER_CATEGORIES,
-  );
   const [showAddCategoryModal, setShowAddCategoryModal] =
     useState<boolean>(false);
 
@@ -416,9 +415,14 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
   };
 
   const handleCreateCategory = (newCat: CustomCategoryCreated) => {
-    setCategoryList(prev => [...prev, newCat]);
-    setSelectedCategory(newCat.id);
+    const saved = addReminderCategory(newCat);
+    setSelectedCategory(saved.id);
   };
+
+  const categoryList: CategoryItem[] =
+    reminderCategories.length > 0
+      ? reminderCategories
+      : DEFAULT_REMINDER_CATEGORIES;
 
   const activeCategory =
     categoryList.find(c => c.id === selectedCategory) || categoryList[0];
@@ -603,9 +607,18 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
               selectedDate={selectedDate}
               selectedTime={selectedTime}
               selectedDueDate={scheduledDateISO}
-              onSelectQuickDate={handleSelectQuickDate}
-              onPressDate={() => setShowDatePicker(true)}
-              onPressTime={() => setShowTimePicker(true)}
+              onSelectQuickDate={type => {
+                Keyboard.dismiss();
+                handleSelectQuickDate(type);
+              }}
+              onPressDate={() => {
+                Keyboard.dismiss();
+                setShowDatePicker(true);
+              }}
+              onPressTime={() => {
+                Keyboard.dismiss();
+                setShowTimePicker(true);
+              }}
             />
 
             {/* Reminder Alert & Repeat Options */}

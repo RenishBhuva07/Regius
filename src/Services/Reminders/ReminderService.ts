@@ -16,7 +16,11 @@ import {
   normalizeRemindBeforeMinutes,
   to24HourTime,
 } from '../../Utils/reminderDateUtils';
-import { AddReminderInput, Reminder } from './types';
+import {
+  AddReminderInput,
+  Reminder,
+  ReminderScheduleStatus,
+} from './types';
 
 export function resolveReminderCategoryColor(category: string): string {
   switch (category) {
@@ -48,6 +52,10 @@ export function buildNotificationId(
   scheduledTime: string,
 ): string {
   return `rem_${id}_${scheduledDate}_${scheduledTime.replace(':', '')}`;
+}
+
+export function buildSnoozeNotificationId(id: string): string {
+  return `rem_snooze_${id}`;
 }
 
 export function createReminderEntity(
@@ -89,6 +97,9 @@ export function createReminderEntity(
     status: 'pending',
     snoozedUntil: null,
     notificationId: buildNotificationId(id, scheduledDate, scheduledTime),
+    snoozeNotificationId: null,
+    seriesId: id,
+    nextOccurrenceId: null,
     remindBeforeMinutes,
     remindBefore: formatRemindBeforeLabel(remindBeforeMinutes),
     urgentAlarm: data.urgentAlarm ?? false,
@@ -96,6 +107,7 @@ export function createReminderEntity(
     sound: data.sound || 'Gentle Bell',
     color: resolveReminderCategoryColor(category),
     createdAt: now.toISOString(),
+    updatedAt: now.toISOString(),
     completedAt: null,
   };
 
@@ -143,6 +155,19 @@ export function updateReminderEntity(
     ? normalizeReminderCategory(updates.category)
     : existing.category;
 
+  const scheduleChanged =
+    scheduledDate !== existing.scheduledDate ||
+    scheduledTime !== existing.scheduledTime ||
+    recurrence !== existing.recurrence ||
+    remindBeforeMinutes !== existing.remindBeforeMinutes;
+
+  const notificationId =
+    updates.notificationId ??
+    (scheduledDate !== existing.scheduledDate ||
+    scheduledTime !== existing.scheduledTime
+      ? buildNotificationId(existing.id, scheduledDate, scheduledTime)
+      : existing.notificationId);
+
   const merged: Reminder = {
     ...existing,
     ...updates,
@@ -155,7 +180,10 @@ export function updateReminderEntity(
     repeat: formatRecurrenceLabel(recurrence),
     remindBeforeMinutes,
     remindBefore: formatRemindBeforeLabel(remindBeforeMinutes),
+    notificationId,
+    scheduleStatus: scheduleChanged ? updates.scheduleStatus : (updates.scheduleStatus ?? existing.scheduleStatus),
     color: updates.color || resolveReminderCategoryColor(category),
+    updatedAt: now.toISOString(),
   };
 
   return {
@@ -199,6 +227,10 @@ export function hydrateStoredReminder(
     notificationId:
       raw.notificationId ||
       buildNotificationId(id, scheduledDate, scheduledTime),
+    snoozeNotificationId: raw.snoozeNotificationId ?? null,
+    seriesId: raw.seriesId || id,
+    nextOccurrenceId: raw.nextOccurrenceId ?? null,
+    scheduleStatus: raw.scheduleStatus,
     remindBeforeMinutes,
     remindBefore: formatRemindBeforeLabel(remindBeforeMinutes),
     urgentAlarm: Boolean(raw.urgentAlarm),
@@ -206,6 +238,7 @@ export function hydrateStoredReminder(
     sound: raw.sound || 'Gentle Bell',
     color: raw.color || resolveReminderCategoryColor(category),
     createdAt: raw.createdAt || now.toISOString(),
+    updatedAt: raw.updatedAt || raw.createdAt || now.toISOString(),
     completedAt: raw.completedAt ?? null,
   };
 
@@ -239,18 +272,267 @@ export function createNextOccurrenceReminder(
     done: false,
     status: 'pending',
     snoozedUntil: null,
+    snoozeNotificationId: null,
+    seriesId: completedReminder.seriesId || completedReminder.id,
+    nextOccurrenceId: null,
+    scheduleStatus: undefined,
     notificationId: buildNotificationId(
       id,
       nextDateISO,
       completedReminder.scheduledTime,
     ),
     createdAt: now.toISOString(),
+    updatedAt: now.toISOString(),
     completedAt: null,
   };
 
   return {
     ...next,
     status: computeReminderStatus(next, now),
+  };
+}
+
+function hasActiveNextOccurrence(
+  list: Reminder[],
+  completedReminder: Reminder,
+  nextDateISO: string,
+): boolean {
+  const targetSeriesId = completedReminder.seriesId || completedReminder.id;
+  return list.some(item => {
+    if (item.id === completedReminder.id || item.done) return false;
+    if (completedReminder.nextOccurrenceId && item.id === completedReminder.nextOccurrenceId) {
+      return true;
+    }
+    const itemSeriesId = item.seriesId || item.id;
+    return (
+      itemSeriesId === targetSeriesId &&
+      item.scheduledDate >= nextDateISO &&
+      item.scheduledTime === completedReminder.scheduledTime
+    );
+  });
+}
+
+export interface ReminderMutationOutcome {
+  list: Reminder[];
+  target: Reminder | null;
+  spawned: Reminder | null;
+  changed: boolean;
+}
+
+/** Idempotent completion rule shared by foreground UI and background notification handler. */
+export function applyReminderComplete(
+  list: Reminder[],
+  reminderId: string,
+  now: Date = new Date(),
+): ReminderMutationOutcome {
+  const existing = list.find(r => r.id === reminderId);
+  if (!existing) {
+    return { list, target: null, spawned: null, changed: false };
+  }
+  if (existing.done) {
+    return { list, target: existing, spawned: null, changed: false };
+  }
+
+  let completed: Reminder = {
+    ...existing,
+    done: true,
+    status: 'completed',
+    completedAt: now.toISOString(),
+    snoozedUntil: null,
+    snoozeNotificationId: null,
+    updatedAt: now.toISOString(),
+  };
+
+  let spawned: Reminder | null = null;
+  if (completed.recurrence && completed.recurrence !== 'none') {
+    const nextDateISO = getNextReminderDateISO(
+      completed.scheduledDate,
+      completed.recurrence,
+      now,
+    );
+    if (!hasActiveNextOccurrence(list, completed, nextDateISO)) {
+      spawned = createNextOccurrenceReminder(completed, now);
+      if (spawned) {
+        completed = {
+          ...completed,
+          nextOccurrenceId: spawned.id,
+        };
+      }
+    }
+  }
+
+  const nextList = list.map(r => (r.id === reminderId ? completed : r));
+  return {
+    list: spawned ? [spawned, ...nextList] : nextList,
+    target: completed,
+    spawned,
+    changed: true,
+  };
+}
+
+/** Idempotent reopen rule for restoring a completed reminder without duplicating recurrence. */
+export function applyReminderReopen(
+  list: Reminder[],
+  reminderId: string,
+  now: Date = new Date(),
+): ReminderMutationOutcome {
+  const existing = list.find(r => r.id === reminderId);
+  if (!existing) {
+    return { list, target: null, spawned: null, changed: false };
+  }
+  if (!existing.done) {
+    return { list, target: existing, spawned: null, changed: false };
+  }
+
+  const restored: Reminder = {
+    ...existing,
+    done: false,
+    completedAt: null,
+    status: computeReminderStatus({ ...existing, done: false }, now),
+    updatedAt: now.toISOString(),
+  };
+
+  return {
+    list: list.map(r => (r.id === reminderId ? restored : r)),
+    target: restored,
+    spawned: null,
+    changed: true,
+  };
+}
+
+export function applyReminderToggle(
+  list: Reminder[],
+  reminderId: string,
+  now: Date = new Date(),
+): ReminderMutationOutcome {
+  const existing = list.find(r => r.id === reminderId);
+  if (!existing) {
+    return { list, target: null, spawned: null, changed: false };
+  }
+  return existing.done
+    ? applyReminderReopen(list, reminderId, now)
+    : applyReminderComplete(list, reminderId, now);
+}
+
+/** Shared snooze transition preserving recurrence identity and using a dedicated snooze trigger ID. */
+export function applyReminderSnooze(
+  list: Reminder[],
+  reminderId: string,
+  offsetMinutes: number,
+  now: Date = new Date(),
+): {
+  list: Reminder[];
+  target: Reminder | null;
+  snoozedUntil: string;
+  snoozeNotificationId: string;
+  changed: boolean;
+} {
+  const snoozeDate = new Date(now.getTime() + offsetMinutes * 60 * 1000);
+  const snoozedUntil = snoozeDate.toISOString();
+  const snoozeNotificationId = buildSnoozeNotificationId(reminderId);
+  const existing = list.find(r => r.id === reminderId);
+  if (!existing) {
+    return {
+      list,
+      target: null,
+      snoozedUntil,
+      snoozeNotificationId,
+      changed: false,
+    };
+  }
+
+  const updated: Reminder = {
+    ...existing,
+    done: false,
+    status: 'pending',
+    snoozedUntil,
+    snoozeNotificationId,
+    updatedAt: now.toISOString(),
+  };
+
+  return {
+    list: list.map(r => (r.id === reminderId ? updated : r)),
+    target: updated,
+    snoozedUntil,
+    snoozeNotificationId,
+    changed: true,
+  };
+}
+
+export interface ReminderAlertStatusInfo {
+  status: ReminderScheduleStatus | 'completed';
+  label:
+    | 'Completed'
+    | 'Scheduled'
+    | 'Scheduled · may be delayed'
+    | 'Notifications off'
+    | 'Alert not scheduled';
+  badgeVariant: 'green' | 'purple' | 'orange' | 'red';
+  needsSettingsAction: boolean;
+}
+
+export function getReminderAlertStatus(
+  reminder: Pick<Reminder, 'done' | 'status' | 'scheduleStatus'>,
+  permissions: {
+    notificationsGranted: boolean;
+    exactAlarmGranted: boolean;
+  },
+): ReminderAlertStatusInfo {
+  if (reminder.done) {
+    return {
+      status: 'completed',
+      label: 'Completed',
+      badgeVariant: 'green',
+      needsSettingsAction: false,
+    };
+  }
+  if (!permissions.notificationsGranted) {
+    return {
+      status: 'notifications_off',
+      label: 'Notifications off',
+      badgeVariant: 'orange',
+      needsSettingsAction: true,
+    };
+  }
+  if (reminder.scheduleStatus === 'not_scheduled') {
+    return {
+      status: 'not_scheduled',
+      label: 'Alert not scheduled',
+      badgeVariant: 'red',
+      needsSettingsAction: true,
+    };
+  }
+  if (!permissions.exactAlarmGranted || reminder.scheduleStatus === 'scheduled_inexact') {
+    if (reminder.scheduleStatus === 'scheduled_inexact' || reminder.scheduleStatus === 'scheduled_exact') {
+      return {
+        status: 'scheduled_inexact',
+        label: 'Scheduled · may be delayed',
+        badgeVariant: 'orange',
+        needsSettingsAction: !permissions.exactAlarmGranted,
+      };
+    }
+    if (reminder.scheduleStatus === undefined) {
+      return {
+        status: 'not_scheduled',
+        label: 'Alert not scheduled',
+        badgeVariant: 'red',
+        needsSettingsAction: true,
+      };
+    }
+  }
+  if (reminder.scheduleStatus === 'scheduled_exact') {
+    return {
+      status: 'scheduled_exact',
+      label: 'Scheduled',
+      badgeVariant: 'purple',
+      needsSettingsAction: false,
+    };
+  }
+  return {
+    status: 'not_scheduled',
+    label: 'Alert not scheduled',
+    badgeVariant: 'red',
+    needsSettingsAction: true,
   };
 }
 

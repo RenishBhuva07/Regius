@@ -109,6 +109,7 @@ export interface ExecutionContext {
     accentColor?: string;
   }) => any;
   toggleHabit: (id: string) => any;
+  completeHabit?: (id: string) => any;
 }
 
 export interface ExecutionResult {

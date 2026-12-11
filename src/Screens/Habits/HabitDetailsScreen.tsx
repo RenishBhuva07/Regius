@@ -50,6 +50,10 @@ import ResponsivePixels from '../../Assets/StyleUtilities/ResponsivePixels';
 import { useTheme } from '../../Theme/ThemeContext';
 import { useTaskReminder } from '../../Context/TaskReminderContext';
 import {
+  getHabitConsistencyRate,
+  getHabitLast7DaysStatus,
+} from '../../Utils/habitUtils';
+import {
   SubScreenHeader,
   SUB_SCREEN_HEADER_HEIGHT,
 } from '../../Common/SubScreenHeader';
@@ -61,6 +65,7 @@ import { StickyBottomButton } from '../../Common/StickyBottomButton';
 import AddHabitModal from '../../Components/AddHabitModal';
 import { KokoroTTSService } from '../../Services/Kokoro/KokoroTTSService';
 import { AudioPlayerService } from '../../Services/AudioPlayerService';
+import { AudioSessionCoordinator } from '../../Services/AudioSessionCoordinator';
 import { HabitDetailsBackgroundSvg } from './Components/HabitDetailsBackgroundSvg';
 import { HabitVocalMotivationCard } from './Components/HabitVocalMotivationCard';
 import { HabitPhilosophyKeepsakeCard } from './Components/HabitPhilosophyKeepsakeCard';
@@ -327,6 +332,7 @@ export const HabitDetailsScreen: React.FC = () => {
       }
       KokoroTTSService.stop().catch(() => {});
       AudioPlayerService.stop().catch(() => {});
+      AudioSessionCoordinator.release('habit');
     };
   }, []);
 
@@ -424,22 +430,28 @@ export const HabitDetailsScreen: React.FC = () => {
     if (isPlayingMotivation) {
       await KokoroTTSService.stop();
       await AudioPlayerService.stop();
+      AudioSessionCoordinator.release('habit');
       setIsPlayingMotivation(false);
       return;
     }
 
+    AudioSessionCoordinator.acquire('habit', () => {
+      KokoroTTSService.stop().catch(() => {});
+      setIsPlayingMotivation(false);
+    });
     setIsPlayingMotivation(true);
     const cat = (habit.category || '').toLowerCase();
-    let spokenText = `Regius will chime at ${habit.timeOfDay} to ignite your ${habit.title} ritual.`;
+    let spokenText = `Take a mindful moment at ${habit.timeOfDay} for your ${habit.title} ritual.`;
     if (cat === 'morning') {
-      spokenText = `Dawn activation secured. Sia will chime at ${habit.timeOfDay} to ignite your ${habit.title} ritual, anchoring dopamine focus for peak daily execution.`;
+      spokenText = `Dawn activation ready for your ${habit.title} ritual around ${habit.timeOfDay}, anchoring focus for daily execution.`;
     } else if (cat === 'evening') {
-      spokenText = `Twilight reflection active. Sia will nudge your ${habit.title} ritual at ${habit.timeOfDay}, clearing cognitive clutter to pre-align tomorrow’s victories.`;
+      spokenText = `Twilight reflection ready for your ${habit.title} ritual around ${habit.timeOfDay}, clearing clutter for tomorrow.`;
     } else {
-      spokenText = `Mindful stoic alignment. Sia channels undivided presence at ${habit.timeOfDay} for your ${habit.title} routine, safeguarding mental equilibrium.`;
+      spokenText = `Mindful alignment ready for your ${habit.title} routine around ${habit.timeOfDay}, safeguarding mental equilibrium.`;
     }
 
     const unsub = AudioPlayerService.onPlaybackFinished(() => {
+      AudioSessionCoordinator.release('habit');
       if (sessionIdRef.current === currentSession) {
         setIsPlayingMotivation(false);
       }
@@ -451,11 +463,32 @@ export const HabitDetailsScreen: React.FC = () => {
     playbackUnsubRef.current = unsub;
 
     try {
-      await KokoroTTSService.speak(spokenText);
+      const spoke = await KokoroTTSService.speak(spokenText);
+      if (!spoke) {
+        AudioSessionCoordinator.release('habit');
+        if (playbackUnsubRef.current) {
+          playbackUnsubRef.current();
+          playbackUnsubRef.current = null;
+        }
+        if (sessionIdRef.current === currentSession) {
+          setIsPlayingMotivation(false);
+        }
+        Toast.show({
+          type: 'info',
+          text1: 'Voice unavailable offline',
+          text2: spokenText,
+        });
+      }
     } catch {
+      AudioSessionCoordinator.release('habit');
       if (sessionIdRef.current === currentSession) {
         setIsPlayingMotivation(false);
       }
+      Toast.show({
+        type: 'info',
+        text1: 'Voice unavailable offline',
+        text2: spokenText,
+      });
     }
   }, [habit, isPlayingMotivation]);
 
@@ -516,18 +549,9 @@ export const HabitDetailsScreen: React.FC = () => {
   const isCompleted = habit.completed;
   const currentStreak = habit.streak;
 
-  // Calculate filled days accurately across the 7-day window (Index 6 = Today)
-  const windowDaysCompleted = Math.min(
-    7,
-    currentStreak + (isCompleted && currentStreak === 0 ? 1 : 0),
-  );
-  const consistencyRate = Math.min(
-    100,
-    Math.round(
-      ((currentStreak + (isCompleted ? 1 : 0)) / (currentStreak + 1 || 1)) *
-        100,
-    ),
-  );
+  const last7Days = getHabitLast7DaysStatus(habit);
+  const windowDaysCompleted = last7Days.filter(d => d.completed).length;
+  const consistencyRate = getHabitConsistencyRate(habit);
 
   return (
     <View style={[styles.container, isDarkMode && styles.containerDark]}>
@@ -699,11 +723,10 @@ export const HabitDetailsScreen: React.FC = () => {
 
                 {/* 7 Weekday Columns - Open & Airy with Creative Day Chips */}
                 <View style={styles.weekdaysRow}>
-                  {WEEKDAYS.map((day, idx) => {
-                    const isToday = idx === 6;
-                    const isDayFilled =
-                      idx >= 7 - windowDaysCompleted &&
-                      (idx < 6 ? true : isCompleted);
+                  {last7Days.map((dayItem, idx) => {
+                    const isToday = dayItem.isToday;
+                    const isDayFilled = dayItem.completed;
+                    const day = dayItem.dayLabel;
 
                     return (
                       <View key={`day-${day}-${idx}`} style={styles.dayCol}>

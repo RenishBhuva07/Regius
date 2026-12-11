@@ -115,9 +115,9 @@ export const HabitsScreen: React.FC = () => {
     });
   }, [habits, filter]);
 
-  const completedCount = useMemo(
-    () => habits.filter(h => h.completed).length,
-    [habits],
+  const filteredCompletedCount = useMemo(
+    () => filteredHabits.filter(h => h.completed).length,
+    [filteredHabits],
   );
 
   return (
@@ -177,7 +177,7 @@ export const HabitsScreen: React.FC = () => {
         {/* Habits section */}
         <FlowSectionSheet
           title="Today’s Rituals"
-          subtitle={`${completedCount} of ${filteredHabits.length} completed`}
+          subtitle={`${filteredCompletedCount} of ${filteredHabits.length} completed`}
           backgroundSvg={<HabitSectionBackgroundSvg />}
           onPressAdd={openHabitModal}
           addAccessibilityLabel="Add new habit"

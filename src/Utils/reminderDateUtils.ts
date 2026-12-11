@@ -135,6 +135,23 @@ export function getReminderScheduledDateTime(
   return baseDate;
 }
 
+/** Computes the regular scheduled fire Date (scheduledDate + scheduledTime - remindBeforeMinutes). */
+export function getRegularFireTimestamp(
+  reminder: Pick<
+    Reminder,
+    'scheduledDate' | 'scheduledTime' | 'remindBeforeMinutes'
+  >,
+): Date | null {
+  const scheduled = getReminderScheduledDateTime({
+    scheduledDate: reminder.scheduledDate,
+    scheduledTime: reminder.scheduledTime,
+    snoozedUntil: null,
+  });
+  if (!scheduled) return null;
+  const offsetMs = (reminder.remindBeforeMinutes || 0) * 60 * 1000;
+  return new Date(scheduled.getTime() - offsetMs);
+}
+
 /**
  * Computes the notification fire timestamp (accounting for remindBeforeMinutes).
  * If snoozedUntil is active, fires exactly at snoozedUntil.
@@ -151,10 +168,7 @@ export function getEffectiveFireTimestamp(
       return snoozed;
     }
   }
-  const scheduled = getReminderScheduledDateTime(reminder);
-  if (!scheduled) return null;
-  const offsetMs = (reminder.remindBeforeMinutes || 0) * 60 * 1000;
-  return new Date(scheduled.getTime() - offsetMs);
+  return getRegularFireTimestamp(reminder);
 }
 
 /** Returns true if reminder is not done and its scheduled time has passed. */
@@ -296,5 +310,46 @@ export function normalizeReminderScheduleDate(
 export function getDefaultReminderTime24h(now: Date = new Date()): string {
   const next = new Date(now.getTime() + 60 * 60 * 1000);
   next.setMinutes(0, 0, 0);
+  // Ensure at least 15m lead time so default remind-before offsets never land in the past
+  if (next.getTime() - now.getTime() < 15 * 60 * 1000) {
+    next.setHours(next.getHours() + 1);
+  }
+  if (next.getDate() !== now.getDate()) {
+    return '23:59';
+  }
   return `${String(next.getHours()).padStart(2, '0')}:00`;
+}
+
+/**
+ * Canonical Today filter for Dashboard surfaces (Today's Flow, Daily Balance, Morning Brief).
+ * Includes reminders due today, pending overdue reminders, snoozed-to-today reminders,
+ * and reminders completed today; excludes future pending reminders.
+ */
+export function isReminderRelevantToday(
+  reminder: Pick<
+    Reminder,
+    'scheduledDate' | 'done' | 'completedAt' | 'snoozedUntil' | 'status'
+  >,
+  todayISO: string = toLocalISODate(),
+): boolean {
+  if (reminder.status === 'dismissed') return false;
+
+  if (reminder.done) {
+    if (reminder.completedAt) {
+      const completedDt = new Date(reminder.completedAt);
+      if (!Number.isNaN(completedDt.getTime())) {
+        return toLocalISODate(completedDt) === todayISO;
+      }
+    }
+    return reminder.scheduledDate === todayISO;
+  }
+
+  if (reminder.snoozedUntil) {
+    const snoozedDt = new Date(reminder.snoozedUntil);
+    if (!Number.isNaN(snoozedDt.getTime()) && toLocalISODate(snoozedDt) === todayISO) {
+      return true;
+    }
+  }
+
+  return reminder.scheduledDate <= todayISO;
 }

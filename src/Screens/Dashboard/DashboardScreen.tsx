@@ -6,6 +6,8 @@ import React, {
   useEffect,
 } from 'react';
 import {
+  AppState,
+  AppStateStatus,
   View,
   Text,
   StyleSheet,
@@ -23,7 +25,6 @@ import { Sun, Calendar } from 'lucide-react-native';
 import {
   useNavigation,
   useFocusEffect,
-  useRoute,
 } from '@react-navigation/native';
 import Toast from 'react-native-toast-message';
 
@@ -48,11 +49,12 @@ import {
   parseTimeToMinutes,
   toLocalISODate,
 } from '../../Utils/taskDateUtils';
+import { isReminderRelevantToday } from '../../Utils/reminderDateUtils';
+import { isHabitScheduledOnDate } from '../../Utils/habitUtils';
 
 export const DashboardScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
-  const route = useRoute<any>();
   const {
     isDarkMode,
     bgMain,
@@ -69,27 +71,7 @@ export const DashboardScreen: React.FC = () => {
     openAssistant,
     triggerWakeWord,
     startWakeWordListening,
-    isWakeWordEnabled,
-    wakeWordPhrase,
   } = useVoiceWakeWord();
-
-  const hasShownLoginWakeWordRef = useRef(false);
-
-  useEffect(() => {
-    if (route.params?.justLoggedIn && !hasShownLoginWakeWordRef.current) {
-      hasShownLoginWakeWordRef.current = true;
-      if (isWakeWordEnabled) {
-        const timer = setTimeout(() => {
-          Toast.show({
-            type: 'success',
-            text1: 'Wake Word Enabled',
-            text2: `Say "${wakeWordPhrase}" at any time while the app is open.`,
-          });
-        }, 1200);
-        return () => clearTimeout(timer);
-      }
-    }
-  }, [route.params?.justLoggedIn, isWakeWordEnabled, wakeWordPhrase]);
 
   useFocusEffect(
     useCallback(() => {
@@ -165,13 +147,28 @@ export const DashboardScreen: React.FC = () => {
     },
   );
 
-  // Format dynamic greeting based on time of day
-  const greeting = useMemo(() => {
-    const hour = new Date().getHours();
-    if (hour < 12) return 'Good morning, Alex';
-    if (hour < 17) return 'Good afternoon, Alex';
-    return 'Good evening, Alex';
+  // Track current local calendar day so midnight / resume updates Dashboard buckets
+  const [todayISO, setTodayISO] = useState(() => toLocalISODate());
+
+  const refreshTodayISO = useCallback(() => {
+    const nextISO = toLocalISODate();
+    setTodayISO(prev => (prev === nextISO ? prev : nextISO));
   }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      refreshTodayISO();
+    }, [refreshTodayISO]),
+  );
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state: AppStateStatus) => {
+      if (state === 'active') {
+        refreshTodayISO();
+      }
+    });
+    return () => sub.remove();
+  }, [refreshTodayISO]);
 
   // Format today's date in natural sentence case
   const formattedDate = useMemo(() => {
@@ -180,14 +177,25 @@ export const DashboardScreen: React.FC = () => {
       month: 'short',
       day: 'numeric',
     };
-    return new Date().toLocaleDateString('en-US', options);
-  }, []);
+    return new Date(`${todayISO}T12:00:00`).toLocaleDateString('en-US', options);
+  }, [todayISO]);
 
-  // Scope dashboard tasks to Today (overdue pending + due today + completed today)
-  const todayISO = toLocalISODate();
+  // Scope dashboard tasks and reminders to Today (due today + pending overdue + completed today)
   const todayTasks = useMemo(
     () => tasks.filter(t => isTaskRelevantToday(t, todayISO)),
     [tasks, todayISO],
+  );
+  const todayReminders = useMemo(
+    () => reminders.filter(r => isReminderRelevantToday(r, todayISO)),
+    [reminders, todayISO],
+  );
+
+  const todayHabits = useMemo(
+    () =>
+      habits.filter(
+        h => isHabitScheduledOnDate(h.frequency, todayISO) || h.completed,
+      ),
+    [habits, todayISO],
   );
 
   // Compute real metrics from context data in standard sequence: Tasks, Reminders, Habits
@@ -196,12 +204,12 @@ export const DashboardScreen: React.FC = () => {
     [todayTasks],
   );
   const completedRemindersCount = useMemo(
-    () => reminders.filter(r => r.done).length,
-    [reminders],
+    () => todayReminders.filter(r => r.done).length,
+    [todayReminders],
   );
   const completedHabitsCount = useMemo(
-    () => habits.filter(h => h.completed).length,
-    [habits],
+    () => todayHabits.filter(h => h.completed).length,
+    [todayHabits],
   );
 
   // Combine tasks, reminders, and habits into a single unified chronological timeline
@@ -226,7 +234,7 @@ export const DashboardScreen: React.FC = () => {
     });
 
     // 2. Reminders (Green theme matching Daily Balance)
-    reminders.forEach(r => {
+    todayReminders.forEach(r => {
       items.push({
         id: `reminder-${r.id}`,
         originalId: r.id,
@@ -242,12 +250,12 @@ export const DashboardScreen: React.FC = () => {
           : 'Reminder',
         accentColor: Colors.GreenGracious,
         completed: r.done,
-        isVoiceNudge: false,
+        isVoiceNudge: !!r.voiceNudge,
       });
     });
 
     // 3. Habits (Lavender Purple theme matching Daily Balance)
-    habits.forEach(h => {
+    todayHabits.forEach(h => {
       items.push({
         id: `habit-${h.id}`,
         originalId: h.id,
@@ -316,16 +324,24 @@ export const DashboardScreen: React.FC = () => {
     [toggleTask, toggleHabit, toggleReminder],
   );
 
-  // Handle Card Tap
+  // Handle Card Tap — open detail screen for tasks, reminders, and habits; keep completion on dedicated checkbox
   const handlePressCard = useCallback(
     (item: TimelineItem) => {
-      if (item.isVoiceNudge) {
-        openAssistant();
+      if (item.type === 'task') {
+        navigation.navigate('TaskDetailsScreen', { taskId: item.originalId });
+      } else if (item.type === 'reminder') {
+        navigation.navigate('ReminderDetailsScreen', {
+          reminderId: item.originalId,
+        });
+      } else if (item.type === 'habit') {
+        navigation.navigate('HabitDetailsScreen', {
+          habitId: item.originalId,
+        });
       } else {
         handleToggleComplete(item);
       }
     },
-    [openAssistant, handleToggleComplete],
+    [navigation, handleToggleComplete],
   );
 
   return (
@@ -396,7 +412,7 @@ export const DashboardScreen: React.FC = () => {
                     { color: canvasTextSecondary },
                   ]}
                 >
-                  Calm & Focused • 68°F
+                  Calm & Focused
                 </Text>
               </View>
             </View>
@@ -409,8 +425,8 @@ export const DashboardScreen: React.FC = () => {
           {/* Voice briefing card */}
           <DailyBriefingCard
             taskCount={todayTasks.length}
-            reminderCount={reminders.length}
-            habitCount={habits.length}
+            reminderCount={todayReminders.length}
+            habitCount={todayHabits.length}
             assistantName={assistantName}
             onOpenVoiceAssistant={() => openAssistant()}
             onTriggerWakeWord={() => triggerWakeWord()}
@@ -421,9 +437,9 @@ export const DashboardScreen: React.FC = () => {
             tasksCompleted={completedTasksCount}
             tasksTotal={todayTasks.length}
             remindersCompleted={completedRemindersCount}
-            remindersTotal={reminders.length}
+            remindersTotal={todayReminders.length}
             habitsCompleted={completedHabitsCount}
-            habitsTotal={habits.length}
+            habitsTotal={todayHabits.length}
             onPressTasks={() => navigation.navigate('Tasks')}
             onPressReminders={() => navigation.navigate('Reminders')}
             onPressHabits={() => navigation.navigate('Habits')}

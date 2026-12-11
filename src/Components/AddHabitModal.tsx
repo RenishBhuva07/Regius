@@ -41,6 +41,7 @@ import { useAppTheme } from '../Theme/useAppTheme';
 import { Badge } from '../Common/Badge';
 import ResponsivePixels from '../Assets/StyleUtilities/ResponsivePixels';
 import { HabitItem } from '../Context/TaskReminderContext';
+import { parseTimeStringToDate } from '../Utils/taskDateUtils';
 import { useOptionalVoiceWakeWord } from '../Context/VoiceWakeWordContext';
 import FlowBadgePatternSvg from '../Screens/Dashboard/Components/FlowBadgePatternSvg';
 import TaskCardAestheticBg from './TaskCardAestheticBg';
@@ -117,6 +118,7 @@ export interface AddHabitModalProps {
     frequency: string;
     timeOfDay: string;
     accentColor: string;
+    notes?: string;
   }) => void;
   onUpdateHabit?: (
     id: string,
@@ -126,6 +128,7 @@ export interface AddHabitModalProps {
       frequency: string;
       timeOfDay: string;
       accentColor: string;
+      notes?: string;
     },
   ) => void;
   onDeleteHabit?: (id: string) => void;
@@ -179,9 +182,11 @@ export const AddHabitModal: React.FC<AddHabitModalProps> = ({
   const resetForm = useCallback(() => {
     if (habitToEdit) {
       setTitle(habitToEdit.title);
+      setIntentionNote(habitToEdit.notes || '');
       setCategory(habitToEdit.category);
       setFrequency(habitToEdit.frequency);
       setTimeOfDay(habitToEdit.timeOfDay);
+      setTimeValue(parseTimeStringToDate(habitToEdit.timeOfDay));
     } else {
       setTitle('');
       setIntentionNote('');
@@ -263,6 +268,7 @@ export const AddHabitModal: React.FC<AddHabitModalProps> = ({
         frequency,
         timeOfDay,
         accentColor,
+        notes: intentionNote.trim() || undefined,
       });
       Toast.show({
         type: 'success',
@@ -276,6 +282,7 @@ export const AddHabitModal: React.FC<AddHabitModalProps> = ({
         frequency,
         timeOfDay,
         accentColor,
+        notes: intentionNote.trim() || undefined,
       });
       Toast.show({
         type: 'success',
@@ -855,7 +862,7 @@ export const AddHabitModal: React.FC<AddHabitModalProps> = ({
                     />
                   </View>
                   <Text style={styles.voiceSubtitle} numberOfLines={1}>
-                    Audio chime when ritual time arrives
+                    On-demand spoken ritual cue
                   </Text>
                 </View>
               </View>

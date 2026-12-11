@@ -35,6 +35,7 @@ import { Badge, BadgeVariant } from '../../../Common/Badge';
 import { StreakBadge } from '../../../Common/StreakBadge';
 import { getCutoutCardPath } from '../../../Common/CutoutCardSvg';
 import { HabitItem } from '../../../Context/TaskReminderContext';
+import { getHabitLast7DaysStatus } from '../../../Utils/habitUtils';
 
 interface HabitItemCardProps {
   habit: HabitItem;
@@ -83,10 +84,8 @@ export const HabitItemCard: React.FC<HabitItemCardProps> = ({
     }
   }, [habit.completed, todayFlameScale]);
 
-  const windowDaysCompleted = Math.min(
-    7,
-    habit.streak + (habit.completed && habit.streak === 0 ? 1 : 0),
-  );
+  const last7Days = getHabitLast7DaysStatus(habit);
+  const windowDaysCompleted = last7Days.filter(d => d.completed).length;
 
   const ACTIONS_WIDTH = ResponsivePixels.size138;
 
@@ -583,11 +582,9 @@ export const HabitItemCard: React.FC<HabitItemCardProps> = ({
                 Consistency
               </Text>
               <View style={styles.streakWrap}>
-                {[0, 1, 2, 3, 4, 5, 6].map(idx => {
-                  const isToday = idx === 6;
-                  const isFilled =
-                    idx >= 7 - windowDaysCompleted &&
-                    (idx < 6 ? true : habit.completed);
+                {last7Days.map((day, idx) => {
+                  const isToday = day.isToday;
+                  const isFilled = day.completed;
 
                   return (
                     <Animated.View

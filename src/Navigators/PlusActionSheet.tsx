@@ -21,6 +21,7 @@ import Svg, {
 import {
   CheckSquare,
   Bell,
+  BellOff,
   ChevronRight,
   Sparkles,
   Flame,
@@ -42,6 +43,8 @@ export interface PlusActionSheetProps {
   onPressNewHabit?: () => void;
   bottomOffset: number;
   onDismissed?: () => void;
+  alertStatusLabel?: string;
+  onPressAlertStatus?: () => void;
 }
 
 interface SheetBackgroundAestheticSvgProps {
@@ -108,6 +111,8 @@ export const PlusActionSheet: React.FC<PlusActionSheetProps> = ({
   onPressNewHabit,
   bottomOffset,
   onDismissed,
+  alertStatusLabel,
+  onPressAlertStatus,
 }) => {
   const { isDarkMode } = useTheme();
   const [mounted, setMounted] = useState(visible);
@@ -223,7 +228,7 @@ export const PlusActionSheet: React.FC<PlusActionSheetProps> = ({
             {/* Pristine luxury background with guilloché arcs & gold micro-sparkles */}
             <SheetBackgroundAestheticSvg width={SHEET_W} />
 
-            {/* Header row with 3D Badge + clean right tag */}
+            {/* Header row with 3D Badge + clean right tag or permission action */}
             <View style={styles.header}>
               <Badge
                 label="Create"
@@ -231,24 +236,49 @@ export const PlusActionSheet: React.FC<PlusActionSheetProps> = ({
                 size="md"
               />
 
-              <View
-                style={[
-                  styles.headerRight,
-                  isDarkMode && {
-                    backgroundColor: Colors.DarkCardElevated,
-                    borderColor: Colors.DarkBorder,
-                  },
-                ]}
-              >
-                <Text
+              {alertStatusLabel && onPressAlertStatus ? (
+                <TouchableOpacity
+                  activeOpacity={0.82}
+                  onPress={onPressAlertStatus}
                   style={[
-                    styles.headerRightLabel,
-                    isDarkMode && { color: Colors.AccentYellow },
+                    styles.alertStatusPill,
+                    isDarkMode && {
+                      backgroundColor: withAlpha(Colors.AccentAmber, 0.16),
+                      borderColor: withAlpha(Colors.AccentAmber, 0.45),
+                    },
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel={alertStatusLabel}
+                >
+                  <BellOff
+                    size={ResponsivePixels.size12}
+                    color={Colors.AccentAmber}
+                    strokeWidth={2.4}
+                  />
+                  <Text style={styles.alertStatusPillText} numberOfLines={1}>
+                    {alertStatusLabel}
+                  </Text>
+                </TouchableOpacity>
+              ) : (
+                <View
+                  style={[
+                    styles.headerRight,
+                    isDarkMode && {
+                      backgroundColor: Colors.DarkCardElevated,
+                      borderColor: Colors.DarkBorder,
+                    },
                   ]}
                 >
-                  Quick Add
-                </Text>
-              </View>
+                  <Text
+                    style={[
+                      styles.headerRightLabel,
+                      isDarkMode && { color: Colors.AccentYellow },
+                    ]}
+                  >
+                    Quick Add
+                  </Text>
+                </View>
+              )}
             </View>
 
             {/* Action Cards Container - Responsive Row with Compact Height */}
@@ -586,6 +616,23 @@ const styles = StyleSheet.create({
     fontSize: ResponsivePixels.size8_5,
     color: Colors.WarmSepiaHint,
     letterSpacing: 0.7,
+  },
+  alertStatusPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: ResponsivePixels.size4,
+    paddingHorizontal: ResponsivePixels.size8,
+    paddingVertical: ResponsivePixels.size3,
+    borderRadius: ResponsivePixels.size10,
+    backgroundColor: withAlpha(Colors.AccentAmber, 0.14),
+    borderWidth: 1,
+    borderColor: withAlpha(Colors.AccentAmber, 0.45),
+    maxWidth: ResponsivePixels.size190,
+  },
+  alertStatusPillText: {
+    fontFamily: Fonts.poppins.semiBold,
+    fontSize: ResponsivePixels.size9,
+    color: Colors.AccentAmber,
   },
   optionsRow: {
     flexDirection: 'row',

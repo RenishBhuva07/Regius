@@ -35,6 +35,7 @@ import { isReminderOverdue } from '../../Utils/reminderDateUtils';
 import { ScreenHeader, SCREEN_HEADER_HEIGHT } from '../../Common/ScreenHeader';
 import { KokoroTTSService } from '../../Services/Kokoro/KokoroTTSService';
 import { AudioPlayerService } from '../../Services/AudioPlayerService';
+import { AudioSessionCoordinator } from '../../Services/AudioSessionCoordinator';
 import {
   TactileSegmentedTabs,
   FlowSectionSheet,
@@ -46,7 +47,6 @@ import ReminderCategoryCarousel from './Components/ReminderCategoryCarousel';
 import ReminderCardItem from './Components/ReminderCardItem';
 import OverdueSection from './Components/OverdueSection';
 import SnoozeBottomSheet from './Components/SnoozeBottomSheet';
-import NotificationPermissionSheet from './Components/NotificationPermissionSheet';
 import ReminderSectionBackgroundSvg from './Components/ReminderSectionBackgroundSvg';
 import ReminderEmptyDoodleSvg from './Components/ReminderEmptyDoodleSvg';
 import ReminderWatermarkDoodleSvg from './Components/ReminderWatermarkDoodleSvg';
@@ -75,8 +75,9 @@ export const RemindersScreen: React.FC<any> = ({ route }) => {
 
   const {
     reminders,
+    reminderCategories,
     hasNotificationPermission,
-    isPermissionSheetVisible,
+    hasExactAlarmPermission,
     toggleReminder,
     updateReminder,
     deleteReminder,
@@ -84,8 +85,6 @@ export const RemindersScreen: React.FC<any> = ({ route }) => {
     rescheduleOverdueToToday,
     completeAllReminders,
     restoreAllReminders,
-    requestNotificationPermission,
-    dismissPermissionSheet,
     openPermissionSheet,
     openReminderModal,
   } = useReminders();
@@ -192,15 +191,31 @@ export const RemindersScreen: React.FC<any> = ({ route }) => {
       e?.stopPropagation?.();
       if (speakingReminderId === rem.id) {
         await KokoroTTSService.stop();
+        AudioSessionCoordinator.release('reminder');
         setSpeakingReminderId(null);
       } else {
+        AudioSessionCoordinator.acquire('reminder', () => {
+          KokoroTTSService.stop().catch(() => {});
+          setSpeakingReminderId(null);
+        });
         setSpeakingReminderId(rem.id);
         const textToSpeak = `Reminder: ${rem.title}. Scheduled for ${rem.time}.`;
-        await KokoroTTSService.speak(textToSpeak);
         const unsub = AudioPlayerService.onPlaybackFinished(() => {
+          AudioSessionCoordinator.release('reminder');
           setSpeakingReminderId(null);
           unsub();
         });
+        const spoke = await KokoroTTSService.speak(textToSpeak);
+        if (!spoke) {
+          unsub();
+          AudioSessionCoordinator.release('reminder');
+          setSpeakingReminderId(null);
+          Toast.show({
+            type: 'info',
+            text1: 'Voice unavailable offline',
+            text2: textToSpeak,
+          });
+        }
       }
     },
     [speakingReminderId],
@@ -233,6 +248,7 @@ export const RemindersScreen: React.FC<any> = ({ route }) => {
 
   const handleLongPressReminder = useCallback(
     (rem: Reminder) => {
+      // Android Alert supports up to 3 buttons cleanly; card tap already opens View Details
       Alert.alert(rem.title, 'Choose an action', [
         ...(!rem.done
           ? [
@@ -247,18 +263,13 @@ export const RemindersScreen: React.FC<any> = ({ route }) => {
           onPress: () => setEditingReminder(rem),
         },
         {
-          text: 'View Details',
-          onPress: () => handleViewDetails(rem),
-        },
-        {
           text: 'Delete',
           style: 'destructive',
           onPress: () => handleDeleteReminder(rem),
         },
-        { text: 'Cancel', style: 'cancel' },
       ]);
     },
-    [handleViewDetails, handleDeleteReminder],
+    [handleDeleteReminder],
   );
 
   const handleRescheduleAllOverdue = useCallback(() => {
@@ -393,28 +404,7 @@ export const RemindersScreen: React.FC<any> = ({ route }) => {
             reminders={reminders}
             onAddReminder={openReminderModal}
           />
-          {/* Snooze Bottom Sheet */}
-      <SnoozeBottomSheet
-        visible={snoozingReminder !== null}
-        reminder={snoozingReminder}
-        onClose={() => setSnoozingReminder(null)}
-        onSelectSnooze={async (id, minutes) => {
-          await snoozeReminder(id, minutes);
-          Toast.show({
-            type: 'info',
-            text1: 'Reminder Snoozed',
-            text2: `Alert rescheduled in ${minutes} minutes.`,
-          });
-        }}
-      />
-
-      {/* Notification Permission Onboarding Sheet */}
-      <NotificationPermissionSheet
-        visible={isPermissionSheetVisible}
-        onAllow={requestNotificationPermission}
-        onDismiss={dismissPermissionSheet}
-      />
-    </View>
+        </View>
 
         {/* Signature Regius Tactile Segmented Tabs */}
         <TactileSegmentedTabs
@@ -426,6 +416,7 @@ export const RemindersScreen: React.FC<any> = ({ route }) => {
         {/* Categories Carousel */}
         <ReminderCategoryCarousel
           reminders={reminders}
+          categories={reminderCategories}
           selectedCategory={selectedCategory}
           onSelectCategory={setSelectedCategory}
           onAddPress={openReminderModal}
@@ -441,34 +432,62 @@ export const RemindersScreen: React.FC<any> = ({ route }) => {
           bottomPadding={insets.bottom + ResponsivePixels.size130}
           containerStyle={styles.reminderSection}
         >
-          {/* Notification Permission Banner */}
-          {!hasNotificationPermission && pendingRemindersCount > 0 && (
-            <TouchableOpacity
-              activeOpacity={0.85}
-              onPress={openPermissionSheet}
-              style={[
-                styles.permissionBanner,
-                isDarkMode && {
-                  backgroundColor: withAlpha(Colors.AccentAmber, 0.12),
-                  borderColor: withAlpha(Colors.AccentAmber, 0.35),
-                },
-              ]}
-              accessibilityRole="button"
-              accessibilityLabel="Enable reminder notifications"
-            >
-              <BellOff
-                size={ResponsivePixels.size15}
-                color={Colors.AccentAmber}
-                strokeWidth={2.3}
-              />
-              <Text
-                style={[styles.permissionBannerText, { color: textPrimary }]}
-                numberOfLines={2}
+          {/* Permission & Exact Timing Status Banner */}
+          {(() => {
+            const hasUnscheduledPending = reminders.some(
+              r =>
+                !r.done &&
+                r.status !== 'dismissed' &&
+                r.scheduleStatus === 'not_scheduled',
+            );
+            if (
+              hasNotificationPermission &&
+              hasExactAlarmPermission &&
+              !hasUnscheduledPending
+            ) {
+              return null;
+            }
+            const bannerText = !hasNotificationPermission
+              ? 'Notifications off — reminders save locally without alerts. Tap to enable.'
+              : hasUnscheduledPending
+              ? 'Alert not scheduled for one or more reminders — check their time or permissions.'
+              : 'Scheduled · may be delayed — tap to allow exact alarms.';
+            return (
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={() =>
+                  openPermissionSheet(
+                    hasNotificationPermission ? 'exact_alarm' : 'notifications',
+                  )
+                }
+                style={[
+                  styles.permissionBanner,
+                  isDarkMode && {
+                    backgroundColor: withAlpha(Colors.AccentAmber, 0.12),
+                    borderColor: withAlpha(Colors.AccentAmber, 0.35),
+                  },
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  hasNotificationPermission
+                    ? 'Allow exact timing for reminders'
+                    : 'Enable reminder notifications'
+                }
               >
-                Notifications are off — tap to enable alert delivery.
-              </Text>
-            </TouchableOpacity>
-          )}
+                <BellOff
+                  size={ResponsivePixels.size15}
+                  color={Colors.AccentAmber}
+                  strokeWidth={2.3}
+                />
+                <Text
+                  style={[styles.permissionBannerText, { color: textPrimary }]}
+                  numberOfLines={2}
+                >
+                  {bannerText}
+                </Text>
+              </TouchableOpacity>
+            );
+          })()}
 
           {/* Reminders List or Empty State */}
           {filteredReminders.length === 0 ? (
@@ -504,28 +523,7 @@ export const RemindersScreen: React.FC<any> = ({ route }) => {
                   {activeTab === 'completed' ? 'View Upcoming' : 'Add Reminder'}
                 </Text>
               </TouchableOpacity>
-              {/* Snooze Bottom Sheet */}
-      <SnoozeBottomSheet
-        visible={snoozingReminder !== null}
-        reminder={snoozingReminder}
-        onClose={() => setSnoozingReminder(null)}
-        onSelectSnooze={async (id, minutes) => {
-          await snoozeReminder(id, minutes);
-          Toast.show({
-            type: 'info',
-            text1: 'Reminder Snoozed',
-            text2: `Alert rescheduled in ${minutes} minutes.`,
-          });
-        }}
-      />
-
-      {/* Notification Permission Onboarding Sheet */}
-      <NotificationPermissionSheet
-        visible={isPermissionSheetVisible}
-        onAllow={requestNotificationPermission}
-        onDismiss={dismissPermissionSheet}
-      />
-    </View>
+            </View>
           ) : (
             <View style={styles.reminderListWrapper}>
               {activeTab === 'upcoming' && overdueReminders.length > 0 && (
@@ -586,28 +584,7 @@ export const RemindersScreen: React.FC<any> = ({ route }) => {
                     : 'Restore All to Active'}
                 </Text>
               </TouchableOpacity>
-              {/* Snooze Bottom Sheet */}
-      <SnoozeBottomSheet
-        visible={snoozingReminder !== null}
-        reminder={snoozingReminder}
-        onClose={() => setSnoozingReminder(null)}
-        onSelectSnooze={async (id, minutes) => {
-          await snoozeReminder(id, minutes);
-          Toast.show({
-            type: 'info',
-            text1: 'Reminder Snoozed',
-            text2: `Alert rescheduled in ${minutes} minutes.`,
-          });
-        }}
-      />
-
-      {/* Notification Permission Onboarding Sheet */}
-      <NotificationPermissionSheet
-        visible={isPermissionSheetVisible}
-        onAllow={requestNotificationPermission}
-        onDismiss={dismissPermissionSheet}
-      />
-    </View>
+            </View>
           )}
 
           {/* Footer brand watermark */}
@@ -628,11 +605,6 @@ export const RemindersScreen: React.FC<any> = ({ route }) => {
           onUpdateReminder={(id, remData) => {
             updateReminder(id, remData);
             setEditingReminder(null);
-            Toast.show({
-              type: 'success',
-              text1: 'Reminder Updated',
-              text2: 'Alert parameters successfully saved.',
-            });
           }}
           onDeleteReminder={id => {
             deleteReminder(id);
@@ -653,13 +625,6 @@ export const RemindersScreen: React.FC<any> = ({ route }) => {
             text2: `Alert rescheduled in ${minutes} minutes.`,
           });
         }}
-      />
-
-      {/* Notification Permission Onboarding Sheet */}
-      <NotificationPermissionSheet
-        visible={isPermissionSheetVisible}
-        onAllow={requestNotificationPermission}
-        onDismiss={dismissPermissionSheet}
       />
     </View>
   );

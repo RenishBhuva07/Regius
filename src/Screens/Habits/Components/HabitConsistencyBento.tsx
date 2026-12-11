@@ -22,6 +22,7 @@ import { Colors, withAlpha } from '../../../Assets/StyleUtilities/Colors';
 import { useAppTheme } from '../../../Theme/useAppTheme';
 import { Badge } from '../../../Common/Badge';
 import { HabitItem } from '../../../Context/TaskReminderContext';
+import { getWeeklyMomentumDays } from '../../../Utils/habitUtils';
 import ResponsivePixels from '../../../Assets/StyleUtilities/ResponsivePixels';
 
 interface HabitConsistencyBentoProps {
@@ -77,10 +78,7 @@ export const HabitConsistencyBento: React.FC<HabitConsistencyBentoProps> = ({
     return Math.max(...habits.map(h => h.streak), 0);
   }, [habits]);
 
-  const currentDayIndex = useMemo(() => {
-    const day = new Date().getDay();
-    return day === 0 ? 6 : day - 1;
-  }, []);
+  const weekDays = useMemo(() => getWeeklyMomentumDays(habits), [habits]);
 
   return (
     <View style={styles.cardShadowWrapper}>
@@ -172,19 +170,12 @@ export const HabitConsistencyBento: React.FC<HabitConsistencyBentoProps> = ({
             </View>
 
             <View style={styles.weekDaysRow}>
-              {WEEKDAYS.map((dayLabel, index) => {
-                const isToday = index === currentDayIndex;
-                const isPast = index < currentDayIndex;
-                const isCompletedToday = isToday && progressPercent >= 50;
-                const isFilled = isPast || isCompletedToday;
-
-                // Flow connector segment to next day
-                const nextIsToday = index + 1 === currentDayIndex;
-                const nextIsPast = index + 1 < currentDayIndex;
-                const nextIsCompletedToday =
-                  nextIsToday && progressPercent >= 50;
-                const nextIsFilled = nextIsPast || nextIsCompletedToday;
-                const isConnectorFilled = isFilled && nextIsFilled;
+              {weekDays.map((day, index) => {
+                const dayLabel = day.label;
+                const isToday = day.isToday;
+                const isFilled = day.isFilled;
+                const nextDay = weekDays[index + 1];
+                const isConnectorFilled = isFilled && Boolean(nextDay?.isFilled);
 
                 return (
                   <React.Fragment key={`day-flow-${index}`}>

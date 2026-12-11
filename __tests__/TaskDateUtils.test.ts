@@ -91,11 +91,61 @@ describe('taskDateUtils', () => {
     ).toBe(true);
   });
 
+  it('evaluates completedAt using local calendar date around midnight', () => {
+    const completedLateLocal = new Date(2026, 10, 26, 23, 55, 0);
+    const utcMidnightTimestamp = '2026-11-27T00:05:00.000Z';
+    const parsed = new Date(utcMidnightTimestamp);
+    const localDateOfTimestamp = `${parsed.getFullYear()}-${String(
+      parsed.getMonth() + 1,
+    ).padStart(2, '0')}-${String(parsed.getDate()).padStart(2, '0')}`;
+
+    expect(
+      isTaskRelevantToday(
+        {
+          dueDate: '2026-11-20',
+          done: true,
+          completedAt: completedLateLocal.toISOString(),
+        },
+        '2026-11-26',
+      ),
+    ).toBe(true);
+
+    expect(
+      isTaskRelevantToday(
+        {
+          dueDate: '2026-11-20',
+          done: true,
+          completedAt: utcMidnightTimestamp,
+        },
+        localDateOfTimestamp,
+      ),
+    ).toBe(true);
+
+    if (localDateOfTimestamp !== '2026-11-27') {
+      expect(
+        isTaskRelevantToday(
+          {
+            dueDate: '2026-11-20',
+            done: true,
+            completedAt: utcMidnightTimestamp,
+          },
+          '2026-11-27',
+        ),
+      ).toBe(false);
+    }
+  });
+
   it('computes next recurrence occurrences across daily, weekdays, weekly, and monthly', () => {
-    expect(getNextOccurrenceISO('2026-11-26', 'daily')).toBe('2026-11-27');
-    expect(getNextOccurrenceISO('2026-11-27', 'weekdays')).toBe('2026-11-30');
-    expect(getNextOccurrenceISO('2026-11-26', 'weekly')).toBe('2026-12-03');
-    expect(getNextOccurrenceISO('2027-01-31', 'monthly')).toBe('2027-02-28');
+    jest.useFakeTimers();
+    jest.setSystemTime(fixedToday);
+    try {
+      expect(getNextOccurrenceISO('2026-11-26', 'daily')).toBe('2026-11-27');
+      expect(getNextOccurrenceISO('2026-11-27', 'weekdays')).toBe('2026-11-30');
+      expect(getNextOccurrenceISO('2026-11-26', 'weekly')).toBe('2026-12-03');
+      expect(getNextOccurrenceISO('2027-01-31', 'monthly')).toBe('2027-02-28');
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('parses natural-language future date phrases accurately', () => {
