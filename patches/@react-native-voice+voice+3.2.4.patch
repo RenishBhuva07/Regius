@@ -1,5 +1,202 @@
+diff --git a/node_modules/@react-native-voice/voice/android/build.gradle b/node_modules/@react-native-voice/voice/android/build.gradle
+index 8fce879..5ebfbdb 100644
+--- a/node_modules/@react-native-voice/voice/android/build.gradle
++++ b/node_modules/@react-native-voice/voice/android/build.gradle
+@@ -2,7 +2,8 @@ apply plugin: 'com.android.library'
+ 
+ repositories {
+     mavenLocal()
+-    jcenter()
++    google()
++    mavenCentral()
+     maven {
+         // For developing the library outside the context of the example app, expect `react-native`
+         // to be installed at `./node_modules`.
+@@ -20,6 +21,7 @@ def DEFAULT_TARGET_SDK_VERSION = 28
+ def DEFAULT_SUPPORT_LIB_VERSION = "28.0.0"
+ 
+ android {
++    namespace "com.wenkesj.voice"
+     compileSdkVersion rootProject.hasProperty('compileSdkVersion') ? rootProject.compileSdkVersion : DEFAULT_COMPILE_SDK_VERSION
+     buildToolsVersion rootProject.hasProperty('buildToolsVersion') ? rootProject.buildToolsVersion : DEFAULT_BUILD_TOOLS_VERSION
+ 
+@@ -32,7 +34,7 @@ android {
+     buildTypes {
+         release {
+             minifyEnabled false
+-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
++            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+         }
+     }
+ }
+@@ -40,7 +42,8 @@ android {
+ buildscript {
+     if (project == rootProject) {
+         repositories {
+-            jcenter()
++            google()
++            mavenCentral()
+         }
+         dependencies {
+             classpath 'com.android.tools.build:gradle:3.3.2'
+@@ -53,7 +56,8 @@ buildscript {
+ 
+ allprojects {
+     repositories {
+-        jcenter()
++        google()
++        mavenCentral()
+     }
+ }
+ 
+@@ -62,6 +66,6 @@ def supportVersion = rootProject.hasProperty('supportLibVersion') ? rootProject.
+ dependencies {
+     implementation fileTree(dir: 'libs', include: ['*.jar'])
+     testImplementation 'junit:junit:4.12'
+-    implementation "com.android.support:appcompat-v7:${supportVersion}"
++    implementation "androidx.appcompat:appcompat:1.6.1"
+     implementation 'com.facebook.react:react-native:+'
+ }
+diff --git a/node_modules/@react-native-voice/voice/android/src/main/java/com/wenkesj/voice/VoiceModule.java b/node_modules/@react-native-voice/voice/android/src/main/java/com/wenkesj/voice/VoiceModule.java
+index f22833e..448921d 100644
+--- a/node_modules/@react-native-voice/voice/android/src/main/java/com/wenkesj/voice/VoiceModule.java
++++ b/node_modules/@react-native-voice/voice/android/src/main/java/com/wenkesj/voice/VoiceModule.java
+@@ -5,13 +5,17 @@ import android.content.ComponentName;
+ import android.content.Intent;
+ import android.content.pm.PackageManager;
+ import android.content.pm.ResolveInfo;
++import android.os.Build;
+ import android.os.Bundle;
+ import android.os.Handler;
+ import android.speech.RecognitionListener;
+ import android.speech.RecognitionService;
++import android.speech.RecognitionSupport;
++import android.speech.RecognitionSupportCallback;
+ import android.speech.RecognizerIntent;
+ import android.speech.SpeechRecognizer;
+ import androidx.annotation.NonNull;
++import androidx.core.content.ContextCompat;
+ import android.util.Log;
+ 
+ import com.facebook.react.bridge.Arguments;
+@@ -62,6 +66,14 @@ public class VoiceModule extends ReactContextBaseJavaModule implements Recogniti
+     
+     if(opts.hasKey("RECOGNIZER_ENGINE")) {
+       switch (opts.getString("RECOGNIZER_ENGINE")) {
++        case "ON_DEVICE": {
++          if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
++              !SpeechRecognizer.isOnDeviceRecognitionAvailable(this.reactContext)) {
++            throw new IllegalStateException("On-device speech recognition is unavailable on this device.");
++          }
++          speech = SpeechRecognizer.createOnDeviceSpeechRecognizer(this.reactContext);
++          break;
++        }
+         case "GOOGLE": {
+           speech = SpeechRecognizer.createSpeechRecognizer(this.reactContext, ComponentName.unflattenFromString("com.google.android.googlequicksearchbox/com.google.android.voicesearch.serviceapi.GoogleRecognitionService"));
+           break;
+@@ -260,6 +272,100 @@ public class VoiceModule extends ReactContextBaseJavaModule implements Recogniti
+     promise.resolve(serviceNames);
+   }
+ 
++  private boolean hasMatchingLanguage(List<String> languages, String targetLocale) {
++    if (languages == null || languages.isEmpty()) {
++      return false;
++    }
++    String normalizedTarget = targetLocale.replace('_', '-').toLowerCase(Locale.ROOT);
++    String baseTarget = normalizedTarget.split("-")[0];
++    for (String lang : languages) {
++      if (lang == null) continue;
++      String normalizedLang = lang.replace('_', '-').toLowerCase(Locale.ROOT);
++      String baseLang = normalizedLang.split("-")[0];
++      if (normalizedLang.equals(normalizedTarget) || baseLang.equals(baseTarget)) {
++        return true;
++      }
++    }
++    return false;
++  }
++
++  @ReactMethod
++  public void isOnDeviceSpeechAvailable(final String requestedLocale, final Promise promise) {
++    final VoiceModule self = this;
++    final String targetLocale = getLocale(requestedLocale);
++    Handler mainHandler = new Handler(this.reactContext.getMainLooper());
++    mainHandler.post(new Runnable() {
++      @Override
++      public void run() {
++        WritableMap result = Arguments.createMap();
++        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
++          result.putBoolean("available", false);
++          result.putString("reason", "On-device speech recognition requires Android 12 or newer.");
++          promise.resolve(result);
++          return;
++        }
++
++        if (!SpeechRecognizer.isOnDeviceRecognitionAvailable(self.reactContext)) {
++          result.putBoolean("available", false);
++          result.putString("reason", "On-device speech recognition is not supported on this device.");
++          promise.resolve(result);
++          return;
++        }
++
++        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
++          result.putBoolean("available", true);
++          promise.resolve(result);
++          return;
++        }
++
++        try {
++          final SpeechRecognizer checker = SpeechRecognizer.createOnDeviceSpeechRecognizer(self.reactContext);
++          Intent supportIntent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
++          supportIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, targetLocale);
++          checker.checkRecognitionSupport(
++              supportIntent,
++              ContextCompat.getMainExecutor(self.reactContext),
++              new RecognitionSupportCallback() {
++                @Override
++                public void onSupportResult(@NonNull RecognitionSupport support) {
++                  try {
++                    checker.destroy();
++                  } catch (Exception ignored) {}
++                  WritableMap out = Arguments.createMap();
++                  if (hasMatchingLanguage(support.getInstalledOnDeviceLanguages(), targetLocale)) {
++                    out.putBoolean("available", true);
++                  } else if (hasMatchingLanguage(support.getSupportedOnDeviceLanguages(), targetLocale)) {
++                    out.putBoolean("available", false);
++                    out.putString("reason", "Offline speech pack for " + targetLocale + " is not installed on this device.");
++                  } else {
++                    out.putBoolean("available", false);
++                    out.putString("reason", "On-device speech recognition does not support " + targetLocale + " on this device.");
++                  }
++                  promise.resolve(out);
++                }
++
++                @Override
++                public void onError(int error) {
++                  try {
++                    checker.destroy();
++                  } catch (Exception ignored) {}
++                  WritableMap out = Arguments.createMap();
++                  out.putBoolean("available", false);
++                  out.putString("reason", "Could not verify on-device speech support (code " + error + ").");
++                  promise.resolve(out);
++                }
++              }
++          );
++        } catch (Exception e) {
++          WritableMap out = Arguments.createMap();
++          out.putBoolean("available", false);
++          out.putString("reason", "Failed to initialize on-device speech recognizer.");
++          promise.resolve(out);
++        }
++      }
++    });
++  }
++
+   private boolean isPermissionGranted() {
+     String permission = Manifest.permission.RECORD_AUDIO;
+     int res = getReactApplicationContext().checkCallingOrSelfPermission(permission);
 diff --git a/node_modules/@react-native-voice/voice/ios/Voice/Voice.m b/node_modules/@react-native-voice/voice/ios/Voice/Voice.m
-index fd9dad8..7db5db7 100644
+index fd9dad8..f1ba863 100644
 --- a/node_modules/@react-native-voice/voice/ios/Voice/Voice.m
 +++ b/node_modules/@react-native-voice/voice/ios/Voice/Voice.m
 @@ -16,6 +16,7 @@ @interface Voice () <SFSpeechRecognizerDelegate>
@@ -38,7 +235,7 @@ index fd9dad8..7db5db7 100644
 +                [self teardown];
 +                return;
 +            }
-             
+         
 -        // No result.
 -        if (result == nil) {
 -            [self sendEventWithName:@"onSpeechEnd" body:nil];
@@ -51,10 +248,10 @@ index fd9dad8..7db5db7 100644
 +                [self teardown];
 +                return;
 +            }
-             
+         
 -        BOOL isFinal = result.isFinal;
 +            BOOL isFinal = result.isFinal;
-             
+         
 -        NSMutableArray* transcriptionDics = [NSMutableArray new];
 -        for (SFTranscription* transcription in result.transcriptions) {
 -            [transcriptionDics addObject:transcription.formattedString];
@@ -63,10 +260,10 @@ index fd9dad8..7db5db7 100644
 +            for (SFTranscription* transcription in result.transcriptions) {
 +                [transcriptionDics addObject:transcription.formattedString];
 +            }
-             
+         
 -        [self sendResult :nil :result.bestTranscription.formattedString :transcriptionDics :[NSNumber numberWithBool:isFinal]];
 +            [self sendResult :nil :result.bestTranscription.formattedString :transcriptionDics :[NSNumber numberWithBool:isFinal]];
-             
+         
 -        if (isFinal || self.recognitionTask.isCancelled || self.recognitionTask.isFinishing) {
 -            [self sendEventWithName:@"onSpeechEnd" body:nil];
 -            if (!self.continuous) {
@@ -80,7 +277,7 @@ index fd9dad8..7db5db7 100644
              }
 -            return;
 -        }
-             
+         
 -    }];
 +        }];
 +    } @catch (NSException *exception) {

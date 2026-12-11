@@ -72,6 +72,21 @@ def enableProguardInReleaseBuilds = false
  */
 def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 
+def resolveSigningProp = { String propName ->
+    def propVal = project.findProperty(propName)
+    if (propVal != null && propVal.toString().trim()) {
+        return propVal.toString().trim()
+    }
+    def envVal = System.getenv(propName)
+    return (envVal != null && envVal.trim()) ? envVal.trim() : null
+}
+
+def uploadStoreFile = resolveSigningProp("REGIUS_UPLOAD_STORE_FILE")
+def uploadStorePassword = resolveSigningProp("REGIUS_UPLOAD_STORE_PASSWORD")
+def uploadKeyAlias = resolveSigningProp("REGIUS_UPLOAD_KEY_ALIAS")
+def uploadKeyPassword = resolveSigningProp("REGIUS_UPLOAD_KEY_PASSWORD")
+def hasUploadSigning = uploadStoreFile && uploadStorePassword && uploadKeyAlias && uploadKeyPassword
+
 android {
     ndkVersion rootProject.ext.ndkVersion
     buildToolsVersion rootProject.ext.buildToolsVersion
@@ -92,17 +107,48 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        release {
+            if (hasUploadSigning) {
+                storeFile file(uploadStoreFile)
+                storePassword uploadStorePassword
+                keyAlias uploadKeyAlias
+                keyPassword uploadKeyPassword
+            }
+        }
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            signingConfig signingConfigs.release
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
+        }
+    }
+}
+
+gradle.taskGraph.whenReady { taskGraph ->
+    def runningRelease = taskGraph.allTasks.any {
+        it.project == project && it.name.toLowerCase().contains("release")
+    }
+    if (runningRelease) {
+        def missing = []
+        if (!uploadStoreFile) missing << "REGIUS_UPLOAD_STORE_FILE"
+        if (!uploadStorePassword) missing << "REGIUS_UPLOAD_STORE_PASSWORD"
+        if (!uploadKeyAlias) missing << "REGIUS_UPLOAD_KEY_ALIAS"
+        if (!uploadKeyPassword) missing << "REGIUS_UPLOAD_KEY_PASSWORD"
+        if (!missing.isEmpty()) {
+            throw new GradleException(
+                "Missing Google Play upload signing configuration: ${missing.join(', ')}. " +
+                "Provide them via ~/.gradle/gradle.properties or environment variables."
+            )
+        }
+        def ksFile = file(uploadStoreFile)
+        if (!ksFile.exists()) {
+            throw new GradleException(
+                "Upload keystore file not found at: ${ksFile.absolutePath}"
+            )
         }
     }
 }
