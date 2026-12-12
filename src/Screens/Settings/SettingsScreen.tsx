@@ -2,7 +2,6 @@ import React, {
   useState,
   useEffect,
   useRef,
-  useContext,
   useCallback,
 } from 'react';
 import {
@@ -22,19 +21,18 @@ import Toast from 'react-native-toast-message';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Colors } from '../../Assets/StyleUtilities/Colors';
 import ResponsivePixels from '../../Assets/StyleUtilities/ResponsivePixels';
-import { AuthContext } from '../../Context/AuthContext';
-import { resetNavigation } from '../../Navigators/Navigator';
 import {
   VoiceSettingsService,
   DEFAULT_VOICE_SETTINGS,
 } from '../../Services/VoiceSettingsService';
+import { KokoroTTSService } from '../../Services/Kokoro/KokoroTTSService';
 import { AudioPlayerService } from '../../Services/AudioPlayerService';
 import { RegiusSpeechService } from '../../Services/RegiusSpeechService';
 import { ReminderVoiceScriptService } from '../../Services/Reminders/ReminderVoiceScriptService';
 import type { VoiceOption } from './Components';
 import { useVoiceWakeWord } from '../../Context/VoiceWakeWordContext';
 import { useMilestones } from '../../Context/MilestoneContext';
-import { usePremium } from '../../Context/PremiumContext';
+import { useReminders } from '../../Context/ReminderContext';
 import {
   VOICES,
   useSettingsTheme,
@@ -49,10 +47,8 @@ import {
   SettingsFooter,
   SettingsBackgroundSvg,
   ClearCacheModal,
-  LogoutConfirmModal,
   WakeWordSection,
   MilestoneSection,
-  SubscriptionSection,
 } from './Components';
 
 export type { VoiceOption };
@@ -62,7 +58,6 @@ const PROFILE_STORAGE_KEY = '@regius_profile_data';
 
 const SettingsScreen: React.FC = () => {
   const { bgMain, isDarkMode, accentDeep } = useSettingsTheme();
-  const { logout } = useContext(AuthContext);
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
 
@@ -82,7 +77,6 @@ const SettingsScreen: React.FC = () => {
     habitsFollowedCount,
     openMilestoneModal,
   } = useMilestones();
-  const { isPremium } = usePremium();
 
   const {
     wakeWordPhrase,
@@ -97,18 +91,9 @@ const SettingsScreen: React.FC = () => {
   const [autoSpeakReplies, setAutoSpeakReplies] = useState(true);
   const [voiceRemindersEnabled, setVoiceRemindersEnabled] = useState(true);
 
-  const [notificationsEnabled, setNotificationsEnabled] = useState(true);
-  const [hapticFeedback, setHapticFeedback] = useState(true);
-  const [hapticIntensity, setHapticIntensity] = useState<
-    'subtle' | 'medium' | 'crisp'
-  >('medium');
-  const [smartCategorization, setSmartCategorization] = useState(true);
-  const [morningBriefing, setMorningBriefing] = useState(true);
-  const [cloudSync, setCloudSync] = useState(true);
-  const [cacheSize, setCacheSize] = useState('14.8 MB');
+  const { hasNotificationPermission, openNotificationSettings } = useReminders();
 
   const [cacheConfirmVisible, setCacheConfirmVisible] = useState(false);
-  const [logoutConfirmVisible, setLogoutConfirmVisible] = useState(false);
 
   const [isPlayingPreview, setIsPlayingPreview] = useState(false);
   const [playingVoiceId, setPlayingVoiceId] = useState<string | null>(null);
@@ -338,16 +323,11 @@ const SettingsScreen: React.FC = () => {
   };
 
   const handleClearCache = async () => {
-    await VoiceSettingsService.clearSettings();
-    await resetToDefaults();
-    setSelectedVoiceId(DEFAULT_VOICE_SETTINGS.selectedVoiceId);
-    setSpeechSpeed(DEFAULT_VOICE_SETTINGS.speechSpeed);
-    setAutoSpeakReplies(DEFAULT_VOICE_SETTINGS.autoSpeakReplies);
-    setCacheSize('0.0 KB');
+    await KokoroTTSService.clearCache();
     setCacheConfirmVisible(false);
     Toast.show({
       type: 'success',
-      text2: 'Cache and voice storage cleared to system defaults',
+      text2: 'Voice cache cleared. Saved preferences kept.',
     });
   };
 
@@ -393,7 +373,7 @@ const SettingsScreen: React.FC = () => {
           name={profileName}
           email={profileEmail}
           bio={profileBio}
-          role={isPremium ? 'Regius Royal Member' : profileRole}
+          role={profileRole}
           selectedVoiceName={selectedVoice.name}
           onEditPress={() => navigation.navigate('ProfileScreen')}
           milestoneTier={currentTier}
@@ -402,12 +382,6 @@ const SettingsScreen: React.FC = () => {
           tasksDoneCount={completedTasksCount}
           habitsFollowedCount={habitsFollowedCount}
           onMilestonePress={openMilestoneModal}
-          isPremium={isPremium}
-          onProPress={() => navigation.navigate('SubscriptionScreen')}
-        />
-
-        <SubscriptionSection
-          onUpgradePress={() => navigation.navigate('SubscriptionScreen')}
         />
 
         <MilestoneSection
@@ -440,49 +414,33 @@ const SettingsScreen: React.FC = () => {
           wakeWordEnabled={isWakeWordEnabled}
           onToggleWakeWord={handleToggleWakeWord}
           wakeWordPhrase={wakeWordPhrase}
-          onConfigureWakeWord={() =>
-            navigation.navigate('WakeWordStudioScreen')
-          }
           onSelectPresetPhrase={handleSelectWakePreset}
           onResetDefaults={handleResetVoiceDefaults}
         />
 
         <AppearanceSection
-          hapticFeedback={hapticFeedback}
-          onToggleHapticFeedback={setHapticFeedback}
-          hapticIntensity={hapticIntensity}
-          onChangeHapticIntensity={setHapticIntensity}
-          onOpenLanguage={() => navigation.navigate('LanguageScreen')}
           onOpenMilestones={openMilestoneModal}
           onOpenTheme={() => navigation.navigate('ThemeScreen')}
         />
 
         <AiWorkflowSection
-          smartCategorization={smartCategorization}
-          onToggleSmartCategorization={setSmartCategorization}
-          morningBriefing={morningBriefing}
-          onToggleMorningBriefing={setMorningBriefing}
-          notificationsEnabled={notificationsEnabled}
-          onToggleNotifications={setNotificationsEnabled}
+          notificationsEnabled={hasNotificationPermission}
+          onToggleNotifications={() => {
+            openNotificationSettings().catch(() => {});
+          }}
           voiceRemindersEnabled={voiceRemindersEnabled}
           onToggleVoiceReminders={handleToggleVoiceReminders}
         />
 
         <StorageSection
-          cloudSync={cloudSync}
-          onToggleCloudSync={setCloudSync}
-          cacheSize={cacheSize}
           onClearCachePress={() => setCacheConfirmVisible(true)}
         />
 
         <AccountSupportSection
-          profileEmail={profileEmail}
-          onSignOutPress={() => setLogoutConfirmVisible(true)}
           onHelpFaqPress={() => navigation.navigate('HelpFaqScreen')}
           onPrivacySecurityPress={() =>
             navigation.navigate('PrivacySecurityScreen')
           }
-          onSubscriptionPress={() => navigation.navigate('SubscriptionScreen')}
         />
 
         <SettingsFooter />
@@ -490,23 +448,8 @@ const SettingsScreen: React.FC = () => {
 
       <ClearCacheModal
         visible={cacheConfirmVisible}
-        cacheSize={cacheSize}
         onCancel={() => setCacheConfirmVisible(false)}
         onConfirm={handleClearCache}
-      />
-
-      <LogoutConfirmModal
-        visible={logoutConfirmVisible}
-        onCancel={() => setLogoutConfirmVisible(false)}
-        onConfirm={() => {
-          setLogoutConfirmVisible(false);
-          logout();
-          Toast.show({
-            type: 'info',
-            text2: 'Signed out of Regius',
-          });
-          resetNavigation('Login');
-        }}
       />
     </View>
   );

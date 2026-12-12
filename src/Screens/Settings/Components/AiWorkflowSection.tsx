@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, Switch } from 'react-native';
-import { Zap, Sparkles, Bell, Volume2, Mic } from 'lucide-react-native';
+import { Zap, Volume2, Mic } from 'lucide-react-native';
 import { Typography } from '../../../Theme/Typographys';
 import {
   Colors as StaticColors,
@@ -10,10 +10,10 @@ import ResponsivePixels from '../../../Assets/StyleUtilities/ResponsivePixels';
 import { useSettingsTheme } from './types';
 
 interface AiWorkflowSectionProps {
-  smartCategorization: boolean;
-  onToggleSmartCategorization: (val: boolean) => void;
-  morningBriefing: boolean;
-  onToggleMorningBriefing: (val: boolean) => void;
+  smartCategorization?: boolean;
+  onToggleSmartCategorization?: (val: boolean) => void;
+  morningBriefing?: boolean;
+  onToggleMorningBriefing?: (val: boolean) => void;
   notificationsEnabled: boolean;
   onToggleNotifications: (val: boolean) => void;
   voiceRemindersEnabled?: boolean;
@@ -21,10 +21,6 @@ interface AiWorkflowSectionProps {
 }
 
 export const AiWorkflowSection: React.FC<AiWorkflowSectionProps> = ({
-  smartCategorization,
-  onToggleSmartCategorization,
-  morningBriefing,
-  onToggleMorningBriefing,
   notificationsEnabled,
   onToggleNotifications,
   voiceRemindersEnabled = true,
@@ -51,7 +47,7 @@ export const AiWorkflowSection: React.FC<AiWorkflowSectionProps> = ({
             strokeWidth={2.4}
           />
           <Text style={[styles.sectionTitle, { color: canvasTextPrimary }]}>
-            AI Workflow & Notifications
+            Reminders & Notifications
           </Text>
         </View>
       </View>
@@ -94,86 +90,6 @@ export const AiWorkflowSection: React.FC<AiWorkflowSectionProps> = ({
                 },
               ]}
             >
-              <Sparkles
-                size={ResponsivePixels.size18}
-                color={StaticColors.AccentGreen}
-                strokeWidth={2.2}
-              />
-            </View>
-            <View style={styles.settingItemMeta}>
-              <Text style={[styles.settingItemTitle, { color: textPrimary }]}>
-                Smart Auto-Categorization
-              </Text>
-              <Text style={[styles.settingItemDesc, { color: textSecondary }]}>
-                Automatically group tasks into Works, Sport, and Habits
-              </Text>
-            </View>
-          </View>
-          <Switch
-            value={smartCategorization}
-            onValueChange={onToggleSmartCategorization}
-            trackColor={{
-              false: StaticColors.FogGrey,
-              true: StaticColors.AccentGreen,
-            }}
-            thumbColor={StaticColors.PureWhite}
-          />
-        </View>
-
-        <View style={[styles.itemDivider, { backgroundColor: borderLight }]} />
-
-        <View style={styles.settingItemRow}>
-          <View style={styles.settingItemLeft}>
-            <View
-              style={[
-                styles.iconSquare,
-                {
-                  backgroundColor: isDarkMode
-                    ? StaticColors.CarbonSlate
-                    : StaticColors.WorkLightBg,
-                },
-              ]}
-            >
-              <Bell
-                size={ResponsivePixels.size18}
-                color={StaticColors.AccentYellow}
-                strokeWidth={2.2}
-              />
-            </View>
-            <View style={styles.settingItemMeta}>
-              <Text style={[styles.settingItemTitle, { color: textPrimary }]}>
-                Daily Morning Briefing
-              </Text>
-              <Text style={[styles.settingItemDesc, { color: textSecondary }]}>
-                AI assistant vocal breakdown at 08:00 AM
-              </Text>
-            </View>
-          </View>
-          <Switch
-            value={morningBriefing}
-            onValueChange={onToggleMorningBriefing}
-            trackColor={{
-              false: StaticColors.FogGrey,
-              true: StaticColors.AccentYellow,
-            }}
-            thumbColor={StaticColors.PureWhite}
-          />
-        </View>
-
-        <View style={[styles.itemDivider, { backgroundColor: borderLight }]} />
-
-        <View style={styles.settingItemRow}>
-          <View style={styles.settingItemLeft}>
-            <View
-              style={[
-                styles.iconSquare,
-                {
-                  backgroundColor: isDarkMode
-                    ? StaticColors.CarbonSlate
-                    : StaticColors.WellnessLightBg,
-                },
-              ]}
-            >
               <Volume2
                 size={ResponsivePixels.size18}
                 color={
@@ -186,10 +102,10 @@ export const AiWorkflowSection: React.FC<AiWorkflowSectionProps> = ({
             </View>
             <View style={styles.settingItemMeta}>
               <Text style={[styles.settingItemTitle, { color: textPrimary }]}>
-                Reminder Sound & Alerts
+                Notification Settings
               </Text>
               <Text style={[styles.settingItemDesc, { color: textSecondary }]}>
-                Receive real-time banners and reminder bells
+                Opens Android system settings for alerts and banners
               </Text>
             </View>
           </View>
@@ -201,6 +117,7 @@ export const AiWorkflowSection: React.FC<AiWorkflowSectionProps> = ({
               true: StaticColors.AccentGreen,
             }}
             thumbColor={StaticColors.PureWhite}
+            accessibilityLabel="Open Android system notification settings"
           />
         </View>
 

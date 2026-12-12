@@ -145,17 +145,19 @@ export const WakeWordSection: React.FC<WakeWordSectionProps> = ({
               </View>
             </View>
             <Text style={[styles.toggleDesc, { color: textSecondary }]}>
-              Hands-free voice trigger when app is open
+              Disabled in offline release until a verified local wake-word engine is available
             </Text>
           </View>
           <Switch
-            value={wakeWordEnabled}
+            value={false}
+            disabled={true}
             onValueChange={onToggleWakeWord}
             trackColor={{
               false: StaticColors.FogGrey,
               true: themeAccent,
             }}
             thumbColor={StaticColors.PureWhite}
+            accessibilityLabel="Hands-free wake word disabled in offline release"
           />
         </View>
 
@@ -204,7 +206,7 @@ export const WakeWordSection: React.FC<WakeWordSectionProps> = ({
           >
             {wakeWordEnabled
               ? `Wake word "${wakeWordPhrase}" is active & listening`
-              : 'Wake word detection is currently disabled'}
+              : 'Disabled in offline release — tap Sia or type commands instead'}
           </Text>
         </View>
 

@@ -5,6 +5,25 @@ jest.mock('react-native-toast-message', () => ({
   show: jest.fn(),
 }));
 
+jest.mock('react-native-track-player', () => ({
+  __esModule: true,
+  default: {
+    setupPlayer: jest.fn(),
+    updateOptions: jest.fn(),
+    add: jest.fn(),
+    play: jest.fn(),
+    pause: jest.fn(),
+    stop: jest.fn(),
+    reset: jest.fn(),
+    seekTo: jest.fn(),
+    addEventListener: jest.fn(() => ({ remove: jest.fn() })),
+  },
+  Capability: {},
+  Event: {},
+  State: {},
+  RepeatMode: {},
+}));
+
 jest.mock('@react-native-async-storage/async-storage', () => ({
   getItem: jest.fn().mockResolvedValue(null),
   setItem: jest.fn().mockResolvedValue(null),
@@ -23,6 +42,10 @@ jest.mock('@react-navigation/native', () => ({
     goBack: jest.fn(),
     navigate: jest.fn(),
   }),
+  createNavigationContainerRef: jest.fn(() => ({
+    isReady: jest.fn(() => false),
+    navigate: jest.fn(),
+  })),
 }));
 
 import {

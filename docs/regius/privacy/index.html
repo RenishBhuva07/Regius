@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Regius — Privacy Policy</title>
+  <meta name="description" content="Privacy Policy for Regius, an offline-first personal productivity app for Android." />
+  <style>
+    :root {
+      --bg: #fffce3;
+      --surface: #ffffff;
+      --surface-alt: #f7f3d4;
+      --text: #121417;
+      --text-muted: #4b505c;
+      --border: #e2ddb8;
+      --hero-bg: #121417;
+      --hero-text: #ffffff;
+      --hero-muted: #c7ccd6;
+      --accent: #f5c518;
+      --link: #5b3cc4;
+      --badge-bg: #eef7ee;
+      --badge-text: #1f6b32;
+      --badge-border: #b8DFb8;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #121417;
+        --surface: #1b1e24;
+        --surface-alt: #22262e;
+        --text: #f5f6f8;
+        --text-muted: #b0b6c3;
+        --border: #2e333e;
+        --hero-bg: #0c0d10;
+        --hero-text: #ffffff;
+        --hero-muted: #b8beca;
+        --accent: #f5c518;
+        --link: #b79cff;
+        --badge-bg: #172a1d;
+        --badge-text: #7be094;
+        --badge-border: #285234;
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 32px 20px 64px;
+    }
+
+    .hero {
+      background-color: var(--hero-bg);
+      color: var(--hero-text);
+      border: 3px solid rgba(255, 255, 255, 0.88);
+      border-radius: 24px;
+      padding: 28px 24px;
+      margin-bottom: 24px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.22);
+    }
+
+    .hero-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .eyebrow {
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--accent);
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      background-color: var(--badge-bg);
+      color: var(--badge-text);
+      border: 1px solid var(--badge-border);
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 1.9rem;
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+    }
+
+    .hero p {
+      margin: 0 0 16px;
+      color: var(--hero-muted);
+      font-size: 0.96rem;
+    }
+
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 10px;
+      padding-top: 14px;
+      border-top: 1px solid rgba(255, 255, 255, 0.14);
+      font-size: 0.86rem;
+    }
+
+    .meta-label {
+      display: block;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--hero-muted);
+    }
+
+    .meta-value {
+      color: var(--hero-text);
+      font-weight: 600;
+    }
+
+    .meta-value a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    .card {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 22px 22px;
+      margin-bottom: 16px;
+    }
+
+    .card h2 {
+      margin: 0 0 10px;
+      font-size: 1.15rem;
+      line-height: 1.35;
+    }
+
+    .card p {
+      margin: 0 0 12px;
+      color: var(--text-muted);
+      font-size: 0.96rem;
+    }
+
+    .card p:last-child,
+    .card ul:last-child {
+      margin-bottom: 0;
+    }
+
+    ul {
+      margin: 0 0 12px;
+      padding-left: 20px;
+      color: var(--text-muted);
+      font-size: 0.96rem;
+    }
+
+    li + li {
+      margin-top: 6px;
+    }
+
+    strong {
+      color: var(--text);
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.88em;
+      background-color: var(--surface-alt);
+      padding: 2px 6px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+    }
+
+    a {
+      color: var(--link);
+    }
+
+    .notice {
+      background-color: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      margin-top: 10px;
+    }
+
+    footer {
+      margin-top: 28px;
+      text-align: center;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <header class="hero">
+      <div class="hero-top">
+        <span class="eyebrow">Regius · Android Offline Release</span>
+        <span class="badge">OFFLINE-FIRST</span>
+      </div>
+      <h1>Privacy Policy</h1>
+      <p>
+        Regius is an offline-first personal productivity assistant for tasks,
+        reminders, habits, and on-device voice commands. This policy explains
+        what data stays on your device, how device permissions are used, and
+        how you can manage or delete your information.
+      </p>
+      <div class="meta-grid">
+        <div>
+          <span class="meta-label">Developer</span>
+          <span class="meta-value">Renish Bhuva</span>
+        </div>
+        <div>
+          <span class="meta-label">Effective Date</span>
+          <span class="meta-value">December 11, 2026</span>
+        </div>
+        <div>
+          <span class="meta-label">Support Email</span>
+          <span class="meta-value"><a href="mailto:code.renish@gmail.com">code.renish@gmail.com</a></span>
+        </div>
+      </div>
+    </header>
+
+    <section class="card">
+      <h2>1. Overview</h2>
+      <p>
+        In this initial Android release, Regius does not provide user accounts,
+        cloud synchronization, analytics, advertising, or in-app purchases, and
+        does not transmit your productivity data to developer-operated servers.
+      </p>
+    </section>
+
+    <section class="card">
+      <h2>2. Information Stored Locally on Your Device</h2>
+      <p>
+        All data you create or configure in Regius is stored locally in private
+        app storage on your device, including:
+      </p>
+      <ul>
+        <li>Tasks, task categories, reminders, reminder categories, habits, and milestone or completion history.</li>
+        <li>Optional local profile details you enter in Profile (name, email, bio, and role).</li>
+        <li>App preferences (theme, selected language, onboarding status, permission prompt flags, voice preset, and speech speed).</li>
+        <li>Locally cached speech audio entries.</li>
+      </ul>
+      <p>
+        <strong>Android Backup &amp; Device Transfer:</strong> Android cloud
+        backup is disabled for Regius. On Android 12 and later, your device’s
+        migration tool may still transfer Regius data to your new device,
+        depending on the device and transfer settings.
+      </p>
+    </section>
+
+    <section class="card">
+      <h2>3. How Sia Uses the Microphone and On-Device Speech</h2>
+      <ul>
+        <li>
+          <strong>Microphone:</strong> Regius only accesses the microphone when
+          you actively tap to speak a command to Sia. Hands-free background
+          wake-word listening is disabled in this release.
+        </li>
+        <li>
+          <strong>On-Device Speech Recognition:</strong> On Android, Regius
+          checks whether Android's built-in on-device speech recognizer is
+          available and does not fall back to a default or cloud recognizer when
+          it is unavailable. If on-device recognition is unavailable or
+          microphone permission is off, Sia retains typed command input.
+        </li>
+        <li>
+          <strong>Voice Previews vs. Live Spoken Replies:</strong> Selecting
+          voice presets in Settings plays bundled local sample audio clips.
+          Live spoken replies from Sia use your device's offline text-to-speech
+          voice when an eligible offline voice is installed; otherwise, Sia
+          displays the full response as text.
+        </li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2>4. How Reminders Use Android Notifications</h2>
+      <p>
+        Regius schedules reminder and snooze notifications on your device.
+        Alerts may be delayed if precise alarm access is unavailable or you
+        haven’t granted it.
+      </p>
+    </section>
+
+    <section class="card">
+      <h2>5. Contacting Support by Email</h2>
+      <p>
+        If you use the support email action in <strong>Help &amp; FAQs</strong>,
+        Regius opens your device's email app addressed to
+        <a href="mailto:code.renish@gmail.com">code.renish@gmail.com</a>. If you
+        choose to send an email, your email address, message content, and any
+        details you include are used only to respond to your support request.
+      </p>
+      <div class="notice">
+        <strong>Support-Email Retention &amp; Deletion:</strong>
+        We keep support emails for as long as needed to respond to your request
+        and maintain support records. You can request deletion of your support
+        correspondence by emailing
+        <a href="mailto:code.renish@gmail.com">code.renish@gmail.com</a>.
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>6. How to Clear or Delete Your Local Data</h2>
+      <p>Because your data is stored locally on your device, you control it directly:</p>
+      <ul>
+        <li>
+          <strong>Clear cached speech audio:</strong> Open
+          <strong>Settings &gt; Privacy &amp; Local Data</strong> and tap
+          <strong>Clear Voice Cache</strong> (keeps your tasks, reminders,
+          habits, and preferences).
+        </li>
+        <li>
+          <strong>Delete all app data:</strong> Clear Regius's storage in
+          <strong>Android Settings &gt; Apps &gt; Regius &gt; Storage &amp; cache &gt; Clear storage</strong>,
+          or uninstall the App.
+        </li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2>7. Children's Privacy &amp; Policy Updates</h2>
+      <p>
+        Regius is not directed to children under 13 (or the applicable age of
+        digital consent in your region) and does not knowingly collect personal
+        information from children. If a future release introduces accounts,
+        cloud sync, billing, or analytics, this Privacy Policy will be updated
+        before those features are enabled.
+      </p>
+    </section>
+
+    <section class="card">
+      <h2>8. Contact</h2>
+      <p>
+        For privacy questions or support, contact <strong>Renish Bhuva</strong>
+        at <a href="mailto:code.renish@gmail.com">code.renish@gmail.com</a>.
+      </p>
+    </section>
+
+    <footer>
+      Regius Privacy Policy · Offline Android Release
+    </footer>
+  </main>
+</body>
+</html>

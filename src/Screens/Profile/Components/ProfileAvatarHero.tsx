@@ -13,7 +13,7 @@ import { HeaderPatternSvg } from '../../Dashboard/Components/HeaderPatternSvg';
 export interface ProfileAvatarHeroProps {
   name: string;
   email: string;
-  onPressCamera: () => void;
+  onPressCamera?: () => void;
   screenWidth: number;
   insetsTop: number;
 }
@@ -50,19 +50,21 @@ export const ProfileAvatarHero: React.FC<ProfileAvatarHeroProps> = React.memo(
                     />
                   </View>
                 </View>
-                <TouchableOpacity
-                  activeOpacity={0.8}
-                  style={styles.cameraBadge}
-                  onPress={onPressCamera}
-                  accessibilityRole="button"
-                  accessibilityLabel="Change avatar image"
-                >
-                  <Camera
-                    size={ResponsivePixels.size14}
-                    color={Colors.PureWhite}
-                    strokeWidth={2.4}
-                  />
-                </TouchableOpacity>
+                {onPressCamera ? (
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    style={styles.cameraBadge}
+                    onPress={onPressCamera}
+                    accessibilityRole="button"
+                    accessibilityLabel="Change avatar image"
+                  >
+                    <Camera
+                      size={ResponsivePixels.size14}
+                      color={Colors.PureWhite}
+                      strokeWidth={2.4}
+                    />
+                  </TouchableOpacity>
+                ) : null}
               </View>
 
               {/* Identity Readout */}

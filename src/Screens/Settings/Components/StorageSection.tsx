@@ -1,24 +1,15 @@
-import React, { useState, useRef } from 'react';
+import React from 'react';
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
-  Switch,
-  Animated,
-  Easing,
-  Vibration,
 } from 'react-native';
 import {
   Database,
-  Cloud,
   Trash2,
   ChevronRight,
-  RefreshCw,
-  Clock,
-  CheckCircle2,
 } from 'lucide-react-native';
-import Toast from 'react-native-toast-message';
 import { Typography } from '../../../Theme/Typographys';
 import { Fonts } from '../../../Theme/fonts';
 import ResponsivePixels from '../../../Assets/StyleUtilities/ResponsivePixels';
@@ -29,19 +20,15 @@ import {
 import { useSettingsTheme } from './types';
 
 interface StorageSectionProps {
-  cloudSync: boolean;
-  onToggleCloudSync: (val: boolean) => void;
-  cacheSize: string;
+  cloudSync?: boolean;
+  onToggleCloudSync?: (val: boolean) => void;
+  cacheSize?: string;
   onClearCachePress: () => void;
   onSyncNow?: () => Promise<void> | void;
 }
 
 export const StorageSection: React.FC<StorageSectionProps> = ({
-  cloudSync,
-  onToggleCloudSync,
-  cacheSize,
   onClearCachePress,
-  onSyncNow,
 }) => {
   const {
     isDarkMode,
@@ -50,61 +37,7 @@ export const StorageSection: React.FC<StorageSectionProps> = ({
     textPrimary,
     textSecondary,
     canvasTextPrimary,
-    borderLight,
-    surfaceAlt,
   } = useSettingsTheme();
-
-  const [isSyncing, setIsSyncing] = useState(false);
-  const [lastSyncedText, setLastSyncedText] = useState('2m ago');
-  const spinAnim = useRef(new Animated.Value(0)).current;
-
-  const handleSyncNow = async () => {
-    if (isSyncing) return;
-    setIsSyncing(true);
-    Vibration.vibrate(20);
-
-    // Continuous 360-degree spin animation
-    spinAnim.setValue(0);
-    const spinLoop = Animated.loop(
-      Animated.timing(spinAnim, {
-        toValue: 1,
-        duration: 800,
-        easing: Easing.linear,
-        useNativeDriver: true,
-      }),
-    );
-    spinLoop.start();
-
-    try {
-      if (onSyncNow) {
-        await onSyncNow();
-      } else {
-        // Realistic simulated sync
-        await new Promise<void>(resolve => setTimeout(() => resolve(), 1200));
-      }
-
-      setLastSyncedText('just now');
-      Vibration.vibrate(30);
-      Toast.show({
-        type: 'success',
-        text2: 'Cloud schedule synchronized successfully',
-      });
-    } catch {
-      Toast.show({
-        type: 'error',
-        text2: 'Failed to synchronize cloud storage',
-      });
-    } finally {
-      spinLoop.stop();
-      spinAnim.setValue(0);
-      setIsSyncing(false);
-    }
-  };
-
-  const spin = spinAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['0deg', '360deg'],
-  });
 
   return (
     <>
@@ -116,7 +49,7 @@ export const StorageSection: React.FC<StorageSectionProps> = ({
             strokeWidth={2.4}
           />
           <Text style={[styles.sectionTitle, { color: canvasTextPrimary }]}>
-            Cloud & Data Storage
+            Local Storage & Cache
           </Text>
         </View>
       </View>
@@ -148,108 +81,13 @@ export const StorageSection: React.FC<StorageSectionProps> = ({
           },
         ]}
       >
-        {/* Cloud Backup Toggle Row */}
-        <View style={styles.settingItemRow}>
-          <View style={styles.settingItemLeft}>
-            <View
-              style={[
-                styles.iconSquare,
-                {
-                  backgroundColor: isDarkMode
-                    ? StaticColors.CarbonSlate
-                    : StaticColors.VoiceGeorgeBg,
-                },
-              ]}
-            >
-              <Cloud
-                size={ResponsivePixels.size18}
-                color={StaticColors.PrimaryBlue}
-                strokeWidth={2.2}
-              />
-            </View>
-            <View style={styles.settingItemMeta}>
-              <Text style={[styles.settingItemTitle, { color: textPrimary }]}>
-                Cloud Backup & Sync
-              </Text>
-              <Text style={[styles.settingItemDesc, { color: textSecondary }]}>
-                Sync schedule and AI memory across all devices
-              </Text>
-            </View>
-          </View>
-          <Switch
-            value={cloudSync}
-            onValueChange={onToggleCloudSync}
-            trackColor={{
-              false: StaticColors.FogGrey,
-              true: StaticColors.PrimaryBlue,
-            }}
-            thumbColor={StaticColors.PureWhite}
-          />
-        </View>
-
-        {/* Live Interactive Sync Pill Bar */}
-        <View
-          style={[
-            styles.syncPillContainer,
-            { backgroundColor: surfaceAlt, borderColor: borderLight },
-          ]}
-        >
-          <View style={styles.lastSyncedInfo}>
-            {lastSyncedText === 'just now' ? (
-              <CheckCircle2
-                size={ResponsivePixels.size13}
-                color={StaticColors.ToastSuccessAccent}
-                strokeWidth={2.4}
-              />
-            ) : (
-              <Clock size={ResponsivePixels.size13} color={textSecondary} strokeWidth={2.2} />
-            )}
-            <Text
-              style={[
-                styles.lastSyncedPillText,
-                {
-                  color:
-                    lastSyncedText === 'just now'
-                      ? StaticColors.ToastSuccessAccent
-                      : textSecondary,
-                },
-              ]}
-            >
-              Last synced {lastSyncedText}
-            </Text>
-          </View>
-
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={handleSyncNow}
-            disabled={isSyncing || !cloudSync}
-            style={[
-              styles.syncNowBtn,
-              (!cloudSync || isSyncing) && styles.syncNowBtnDisabled,
-            ]}
-            accessibilityRole="button"
-            accessibilityLabel="Sync Now with Cloud"
-          >
-            <Animated.View style={{ transform: [{ rotate: spin }] }}>
-              <RefreshCw
-                size={ResponsivePixels.size12}
-                color={StaticColors.PureWhite}
-                strokeWidth={2.4}
-              />
-            </Animated.View>
-            <Text style={styles.syncNowBtnText}>
-              {isSyncing ? 'Syncing...' : 'Sync Now'}
-            </Text>
-          </TouchableOpacity>
-        </View>
-
-        <View style={[styles.itemDivider, { backgroundColor: borderLight }]} />
-
-        {/* Clear Cache Row */}
+        {/* Clear Voice Cache Row */}
         <TouchableOpacity
           activeOpacity={0.7}
           style={styles.settingItemRow}
           onPress={onClearCachePress}
+          accessibilityRole="button"
+          accessibilityLabel="Clear Voice Cache"
         >
           <View style={styles.settingItemLeft}>
             <View
@@ -270,32 +108,14 @@ export const StorageSection: React.FC<StorageSectionProps> = ({
             </View>
             <View style={styles.settingItemMeta}>
               <Text style={[styles.settingItemTitle, { color: textPrimary }]}>
-                Clear Cache & Temp Files
+                Clear Voice Cache
               </Text>
               <Text style={[styles.settingItemDesc, { color: textSecondary }]}>
-                Free up local audio storage without losing tasks
+                Remove cached speech audio without resetting voice preferences
               </Text>
             </View>
           </View>
           <View style={styles.settingItemRight}>
-            <View
-              style={[
-                styles.cachePill,
-                {
-                  backgroundColor: isDarkMode
-                    ? StaticColors.CarbonSlate
-                    : StaticColors.PureWhite,
-                  borderColor: isDarkMode
-                    ? StaticColors.DarkSoftLinen
-                    : StaticColors.PureWhite,
-                  borderBottomColor: isDarkMode
-                    ? StaticColors.DarkSectionDivider
-                    : StaticColors.HomeIndicator,
-                },
-              ]}
-            >
-              <Text style={styles.cachePillText}>{cacheSize}</Text>
-            </View>
             <ChevronRight size={ResponsivePixels.size16} color={textSecondary} strokeWidth={2} />
           </View>
         </TouchableOpacity>

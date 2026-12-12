@@ -26,7 +26,6 @@ import Toast from 'react-native-toast-message';
 import { Fonts } from '../../Theme/fonts';
 import { Colors, withAlpha } from '../../Assets/StyleUtilities/Colors';
 import { Badge } from '../../Common/Badge';
-import { ProBadge } from '../../Common/ProBadge';
 import CustomButton from '../../Common/CustomButton';
 import {
   SubScreenHeader,
@@ -52,50 +51,50 @@ const FAQS: FaqItem[] = [
   {
     id: '1',
     category: 'Voice',
-    question: 'How do I activate the hands-free voice assistant?',
+    question: 'How do I use the Sia assistant?',
     answer:
-      "Simply speak your configured wake phrase (default: 'Hey Regius') at any time while the app is active. The holographic ambient orb will illuminate and begin listening for your commands.",
-    tip: 'You can customize your wake phrase in Wake Word Studio.',
+      'Tap the Sia control or hold the center (+) button to open the assistant sheet. You can type commands at any time, or use tap-to-talk when Android on-device speech recognition is installed for your device and language. Hands-free wake-word listening is disabled in this offline release.',
+    tip: 'Typed commands work even if microphone permission is off.',
   },
   {
     id: '2',
     category: 'Voice',
-    question: 'Can I add tasks and reminders purely using voice?',
+    question: 'Can I add tasks, reminders, and habits using Sia?',
     answer:
-      "Yes! Say 'Hey Regius, add a task to prepare the executive slide deck by 3 PM' or 'Remind me to hydrate in 45 minutes'. Regius intelligently parses natural language dates, priorities, and categories.",
-    tip: 'Voice commands automatically sync with your Daily Balance score.',
+      "Yes. Type or say commands such as 'Add a task to prepare slides by 3 PM', 'Remind me to hydrate at 4 PM', or 'Log my 20-minute meditation'. Regius parses dates, times, and categories locally on your device.",
+    tip: 'You can also complete tasks, check today’s items, and answer follow-up prompts by typing.',
   },
   {
     id: '3',
     category: 'Voice',
-    question: 'What is Kokoro-82M neural TTS?',
+    question: 'How does spoken output work offline?',
     answer:
-      'Regius features Kokoro-82M, a state-of-the-art neural speech model with 82 million parameters that generates warm, human-like cadence, natural intonation, and luxury acoustics.',
-    tip: 'Audition different accents and speeds in Voice Studio.',
+      'Spoken responses use Android on-device TextToSpeech when an offline voice without network requirements is installed for your selected locale. When no offline voice is available, Regius shows the full response as text.',
+    tip: 'Voice presets in Settings play bundled sample clips; live speech uses your device’s offline TTS.',
   },
   {
     id: '4',
     category: 'Tasks',
     question: 'How does the Task & Habit productivity score work?',
     answer:
-      'Your Daily Balance Grid aggregates completed works, mindful habit streaks, and active alerts into a unified productivity metric designed to encourage sustained focus without burnout.',
-    tip: 'Complete morning rituals early to boost your daily momentum score.',
+      'Your Daily Balance Grid aggregates completed tasks, habit check-ins, and active reminders into a local progress view without needing a network connection.',
+    tip: 'Tap any habit or reminder card to view details, or use its check control to log completion.',
   },
   {
     id: '5',
     category: 'Gestures',
-    question: 'What gestures are supported across screens?',
+    question: 'What gestures and quick actions are supported?',
     answer:
-      'You can swipe cards horizontally to toggle completion or delete, pull down to refresh the AI daily briefing, and tap the floating glowing plus button from any screen to quick-add items.',
-    tip: 'Long-press the glowing center (+) button for 320ms to activate Voice instantly.',
+      'You can swipe cards horizontally to complete or delete items, and tap the floating (+) button from any tab to add tasks, reminders, or habits.',
+    tip: 'Long-press the center (+) button to open Sia directly.',
   },
   {
     id: '6',
     category: 'Privacy',
-    question: 'Are my voice audio clips stored or sold to third parties?',
+    question: 'How is my data stored, and are accounts or cloud sync active?',
     answer:
-      'Never. Regius enforces a strict zero data selling architecture. Speech recognition is evaluated locally on device, and cloud sync operates with end-to-end 256-bit AES encryption.',
-    tip: 'Inspect your full privacy audit in Privacy & Security settings.',
+      'All tasks, reminders, habits, and profile details are stored locally on your device. This offline release has no cloud sync, remote accounts, billing, archive export, or server deletion.',
+    tip: 'You can clear cached speech audio anytime in Settings > Privacy & Local Data.',
   },
 ];
 
@@ -132,12 +131,12 @@ export const HelpFaqScreen: React.FC = () => {
   const handleContactConcierge = () => {
     Vibration.vibrate(25);
     Linking.openURL(
-      'mailto:concierge@regius.ai?subject=Regius%20Executive%20Concierge%20Inquiry',
+      'mailto:code.renish@gmail.com?subject=Regius%20Support%20Inquiry',
     ).catch(() => {
       Toast.show({
         type: 'info',
-        text1: 'Concierge Desk',
-        text2: 'Reach our team directly at concierge@regius.ai',
+        text1: 'Support Desk',
+        text2: 'Reach our team directly at code.renish@gmail.com',
       });
     });
   };
@@ -146,8 +145,8 @@ export const HelpFaqScreen: React.FC = () => {
     Vibration.vibrate(25);
     Toast.show({
       type: 'info',
-      text1: 'Voice Assistant Active',
-      text2: 'Say "Hey Regius" at any time or hold the center plus button.',
+      text1: 'Sia Assistant',
+      text2: 'Hold the center (+) button to type or use tap-to-talk.',
     });
   };
 
@@ -207,16 +206,15 @@ export const HelpFaqScreen: React.FC = () => {
                   strokeWidth={2.4}
                 />
                 <Text style={styles.heroTagText}>
-                  VIP CONCIERGE & DIAGNOSTICS
+                  LOCAL HELP & GUIDES
                 </Text>
               </View>
-              <ProBadge size="sm" />
             </View>
 
-            <Text style={styles.heroTitle}>Direct Executive Support</Text>
+            <Text style={styles.heroTitle}>Regius Offline Support</Text>
             <Text style={styles.heroSubtitle}>
-              Direct priority access to our senior engineering and product team.
-              Average response time under 2 hours.
+              Browse guides for local tasks, reminders, habits, and on-device
+              Sia commands, or email support if you need help.
             </Text>
 
             {/* Instant Action Button Row */}

@@ -215,10 +215,6 @@ export const ThemeScreen: React.FC = () => {
         totalXp={totalXp}
         isDarkMode={isDarkMode}
         onClose={() => setLockedModalTheme(null)}
-        onUpgradeRoyal={() => {
-          setLockedModalTheme(null);
-          navigation.navigate('SubscriptionScreen');
-        }}
         onOpenMilestones={() => {
           setLockedModalTheme(null);
           openMilestones();

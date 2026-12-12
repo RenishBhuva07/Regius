@@ -1,22 +1,17 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
-  Switch,
-  Vibration,
-  Platform,
   ScrollView,
 } from 'react-native';
 import {
-  Smartphone,
   Globe,
-  ChevronRight,
-  Sliders,
-  Palette,
   Lock,
   Check,
+  Palette,
+  ChevronRight,
 } from 'lucide-react-native';
 import Toast from 'react-native-toast-message';
 import { Typography } from '../../../Theme/Typographys';
@@ -33,8 +28,8 @@ import { useMilestones } from '../../../Context/MilestoneContext';
 export type HapticIntensity = 'subtle' | 'medium' | 'crisp';
 
 interface AppearanceSectionProps {
-  hapticFeedback: boolean;
-  onToggleHapticFeedback: (val: boolean) => void;
+  hapticFeedback?: boolean;
+  onToggleHapticFeedback?: (val: boolean) => void;
   hapticIntensity?: HapticIntensity;
   onChangeHapticIntensity?: (intensity: HapticIntensity) => void;
   onOpenLanguage?: () => void;
@@ -43,63 +38,20 @@ interface AppearanceSectionProps {
 }
 
 export const AppearanceSection: React.FC<AppearanceSectionProps> = ({
-  hapticFeedback,
-  onToggleHapticFeedback,
-  hapticIntensity: controlledIntensity,
-  onChangeHapticIntensity,
-  onOpenLanguage,
   onOpenMilestones,
   onOpenTheme,
 }) => {
   const {
     isDarkMode,
-    toggleTheme,
     cardBg,
     textPrimary,
     textSecondary,
     canvasTextPrimary,
     borderLight,
     surfaceAlt,
-    accent,
-    accentDeep,
   } = useSettingsTheme();
   const { activeThemeId, setActiveThemeId, themePresets } = useTheme();
   const { isThemeUnlocked } = useMilestones();
-
-  const [localIntensity, setLocalIntensity] =
-    useState<HapticIntensity>('medium');
-  const currentIntensity = controlledIntensity ?? localIntensity;
-
-  const handleSelectIntensity = (intensity: HapticIntensity) => {
-    setLocalIntensity(intensity);
-    onChangeHapticIntensity?.(intensity);
-
-    // Live tactile preview
-    if (intensity === 'subtle') {
-      Vibration.vibrate(15);
-    } else if (intensity === 'medium') {
-      Vibration.vibrate(35);
-    } else if (intensity === 'crisp') {
-      if (Platform.OS === 'android') {
-        Vibration.vibrate([0, 30, 25, 45]);
-      } else {
-        Vibration.vibrate(50);
-      }
-    }
-
-    Toast.show({
-      type: 'info',
-      text2: `Haptic intensity set to ${
-        intensity.charAt(0).toUpperCase() + intensity.slice(1)
-      }`,
-    });
-  };
-
-  const intensities: { key: HapticIntensity; label: string; desc: string }[] = [
-    { key: 'subtle', label: 'Subtle', desc: 'Light' },
-    { key: 'medium', label: 'Medium', desc: 'Balanced' },
-    { key: 'crisp', label: 'Crisp', desc: 'Sharp' },
-  ];
 
   return (
     <>
@@ -323,162 +275,10 @@ export const AppearanceSection: React.FC<AppearanceSectionProps> = ({
 
         <View style={[styles.itemDivider, { backgroundColor: borderLight }]} />
 
-        {/* Haptic Feedback Toggle */}
-        <View style={styles.settingItemRow}>
-          <View style={styles.settingItemLeft}>
-            <View
-              style={[
-                styles.iconSquare,
-                {
-                  backgroundColor: isDarkMode
-                    ? activeThemeId === 'cyprus_sand'
-                      ? StaticColors.CyprusTealDark
-                      : StaticColors.CarbonSlate
-                    : activeThemeId === 'cyprus_sand'
-                    ? StaticColors.WarmCreamBorder
-                    : StaticColors.MindfulLightBg,
-                },
-              ]}
-            >
-              <Smartphone
-                size={ResponsivePixels.size18}
-                color={
-                  activeThemeId === 'cyprus_sand'
-                    ? isDarkMode
-                      ? StaticColors.CyprusTealLight
-                      : StaticColors.CyprusTeal
-                    : accent
-                }
-                strokeWidth={2.2}
-              />
-            </View>
-            <View style={styles.settingItemMeta}>
-              <Text style={[styles.settingItemTitle, { color: textPrimary }]}>
-                Haptic Feedback
-              </Text>
-              <Text style={[styles.settingItemDesc, { color: textSecondary }]}>
-                Vibrate lightly when completing tasks or clicking
-              </Text>
-            </View>
-          </View>
-          <Switch
-            value={hapticFeedback}
-            onValueChange={onToggleHapticFeedback}
-            trackColor={{
-              false: StaticColors.FogGrey,
-              true:
-                activeThemeId === 'cyprus_sand'
-                  ? isDarkMode
-                    ? StaticColors.CyprusTealLight
-                    : StaticColors.CyprusTeal
-                  : accent,
-            }}
-            thumbColor={StaticColors.PureWhite}
-          />
-        </View>
-
-        {/* Haptic Feedback Intensity Selector (When enabled) */}
-        {hapticFeedback && (
-          <View
-            style={[
-              styles.intensityContainer,
-              { backgroundColor: surfaceAlt, borderColor: borderLight },
-            ]}
-          >
-            <View style={styles.intensityHeader}>
-              <Sliders
-                size={ResponsivePixels.size13}
-                color={
-                  activeThemeId === 'cyprus_sand'
-                    ? isDarkMode
-                      ? StaticColors.CyprusTealLight
-                      : StaticColors.CyprusTeal
-                    : accent
-                }
-                strokeWidth={2.2}
-              />
-              <Text
-                style={[styles.intensityHeaderTitle, { color: textSecondary }]}
-              >
-                Haptic Intensity (Live Preview):
-              </Text>
-            </View>
-
-            <View style={styles.intensityPillsRow}>
-              {intensities.map(({ key, label }) => {
-                const isActive = currentIntensity === key;
-                const activePillBg =
-                  activeThemeId === 'cyprus_sand'
-                    ? isDarkMode
-                      ? StaticColors.CyprusTealLight
-                      : StaticColors.CyprusTeal
-                    : accent;
-                return (
-                  <TouchableOpacity
-                    key={key}
-                    activeOpacity={0.8}
-                    style={[
-                      styles.intensityPill,
-                      isActive && styles.intensityPillActive,
-                      {
-                        backgroundColor: isActive
-                          ? activePillBg
-                          : cardBg,
-                        borderColor: isActive
-                          ? StaticColors.PureWhite
-                          : borderLight,
-                        borderBottomColor: isActive
-                          ? accentDeep || StaticColors.LavenderDeepFallback
-                          : isDarkMode
-                          ? StaticColors.DarkPreviewSurface
-                          : StaticColors.HomeIndicator,
-                        shadowColor: isActive
-                          ? activePillBg
-                          : StaticColors.Transparent,
-                      },
-                    ]}
-                    onPress={() => handleSelectIntensity(key)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Set haptic intensity to ${label}`}
-                  >
-                    <Text
-                      style={[
-                        styles.intensityPillText,
-                        {
-                          color: isActive
-                            ? StaticColors.PureWhite
-                            : textPrimary,
-                          fontFamily: isActive
-                            ? Fonts.poppins.bold
-                            : Fonts.poppins.medium,
-                        },
-                      ]}
-                    >
-                      {label}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </View>
-        )}
-
-        <View style={[styles.itemDivider, { backgroundColor: borderLight }]} />
-
-        {/* Language Selection */}
-        <TouchableOpacity
-          activeOpacity={0.7}
+        {/* Supported Language (Informational) */}
+        <View
           style={styles.settingItemRow}
-          onPress={() => {
-            if (onOpenLanguage) {
-              onOpenLanguage();
-            } else {
-              Toast.show({
-                type: 'info',
-                text2: 'Currently set to English (US)',
-              });
-            }
-          }}
+          accessibilityLabel="App Language: English (Supported)"
         >
           <View style={styles.settingItemLeft}>
             <View
@@ -502,7 +302,7 @@ export const AppearanceSection: React.FC<AppearanceSectionProps> = ({
                 App Language
               </Text>
               <Text style={[styles.settingItemDesc, { color: textSecondary }]}>
-                English (United States)
+                English is the supported language in this release
               </Text>
             </View>
           </View>
@@ -510,13 +310,8 @@ export const AppearanceSection: React.FC<AppearanceSectionProps> = ({
             <Text style={[styles.settingValueLabel, { color: textSecondary }]}>
               English
             </Text>
-            <ChevronRight
-              size={ResponsivePixels.size16}
-              color={textSecondary}
-              strokeWidth={2}
-            />
           </View>
-        </TouchableOpacity>
+        </View>
       </View>
     </>
   );

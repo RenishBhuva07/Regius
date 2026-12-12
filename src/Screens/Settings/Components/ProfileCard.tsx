@@ -8,7 +8,6 @@ import Colors, {
 } from '../../../Assets/StyleUtilities/Colors';
 import { SVGS } from '../../../Assets/Images';
 import { Badge } from '../../../Common/Badge';
-import { ProBadge } from '../../../Common/ProBadge';
 import ResponsivePixels from '../../../Assets/StyleUtilities/ResponsivePixels';
 import ProfileCardBackgroundSvg from './ProfileCardBackgroundSvg';
 import { MilestoneTier } from '../../../Services/Milestone/MilestoneService';
@@ -45,7 +44,7 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
   habitsFollowedCount: _habitsFollowedCount = 8,
   onMilestonePress,
   isPremium: _isPremium = false,
-  onProPress,
+  onProPress: _onProPress,
 }) => {
   const { accent } = useSettingsTheme();
   const themeAccent = accent || StaticColors.LavenderPurple;
@@ -73,7 +72,6 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
                 <Text style={styles.profileName} numberOfLines={1}>
                   {name}
                 </Text>
-                <ProBadge size="sm" onPress={onProPress} />
               </View>
               <Text style={styles.profileEmail} numberOfLines={1}>
                 {email}

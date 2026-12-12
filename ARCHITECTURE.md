@@ -128,11 +128,11 @@ sequenceDiagram
     App->>Providers: Mount Theme, Premium, Auth, TaskReminder Providers
     Providers->>AppNav: Evaluate Auth & Splash Timer (2500ms)
     AppNav->>Splash: Render SplashScreen (Animated Avatar & Loop)
-    Note over Splash: 2500ms Minimum Time Passes
+    Note over Splash: 2500ms Minimum Time & Onboarding Hydration
     AppNav->>VoiceCtx: Mount VoiceWakeWordProvider
     VoiceCtx->>VoiceCtx: Load VoiceSettings from AsyncStorage
     VoiceCtx->>VoiceCtx: Warm up Voice & Pre-cache Greetings
-    AppNav->>AppNav: Transition to Intro / MainTabs
+    AppNav->>AppNav: Set initialRouteName (Intro or MainTabs)
 ```
 
 ### 3.1 Entry Point Execution (`index.js` & `App.tsx`)
@@ -153,7 +153,7 @@ sequenceDiagram
      </PremiumProvider>
    </ThemeProvider>
    ```
-3. **Splash Timer Gate**: `AppNavigator` enforces a minimum 2500ms display timer for `Splash.tsx` to ensure brand presence and allow background voice settings to load cleanly from `AsyncStorage`.
+3. **Splash Timer & Hydration Gate**: `AppNavigator` enforces a minimum 2500ms display timer for `Splash.tsx` and hydrates `@regius_onboarding_completed_v1` before mounting the main stack with `initialRouteName` set to `MainTabs` or `Intro`, preventing an `Intro` flash for returning users.
 
 ---
 
@@ -247,7 +247,7 @@ graph LR
     TRC -->|reminders, addReminder| Reminders
     TRC -->|habits, toggleHabit, updateHabit, addHabit, deleteHabit| Habits
     VWC -->|assistantState, liveTranscript| Assistant
-    VWC -->|triggerWakeWord, toastOnLogin| Dash
+    VWC -->|triggerWakeWord, openAssistant| Dash
     VWC -->|wakeWordPhrase, isWakeWordEnabled| WakeWordStudio
     AC -->|user, logout| Settings
     Settings --> Profile

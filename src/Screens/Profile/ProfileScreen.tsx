@@ -17,7 +17,6 @@ import { Colors } from '../../Assets/StyleUtilities/Colors';
 import ResponsivePixels from '../../Assets/StyleUtilities/ResponsivePixels';
 import { SubScreenHeader } from '../../Common/SubScreenHeader';
 import { useScrollReactiveHeader } from '../../Common/useScrollReactiveHeader';
-import { ProBadge } from '../../Common/ProBadge';
 import { StickyActionDock } from '../../Common/StickyActionDock';
 import { StickyBottomButton } from '../../Common/StickyBottomButton';
 import { useTheme } from '../../Theme/ThemeContext';
@@ -114,14 +113,6 @@ export const ProfileScreen: React.FC = () => {
     }
   };
 
-  const handleCameraPress = () => {
-    Toast.show({
-      type: 'info',
-      text1: 'Avatar Photo',
-      text2: 'Photo upload available in upcoming cloud release.',
-    });
-  };
-
   const bgMain =
     themeColors.Background ||
     (isDarkMode ? Colors.DarkBackground : Colors.CreamBackground);
@@ -133,11 +124,10 @@ export const ProfileScreen: React.FC = () => {
       {/* Scroll-Reactive Header */}
       <SubScreenHeader
         title="Profile & Account"
-        subtitle="Identity & Persona"
+        subtitle="Local Identity"
         scrollY={scrollY}
         isScrolled={isScrolled}
         isAbsolute={false}
-        rightAction={<ProBadge size="sm" />}
         backAccessibilityLabel="Back to Settings"
       />
 
@@ -159,7 +149,6 @@ export const ProfileScreen: React.FC = () => {
           <ProfileAvatarHero
             name={name}
             email={email}
-            onPressCamera={handleCameraPress}
             screenWidth={screenWidth}
             insetsTop={insets.top}
           />

@@ -1,28 +1,24 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
   ScrollView,
-  Switch,
   Alert,
+  Linking,
   Platform,
   Vibration,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Lock,
-  EyeOff,
-  Server,
-  Download,
-  Trash2,
-  FileText,
-  CheckCircle2,
   HardDrive,
-  Key,
+  FileText,
   Sparkles,
   ShieldCheck,
+  Volume2,
+  Mic,
 } from 'lucide-react-native';
 import Toast from 'react-native-toast-message';
 
@@ -35,50 +31,37 @@ import {
 } from '../../Common/SubScreenHeader';
 import { useScrollReactiveHeader } from '../../Common/useScrollReactiveHeader';
 import { useTheme } from '../../Theme/ThemeContext';
-import { VoiceSettingsService } from '../../Services/VoiceSettingsService';
+import { KokoroTTSService } from '../../Services/Kokoro/KokoroTTSService';
 import { SettingsBackgroundSvg } from '../Settings/Components/SettingsBackgroundSvg';
 import ResponsivePixels from '../../Assets/StyleUtilities/ResponsivePixels';
 
 const HEADER_HEIGHT = SUB_SCREEN_HEADER_HEIGHT;
+const PRIVACY_POLICY_URL = 'https://www.renishpatel.in/regius/privacy';
 
 export const PrivacySecurityScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
   const { isDarkMode, Colors: themeColors } = useTheme();
   const themeAccent = themeColors.Accent || Colors.LavenderPurple;
 
-  const [onDeviceSpeech, setOnDeviceSpeech] = useState(true);
-  const [cloudSync, setCloudSync] = useState(true);
-  const [personalizedContext, setPersonalizedContext] = useState(true);
-  const [anonymousTelemetry, setAnonymousTelemetry] = useState(false);
-
   // Scroll tracking for reactive header layer
   const { scrollY, isScrolled, handleScroll } = useScrollReactiveHeader();
-
-  const handleExportData = () => {
-    Vibration.vibrate(25);
-    Toast.show({
-      type: 'success',
-      text1: 'Archive Generated',
-      text2: 'Encrypted JSON & SQLite backup ready for export.',
-    });
-  };
 
   const handleClearCache = async () => {
     Vibration.vibrate(25);
     Alert.alert(
-      'Clear Voice & Audio Cache',
-      'This will remove all locally cached TTS audio buffers and phonetic calibrations. Your tasks and reminders will not be deleted.',
+      'Clear Voice Cache',
+      'This removes locally cached speech audio entries. Your voice preferences, tasks, habits, and reminders stay intact.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Clear Cache',
           style: 'destructive',
           onPress: async () => {
-            await VoiceSettingsService.clearSettings();
+            await KokoroTTSService.clearCache();
             Toast.show({
               type: 'success',
-              text1: 'Cache Purged',
-              text2: 'Local speech cache reset to default.',
+              text1: 'Voice Cache Cleared',
+              text2: 'Cached speech audio removed. Preferences kept.',
             });
           },
         },
@@ -86,26 +69,15 @@ export const PrivacySecurityScreen: React.FC = () => {
     );
   };
 
-  const handleDeleteData = () => {
-    Vibration.vibrate([0, 40, 80, 50]);
-    Alert.alert(
-      'Delete All Personal Data',
-      'This action is irreversible. All tasks, reminders, habit streaks, and voice records will be permanently erased.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete Permanently',
-          style: 'destructive',
-          onPress: () => {
-            Toast.show({
-              type: 'info',
-              text1: 'Deletion Requested',
-              text2: 'Your workspace deletion will process within 24 hours.',
-            });
-          },
-        },
-      ],
-    );
+  const handleOpenPrivacyPolicy = () => {
+    Vibration.vibrate(15);
+    Linking.openURL(PRIVACY_POLICY_URL).catch(() => {
+      Toast.show({
+        type: 'info',
+        text1: 'Privacy Policy',
+        text2: PRIVACY_POLICY_URL,
+      });
+    });
   };
 
   const bgMain =
@@ -134,11 +106,11 @@ export const PrivacySecurityScreen: React.FC = () => {
 
       {/* Scroll-Reactive Header */}
       <SubScreenHeader
-        title="Privacy & Security"
-        subtitle="End-to-End Cryptographic Vault"
+        title="Privacy & Local Data"
+        subtitle="Local Storage & On-Device Processing"
         scrollY={scrollY}
         isScrolled={isScrolled}
-        badge={{ label: 'ENCRYPTED', variant: 'green' }}
+        badge={{ label: 'LOCAL ONLY', variant: 'green' }}
         backAccessibilityLabel="Back to Settings"
       />
 
@@ -166,9 +138,9 @@ export const PrivacySecurityScreen: React.FC = () => {
                   color={Colors.LuminousGreen}
                   strokeWidth={2.4}
                 />
-                <Text style={styles.heroTagText}>ZERO-COMPROMISE VAULT</Text>
+                <Text style={styles.heroTagText}>LOCAL DEVICE STORAGE</Text>
               </View>
-              <Badge label="VERIFIED" variant="green" size="sm" />
+              <Badge label="OFFLINE" variant="green" size="sm" />
             </View>
 
             <View style={styles.heroMainRow}>
@@ -180,60 +152,61 @@ export const PrivacySecurityScreen: React.FC = () => {
                 />
               </View>
               <View style={styles.heroDetails}>
-                <Text style={styles.heroTitle}>Zero-Knowledge Architecture</Text>
+                <Text style={styles.heroTitle}>Stored Locally on Your Device</Text>
                 <Text style={styles.heroSubtitle}>
-                  All voice commands and personal notes remain confidential on
-                  your device. We never sell, monetize, or profile your data.
+                  Your tasks, reminders, habits, and profile stay on this device
+                  in local storage. Spoken replies use Android on-device TTS
+                  when available and fall back to text.
                 </Text>
               </View>
             </View>
 
             <View style={styles.heroDivider} />
 
-            {/* 3-Column Security Metrics */}
+            {/* 3-Column Local Architecture Metrics */}
             <View style={styles.heroPillarsRow}>
               <View style={styles.pillarItem}>
                 <View style={styles.pillarIconCircle}>
-                  <Key
+                  <HardDrive
                     size={ResponsivePixels.size14}
                     color={Colors.LuminousGreen}
                     strokeWidth={2.2}
                   />
                 </View>
-                <Text style={styles.pillarTitle}>AES-256 Bit</Text>
-                <Text style={styles.pillarSub}>Client Vault</Text>
+                <Text style={styles.pillarTitle}>Local Storage</Text>
+                <Text style={styles.pillarSub}>Device Only</Text>
               </View>
 
               <View style={styles.pillarSeparator} />
 
               <View style={styles.pillarItem}>
                 <View style={styles.pillarIconCircle}>
-                  <EyeOff size={ResponsivePixels.size14} color={themeAccent} strokeWidth={2.2} />
+                  <Volume2 size={ResponsivePixels.size14} color={themeAccent} strokeWidth={2.2} />
                 </View>
-                <Text style={styles.pillarTitle}>Zero Ad Tracking</Text>
-                <Text style={styles.pillarSub}>No Profiling</Text>
+                <Text style={styles.pillarTitle}>On-Device TTS</Text>
+                <Text style={styles.pillarSub}>Text Fallback</Text>
               </View>
 
               <View style={styles.pillarSeparator} />
 
               <View style={styles.pillarItem}>
                 <View style={styles.pillarIconCircle}>
-                  <Lock
+                  <Mic
                     size={ResponsivePixels.size14}
                     color={Colors.AccentYellow}
                     strokeWidth={2.2}
                   />
                 </View>
-                <Text style={styles.pillarTitle}>On-Device Speech</Text>
-                <Text style={styles.pillarSub}>Local STT</Text>
+                <Text style={styles.pillarTitle}>Tap / Typed Sia</Text>
+                <Text style={styles.pillarSub}>No Wake Word</Text>
               </View>
             </View>
           </View>
         </View>
 
-        {/* Data Handling & Privacy Preferences */}
+        {/* Local Storage & Voice Cache */}
         <Text style={[styles.sectionHeading, { color: textSecondary }]}>
-          DATA HANDLING & PRIVACY PREFERENCES
+          LOCAL DATA & CACHE
         </Text>
 
         <View
@@ -245,233 +218,7 @@ export const PrivacySecurityScreen: React.FC = () => {
             },
           ]}
         >
-          {/* Local Speech Processing */}
-          <View style={styles.settingItemRow}>
-            <View style={styles.settingItemLeft}>
-              <View
-                style={[
-                  styles.iconSquare,
-                  {
-                    backgroundColor: isDarkMode
-                      ? Colors.VaultGreenDarkBg
-                      : Colors.WellnessLightBg,
-                  },
-                ]}
-              >
-                <Lock size={ResponsivePixels.size18} color={Colors.LuminousGreen} strokeWidth={2.2} />
-              </View>
-              <View style={styles.settingItemMeta}>
-                <Text style={[styles.settingItemTitle, { color: textPrimary }]}>
-                  Local Speech Processing
-                </Text>
-                <Text
-                  style={[styles.settingItemDesc, { color: textSecondary }]}
-                >
-                  Process wake word & transcripts strictly on phone hardware
-                </Text>
-              </View>
-            </View>
-            <Switch
-              value={onDeviceSpeech}
-              onValueChange={val => {
-                Vibration.vibrate(20);
-                setOnDeviceSpeech(val);
-              }}
-              trackColor={{
-                false: isDarkMode ? Colors.DarkSoftLinen : Colors.FogGrey,
-                true: Colors.LuminousGreen,
-              }}
-              thumbColor={Colors.PureWhite}
-            />
-          </View>
-
-          <View style={[styles.itemDivider, { backgroundColor: borderLight }]} />
-
-          {/* Encrypted Cloud Backup */}
-          <View style={styles.settingItemRow}>
-            <View style={styles.settingItemLeft}>
-              <View
-                style={[
-                  styles.iconSquare,
-                  {
-                    backgroundColor: isDarkMode
-                      ? Colors.VaultMindfulDarkBg
-                      : Colors.MindfulLightBg,
-                  },
-                ]}
-              >
-                <Server
-                  size={ResponsivePixels.size18}
-                  color={themeAccent}
-                  strokeWidth={2.2}
-                />
-              </View>
-              <View style={styles.settingItemMeta}>
-                <Text style={[styles.settingItemTitle, { color: textPrimary }]}>
-                  Encrypted Cloud Backup
-                </Text>
-                <Text
-                  style={[styles.settingItemDesc, { color: textSecondary }]}
-                >
-                  Sync items across devices with client-side cryptographic keys
-                </Text>
-              </View>
-            </View>
-            <Switch
-              value={cloudSync}
-              onValueChange={val => {
-                Vibration.vibrate(20);
-                setCloudSync(val);
-              }}
-              trackColor={{
-                false: isDarkMode ? Colors.DarkSoftLinen : Colors.FogGrey,
-                true: themeAccent,
-              }}
-              thumbColor={Colors.PureWhite}
-            />
-          </View>
-
-          <View style={[styles.itemDivider, { backgroundColor: borderLight }]} />
-
-          {/* Personalized AI Context */}
-          <View style={styles.settingItemRow}>
-            <View style={styles.settingItemLeft}>
-              <View
-                style={[
-                  styles.iconSquare,
-                  {
-                    backgroundColor: isDarkMode
-                      ? Colors.VaultAmberDarkBg
-                      : Colors.WorkLightBg,
-                  },
-                ]}
-              >
-                <CheckCircle2
-                  size={ResponsivePixels.size18}
-                  color={Colors.AccentYellow}
-                  strokeWidth={2.2}
-                />
-              </View>
-              <View style={styles.settingItemMeta}>
-                <Text style={[styles.settingItemTitle, { color: textPrimary }]}>
-                  Personalized AI Context
-                </Text>
-                <Text
-                  style={[styles.settingItemDesc, { color: textSecondary }]}
-                >
-                  Allow assistant to learn recurring routine schedules
-                </Text>
-              </View>
-            </View>
-            <Switch
-              value={personalizedContext}
-              onValueChange={val => {
-                Vibration.vibrate(20);
-                setPersonalizedContext(val);
-              }}
-              trackColor={{
-                false: isDarkMode ? Colors.DarkSoftLinen : Colors.FogGrey,
-                true: Colors.AccentYellow,
-              }}
-              thumbColor={Colors.PureWhite}
-            />
-          </View>
-
-          <View style={[styles.itemDivider, { backgroundColor: borderLight }]} />
-
-          {/* Anonymous Telemetry */}
-          <View style={styles.settingItemRow}>
-            <View style={styles.settingItemLeft}>
-              <View
-                style={[
-                  styles.iconSquare,
-                  {
-                    backgroundColor: isDarkMode
-                      ? Colors.VoiceMicDarkSurface
-                      : Colors.CreamSurfaceAlt,
-                  },
-                ]}
-              >
-                <EyeOff size={ResponsivePixels.size18} color={textSecondary} strokeWidth={2.2} />
-              </View>
-              <View style={styles.settingItemMeta}>
-                <Text style={[styles.settingItemTitle, { color: textPrimary }]}>
-                  Anonymous Telemetry
-                </Text>
-                <Text
-                  style={[styles.settingItemDesc, { color: textSecondary }]}
-                >
-                  Help improve performance with anonymized crash metrics
-                </Text>
-              </View>
-            </View>
-            <Switch
-              value={anonymousTelemetry}
-              onValueChange={val => {
-                Vibration.vibrate(20);
-                setAnonymousTelemetry(val);
-              }}
-              trackColor={{
-                false: isDarkMode ? Colors.DarkSoftLinen : Colors.FogGrey,
-                true: themeAccent,
-              }}
-              thumbColor={Colors.PureWhite}
-            />
-          </View>
-        </View>
-
-        {/* Data Governance & Sovereignty */}
-        <Text style={[styles.sectionHeading, { color: textSecondary }]}>
-          DATA GOVERNANCE & SOVEREIGNTY
-        </Text>
-
-        <View
-          style={[
-            styles.settingsGroupCard,
-            {
-              backgroundColor: cardBg,
-              borderColor: borderLight,
-            },
-          ]}
-        >
-          {/* Export Data */}
-          <TouchableOpacity
-            activeOpacity={0.7}
-            style={styles.actionRow}
-            onPress={handleExportData}
-          >
-            <View style={styles.actionLeft}>
-              <View
-                style={[
-                  styles.iconSquare,
-                  {
-                    backgroundColor: isDarkMode
-                      ? Colors.VaultMindfulDarkBg
-                      : Colors.MindfulLightBg,
-                  },
-                ]}
-              >
-                <Download
-                  size={ResponsivePixels.size18}
-                  color={themeAccent}
-                  strokeWidth={2.2}
-                />
-              </View>
-              <View style={styles.actionMeta}>
-                <Text style={[styles.actionTitle, { color: textPrimary }]}>
-                  Export Workspace Archive
-                </Text>
-                <Text style={[styles.actionDesc, { color: textSecondary }]}>
-                  Download full JSON backup of all tasks, habits & notes
-                </Text>
-              </View>
-            </View>
-            <Badge label="JSON / ZIP" variant="purple" size="sm" />
-          </TouchableOpacity>
-
-          <View style={[styles.itemDivider, { backgroundColor: borderLight }]} />
-
-          {/* Clear Cache */}
+          {/* Clear Voice Cache */}
           <TouchableOpacity
             activeOpacity={0.7}
             style={styles.actionRow}
@@ -488,7 +235,7 @@ export const PrivacySecurityScreen: React.FC = () => {
                   },
                 ]}
               >
-                <HardDrive
+                <Lock
                   size={ResponsivePixels.size18}
                   color={Colors.AccentAmber}
                   strokeWidth={2.2}
@@ -496,10 +243,10 @@ export const PrivacySecurityScreen: React.FC = () => {
               </View>
               <View style={styles.actionMeta}>
                 <Text style={[styles.actionTitle, { color: textPrimary }]}>
-                  Purge Speech & Voice Cache
+                  Clear Voice Cache
                 </Text>
                 <Text style={[styles.actionDesc, { color: textSecondary }]}>
-                  Clear temporary neural model buffers and previews
+                  Remove cached speech audio without resetting voice preferences
                 </Text>
               </View>
             </View>
@@ -508,11 +255,13 @@ export const PrivacySecurityScreen: React.FC = () => {
 
           <View style={[styles.itemDivider, { backgroundColor: borderLight }]} />
 
-          {/* Delete Account */}
+          {/* Privacy Policy */}
           <TouchableOpacity
             activeOpacity={0.7}
             style={styles.actionRow}
-            onPress={handleDeleteData}
+            onPress={handleOpenPrivacyPolicy}
+            accessibilityRole="link"
+            accessibilityLabel="Open Privacy Policy"
           >
             <View style={styles.actionLeft}>
               <View
@@ -520,27 +269,31 @@ export const PrivacySecurityScreen: React.FC = () => {
                   styles.iconSquare,
                   {
                     backgroundColor: isDarkMode
-                      ? Colors.VaultDangerDarkBg
-                      : Colors.BadgeRedBg,
+                      ? Colors.VaultGreenDarkBg
+                      : Colors.WellnessLightBg,
                   },
                 ]}
               >
-                <Trash2 size={ResponsivePixels.size18} color={Colors.CrimsonPulse} strokeWidth={2.2} />
+                <FileText
+                  size={ResponsivePixels.size18}
+                  color={Colors.GreenGracious}
+                  strokeWidth={2.2}
+                />
               </View>
               <View style={styles.actionMeta}>
-                <Text style={[styles.actionTitle, { color: Colors.CrimsonPulse }]}>
-                  Delete Account & All Records
+                <Text style={[styles.actionTitle, { color: textPrimary }]}>
+                  Privacy Policy
                 </Text>
                 <Text style={[styles.actionDesc, { color: textSecondary }]}>
-                  Permanently purge your account from all servers
+                  Read how Regius handles local data and permissions
                 </Text>
               </View>
             </View>
-            <Badge label="DANGER" variant="red" size="sm" />
+            <Badge label="WEB" variant="neutral" size="sm" />
           </TouchableOpacity>
         </View>
 
-        {/* Legal & Compliance Footer */}
+        {/* Factual Storage Footer */}
         <View
           style={[
             styles.legalCard,
@@ -552,9 +305,10 @@ export const PrivacySecurityScreen: React.FC = () => {
         >
           <FileText size={ResponsivePixels.size18} color={textSecondary} strokeWidth={2} />
           <Text style={[styles.legalText, { color: textSecondary }]}>
-            Regius is strictly compliant with GDPR, CCPA, and Apple App Store
-            Privacy Guidelines. We do not sell your personal data or store
-            unencrypted voice recordings.
+            In this offline release, Regius does not sync data to cloud servers
+            or run background wake-word listening. Tap-to-talk uses Android
+            on-device speech recognition when supported, and typed commands
+            always work locally.
           </Text>
         </View>
       </ScrollView>

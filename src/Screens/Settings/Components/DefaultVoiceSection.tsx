@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -27,6 +27,7 @@ import ResponsivePixels from '../../../Assets/StyleUtilities/ResponsivePixels';
 import { HeaderActionButton } from '../../../Common/HeaderActionButton';
 import { useTheme } from '../../../Theme/ThemeContext';
 import { VoiceOption, useSettingsTheme } from './types';
+import { KokoroTTSService } from '../../../Services/Kokoro/KokoroTTSService';
 
 interface DefaultVoiceSectionProps {
   selectedVoice: VoiceOption;
@@ -78,6 +79,21 @@ export const DefaultVoiceSection: React.FC<DefaultVoiceSectionProps> = ({
 
   const isCurrentVoicePlaying =
     isPlayingPreview && playingVoiceId === selectedVoice.id;
+  const [onDeviceAvailable, setOnDeviceAvailable] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    KokoroTTSService.isOnDeviceVoiceAvailable(selectedVoice.kokoroVoiceId)
+      .then(avail => {
+        if (active) setOnDeviceAvailable(avail);
+      })
+      .catch(() => {
+        if (active) setOnDeviceAvailable(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [selectedVoice.kokoroVoiceId]);
 
   return (
     <View style={styles.container}>
@@ -244,7 +260,7 @@ export const DefaultVoiceSection: React.FC<DefaultVoiceSectionProps> = ({
             style={[styles.waveformSampleText, { color: textSecondary }]}
             numberOfLines={2}
           >
-            &ldquo;{selectedVoice.sampleText}&rdquo;
+            Bundled sample: &ldquo;{selectedVoice.sampleText}&rdquo;
           </Text>
         </View>
 
@@ -262,7 +278,9 @@ export const DefaultVoiceSection: React.FC<DefaultVoiceSectionProps> = ({
               strokeWidth={2.2}
             />
             <Text style={[styles.presetsInsideTitle, { color: textSecondary }]}>
-              Voice Presets:
+              {onDeviceAvailable
+                ? 'Voice Presets (On-device ready):'
+                : 'Voice Presets (Sample preview only · On-device speech unavailable):'}
             </Text>
           </View>
 

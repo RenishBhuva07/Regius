@@ -3,9 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import {
   Shield,
   HelpCircle,
-  LogOut,
   ChevronRight,
-  Crown,
 } from 'lucide-react-native';
 import Toast from 'react-native-toast-message';
 import { Typography } from '../../../Theme/Typographys';
@@ -17,19 +15,16 @@ import ResponsivePixels from '../../../Assets/StyleUtilities/ResponsivePixels';
 import { useSettingsTheme } from './types';
 
 interface AccountSupportSectionProps {
-  profileEmail: string;
-  onSignOutPress: () => void;
+  profileEmail?: string;
+  onSignOutPress?: () => void;
   onHelpFaqPress?: () => void;
   onPrivacySecurityPress?: () => void;
   onSubscriptionPress?: () => void;
 }
 
 export const AccountSupportSection: React.FC<AccountSupportSectionProps> = ({
-  profileEmail,
-  onSignOutPress,
   onHelpFaqPress,
   onPrivacySecurityPress,
-  onSubscriptionPress,
 }) => {
   const {
     isDarkMode,
@@ -162,96 +157,10 @@ export const AccountSupportSection: React.FC<AccountSupportSectionProps> = ({
             </View>
             <View style={styles.settingItemMeta}>
               <Text style={[styles.settingItemTitle, { color: textPrimary }]}>
-                Privacy & Data Security
+                Privacy & Local Data
               </Text>
               <Text style={[styles.settingItemDesc, { color: textSecondary }]}>
-                End-to-end encrypted AI storage
-              </Text>
-            </View>
-          </View>
-          <ChevronRight size={ResponsivePixels.size16} color={textSecondary} strokeWidth={2} />
-        </TouchableOpacity>
-
-        <View style={[styles.itemDivider, { backgroundColor: borderLight }]} />
-
-        <TouchableOpacity
-          activeOpacity={0.7}
-          style={styles.settingItemRow}
-          onPress={() => {
-            if (onSubscriptionPress) {
-              onSubscriptionPress();
-            } else {
-              Toast.show({
-                type: 'info',
-                text2: 'Regius Royal Membership',
-              });
-            }
-          }}
-        >
-          <View style={styles.settingItemLeft}>
-            <View
-              style={[
-                styles.iconSquare,
-                {
-                  backgroundColor: isDarkMode
-                    ? StaticColors.CarbonSlate
-                    : StaticColors.WorkLightBg,
-                },
-              ]}
-            >
-              <Crown
-                size={ResponsivePixels.size18}
-                color={StaticColors.AccentYellow}
-                strokeWidth={2.2}
-              />
-            </View>
-            <View style={styles.settingItemMeta}>
-              <Text style={[styles.settingItemTitle, { color: textPrimary }]}>
-                Subscription & Plans
-              </Text>
-              <Text style={[styles.settingItemDesc, { color: textSecondary }]}>
-                Manage your Regius Royal membership
-              </Text>
-            </View>
-          </View>
-          <ChevronRight size={ResponsivePixels.size16} color={textSecondary} strokeWidth={2} />
-        </TouchableOpacity>
-
-        <View style={[styles.itemDivider, { backgroundColor: borderLight }]} />
-
-        <TouchableOpacity
-          activeOpacity={0.7}
-          style={styles.settingItemRow}
-          onPress={onSignOutPress}
-        >
-          <View style={styles.settingItemLeft}>
-            <View
-              style={[
-                styles.iconSquare,
-                {
-                  backgroundColor: isDarkMode
-                    ? StaticColors.CarbonSlate
-                    : StaticColors.VoiceBellaBg,
-                },
-              ]}
-            >
-              <LogOut
-                size={ResponsivePixels.size18}
-                color={StaticColors.CrimsonPulse}
-                strokeWidth={2.2}
-              />
-            </View>
-            <View style={styles.settingItemMeta}>
-              <Text
-                style={[
-                  styles.settingItemTitle,
-                  { color: StaticColors.CrimsonPulse },
-                ]}
-              >
-                Sign Out of Regius
-              </Text>
-              <Text style={[styles.settingItemDesc, { color: textSecondary }]}>
-                Signed in as {profileEmail}
+                Local device storage & on-device speech details
               </Text>
             </View>
           </View>

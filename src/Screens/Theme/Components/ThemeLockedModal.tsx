@@ -25,7 +25,7 @@ export interface ThemeLockedModalProps {
   totalXp: number;
   isDarkMode: boolean;
   onClose: () => void;
-  onUpgradeRoyal: () => void;
+  onUpgradeRoyal?: () => void;
   onOpenMilestones: () => void;
 }
 
@@ -182,25 +182,29 @@ export const ThemeLockedModal: React.FC<ThemeLockedModalProps> = React.memo(
 
             {/* Modal CTA Buttons */}
             <View style={styles.modalActions}>
-              <TouchableOpacity
-                activeOpacity={0.88}
-                style={styles.royalUpgradeBtn}
-                onPress={onUpgradeRoyal}
-                accessibilityRole="button"
-                accessibilityLabel="Unlock with Regius Royal"
-              >
-                <Crown
-                  size={ResponsivePixels.size18}
-                  color={Colors.MidnightCharcoal}
-                  fill={Colors.AccentYellow}
-                  strokeWidth={2.4}
-                />
-                <Text style={styles.royalUpgradeBtnText}>
-                  Unlock Instantly with Royal
-                </Text>
-              </TouchableOpacity>
+              {onUpgradeRoyal ? (
+                <>
+                  <TouchableOpacity
+                    activeOpacity={0.88}
+                    style={styles.royalUpgradeBtn}
+                    onPress={onUpgradeRoyal}
+                    accessibilityRole="button"
+                    accessibilityLabel="Unlock with Regius Royal"
+                  >
+                    <Crown
+                      size={ResponsivePixels.size18}
+                      color={Colors.MidnightCharcoal}
+                      fill={Colors.AccentYellow}
+                      strokeWidth={2.4}
+                    />
+                    <Text style={styles.royalUpgradeBtnText}>
+                      Unlock Instantly with Royal
+                    </Text>
+                  </TouchableOpacity>
 
-              <View style={{ height: ResponsivePixels.size10 }} />
+                  <View style={{ height: ResponsivePixels.size10 }} />
+                </>
+              ) : null}
 
               <CustomButton
                 title="View Milestone Journey"

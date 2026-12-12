@@ -8,14 +8,13 @@ import { useSettingsTheme } from './types';
 
 interface ClearCacheModalProps {
   visible: boolean;
-  cacheSize: string;
+  cacheSize?: string;
   onCancel: () => void;
   onConfirm: () => void;
 }
 
 export const ClearCacheModal: React.FC<ClearCacheModalProps> = ({
   visible,
-  cacheSize,
   onCancel,
   onConfirm,
 }) => {
@@ -45,11 +44,11 @@ export const ClearCacheModal: React.FC<ClearCacheModalProps> = ({
             <Trash2 size={ResponsivePixels.size24} color={Colors.CrimsonPulse} strokeWidth={2.2} />
           </View>
           <Text style={[styles.dialogTitle, { color: textPrimary }]}>
-            Clear Cache?
+            Clear Voice Cache?
           </Text>
           <Text style={[styles.dialogDesc, { color: textSecondary }]}>
-            This will remove {cacheSize} of temporary audio samples, waveforms,
-            and image caches. Your tasks and reminders will stay safe.
+            This removes locally cached speech audio entries. Your voice
+            preferences, tasks, and reminders will stay safe.
           </Text>
           <View style={styles.dialogActions}>
             <TouchableOpacity

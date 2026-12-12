@@ -297,10 +297,10 @@ sequenceDiagram
   - `selectedVoiceId`: (Default: `af_bella` • Bella)
   - `speechSpeed`: `0.75x` to `1.5x` (Default: `1.0`)
   - `autoSpeakReplies`: Boolean (Default: `true`)
-  - `wakeWordEnabled`: Boolean (Default: `true`)
+  - `wakeWordEnabled`: Boolean (Default: `false`)
   - `wakeWordPhrase`: (Default: `Hey Sia`)
-- **Storage Backend**: `@react-native-async-storage/async-storage` under keys `@regius_voice_settings`, `@regius_profile_data`, `@regius_app_language`.
-- **Session Wake Word Notification**: Wake word enabled status toast is displayed on initial login arrival at Dashboard (`justLoggedIn: true`) rather than during settings navigation.
+- **Storage Backend**: `@react-native-async-storage/async-storage` under keys `@regius_voice_settings`, `@regius_profile_data`, `@regius_app_language`, `@regius_mic_permission_denied_v1`.
+- **Microphone & Wake Word Gating**: `RECORD_AUDIO` permission is requested only after an explicit Sia voice action or explicit Wake Word toggle enable. After permission denial, automatic paths (launch, tab focus, app resume) do not re-prompt, and `"Wake Word Enabled"` is shown only once listening has started.
 - **Test Coverage**: Verified in `SettingsRedesignSuite.test.tsx` and `VoiceAssistantRefactorSuite.test.tsx`.
 
 ---
@@ -639,9 +639,9 @@ sequenceDiagram
     2. **Step 2: Smart Reminders** (Mint-Green accent `#1B9A72`, 3D badge `"2. SMART REMINDERS"`).
     3. **Step 3: Mindful Habits** (Lavender-Purple accent `#8383D6`, 3D badge `"3. MINDFUL HABITS"`).
   - **Hero SVG & Theme Adaptation**: Replaced the static, hardcoded `#FFFFFF` circle hero illustration with a theme-aware vector component (`IntroHeroIllustration.tsx`) exported via `SVGS.IntroHeroIllustration`. On Dark Mode, it renders a deep obsidian stage disc (`RadialGradient` from `#242831` to `#14161B`) framed by a subtle specular hairline rim and active category ambient aura halo, dark jewel floating badge discs, and an elegant specular contour highlight on the hair silhouette. Alpha masking (`fill="white"` inside `<mask />`) is strictly preserved across both themes, guaranteeing zero clipping regressions.
-  - **Header Layout & Controls**: Spans flush from `top: 0, left: 0`; floating top-right "Skip" button honoring safe area insets bypassing directly to `LoginScreen`.
-  - **Gestures & Controls**: Paged `FlatList` with `getItemLayout` for fluid swiping, synchronized spring-animated pill indicators, circular next button (`SVGS.Btn`), and full-pill **"Get Started"** CTA on Step 3.
-  - **Safe Area & Responsive Layout**: Responsive bottom docking with `useSafeAreaInsets()`, top "Skip" button directly bypassing to `Login`, and zero placeholder text.
+  - **Header Layout & Controls**: Spans flush from `top: 0, left: 0`; floating top-right "Skip" button honoring safe area insets that persists `@regius_onboarding_completed_v1` and enters `MainTabs` (`Dashboard`) directly.
+  - **Gestures & Controls**: Paged `FlatList` with `getItemLayout` for fluid swiping, synchronized spring-animated pill indicators, circular next button (`SVGS.Btn`), and full-pill **"Get Started"** CTA on Step 3 that persists onboarding completion and opens `Dashboard`.
+  - **Safe Area & Responsive Layout**: Responsive bottom docking with `useSafeAreaInsets()`, direct guest entry from "Skip" and "Get Started", and startup hydration during Splash so returning users open directly into `MainTabs` without flashing `Intro`.
 - **Test Coverage**: Tested in `__tests__/IntroAndSplash.test.tsx` (4 unit tests passing).
 
 ### 2.19 Mindful Luxury Authentication Suite (`LoginScreen.tsx`)

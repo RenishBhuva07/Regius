@@ -85,7 +85,7 @@ export const VoiceStudioModal: React.FC<VoiceStudioModalProps> = ({
 
       if (!audioUri) {
         setSynthesisState('error');
-        setStatusMessage('Synthesis error. Please try again.');
+        setStatusMessage('On-device synthesis unavailable — showing text only.');
         setTimeout(() => {
           setSynthesisState('idle');
           setStatusMessage(null);

@@ -61,16 +61,16 @@ Regius bridges this divide:
 
 ```mermaid
 flowchart LR
-    Splash[Splash Screen\nAnimated Avatar & Badges] -->|2.5s Auto-Pass| Intro[Intro Screen\nHero Illustration]
-    Intro -->|Get Started Button| Login[Login Screen\nSign In / Sign Up]
-    Login -->|Authenticate or Skip| Dashboard[Main Dashboard\nFlow Timeline]
+    Splash[Splash Screen\nAnimated Avatar & Badges] -->|2.5s + Hydrate First Launch| Intro[Intro Screen\nHero Illustration]
+    Splash -->|Returning Guest| Dashboard[Main Dashboard\nFlow Timeline]
+    Intro -->|Skip or Get Started| Dashboard
 ```
 
-- **User Story**: As a new user, I experience a smooth, branded splash sequence, inspect the value proposition, and enter the app without friction.
+- **User Story**: As a new user, I experience a smooth, branded splash sequence, inspect the value proposition, and enter the app directly as a guest without friction.
 - **Functional Requirements**:
-  - `Splash.tsx`: Presents animated floating avatar, pulsing badges (`FloatHeart`, `FloatPicture`), brand title `Regius`, and enforces a 2.5-second minimum display timer before transitioning.
-  - `Intro.tsx`: Displays high-resolution vector illustration (`IntroHeroIllustration.svg`), headline _"Plan Your Day In Details"_, and primary pill CTA navigating to `LoginScreen`.
-  - `LoginScreen.tsx`: Tabbed Sign In / Sign Up with animated input borders, password visibility toggles, "Remember Me", terms checkbox, social buttons (Google, Apple), and a forgot-password sheet modal.
+  - `Splash.tsx`: Presents animated floating avatar, pulsing badges (`FloatHeart`, `FloatPicture`), brand title `Regius`, and enforces a 2.5-second minimum display timer while hydrating `@regius_onboarding_completed_v1`.
+  - `Intro.tsx`: Displays high-resolution vector illustration (`IntroHeroIllustration.svg`), headline _"Plan Your Day In Details"_, top-right "Skip", and primary pill CTA "Get Started", both persisting onboarding completion and opening `MainTabs` (`Dashboard`).
+  - `LoginScreen.tsx`: Retained on the navigator stack for explicit account sign-in/sign-up flows (outside initial onboarding).
   - _Current Implementation Note_: Authentication currently operates via in-memory `AuthContext` (local state). Remote JWT backend authentication is **Planned** (see [FEATURES.md](FEATURES.md)).
 
 ---
@@ -80,7 +80,7 @@ flowchart LR
 - **User Story**: As an active user opening the app in the morning, I want to see my daily readiness, balance breakdown, and chronological timeline structured in the standard sequence.
 - **Functional Requirements**:
   - **Universal Product Sequence Standard**: All navigation, balance grids, filters, and briefings strictly follow **1. Tasks** → **2. Reminders** → **3. Habits**.
-  - **Daily Briefing Card**: Displays current greeting (e.g., "Good morning, Alex"), date banner, quick metrics (`taskCount` → `reminderCount` → `habitCount`), and playable Kokoro-powered spoken briefing audio.
+  - **Daily Briefing Card**: Displays current greeting (`Good morning.`), date banner, quick metrics (`taskCount` → `reminderCount` → `habitCount`), and playable Kokoro-powered spoken briefing audio.
   - **Daily Balance Grid**: 3-card bento grid tracking **Tasks** (Yellow `#FFFCEB`), **Reminders** (Green `#EDFDF5`), and **Habits** (Purple `#EFF2FE`) with completion percentages and one-tap deep navigation.
   - **Today's Flow Timeline**: Chronological cards representing the day's schedule (`TimelineItemCard.tsx`), enclosed in a unified luxury container box (`backgroundColor: '#FFFFFF'`, `borderRadius: 24`, `borderWidth: 1.5`, `borderColor: '#ECE8DF'`), filterable by _All Flow_, _Tasks_, _Reminders_, and _Habits_.
     - **Simplified Header**: "Today’s Flow" • "Your day at a glance".

@@ -10,7 +10,6 @@ import { useNavigation } from '@react-navigation/native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { Fonts } from '../../../Theme/fonts';
 import { Typography } from '../../../Theme/Typographys';
-import { ProBadge } from '../../../Common/ProBadge';
 import { BackButton } from '../../../Common/BackButton';
 import { Colors, withAlpha } from '../../../Assets/StyleUtilities/Colors';
 import HeaderPatternSvg from '../../Dashboard/Components/HeaderPatternSvg';
@@ -147,9 +146,7 @@ export const SettingsHeader: React.FC<SettingsHeaderProps> = ({
           </View>
         </View>
 
-        <View style={styles.badgeWrapper}>
-          <ProBadge size="sm" />
-        </View>
+        <View style={styles.badgeWrapper} />
       </View>
     </Animated.View>
   );

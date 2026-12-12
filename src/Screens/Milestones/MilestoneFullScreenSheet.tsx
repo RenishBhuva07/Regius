@@ -29,7 +29,6 @@ import { Fonts } from '../../Theme/fonts';
 import { Colors, withAlpha } from '../../Assets/StyleUtilities/Colors';
 import ResponsivePixels from '../../Assets/StyleUtilities/ResponsivePixels';
 import { Badge } from '../../Common/Badge';
-import { ProBadge } from '../../Common/ProBadge';
 import { useTheme } from '../../Theme/ThemeContext';
 import { useMilestones } from '../../Context/MilestoneContext';
 import { HeaderPatternSvg } from '../Dashboard/Components/HeaderPatternSvg';
@@ -259,9 +258,8 @@ export const MilestoneFullScreenSheet: React.FC = () => {
                     ]}
                     numberOfLines={1}
                   >
-                    Milestones & Pro Unlocks
+                    Milestones & Unlocks
                   </Text>
-                  <ProBadge size="sm" />
                 </View>
                 <Text
                   style={[

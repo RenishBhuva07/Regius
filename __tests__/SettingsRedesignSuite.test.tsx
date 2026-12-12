@@ -13,10 +13,33 @@ jest.mock('@react-navigation/native', () => ({
     canGoBack: () => true,
     goBack: jest.fn(),
   }),
+  createNavigationContainerRef: jest.fn(() => ({
+    isReady: jest.fn(() => false),
+    navigate: jest.fn(),
+  })),
 }));
 
 jest.mock('react-native-toast-message', () => ({
   show: jest.fn(),
+}));
+
+jest.mock('react-native-track-player', () => ({
+  __esModule: true,
+  default: {
+    setupPlayer: jest.fn(),
+    updateOptions: jest.fn(),
+    add: jest.fn(),
+    play: jest.fn(),
+    pause: jest.fn(),
+    stop: jest.fn(),
+    reset: jest.fn(),
+    seekTo: jest.fn(),
+    addEventListener: jest.fn(() => ({ remove: jest.fn() })),
+  },
+  Capability: {},
+  Event: {},
+  State: {},
+  RepeatMode: {},
 }));
 
 jest.mock('react-native-safe-area-context', () => {
@@ -72,20 +95,20 @@ describe('Settings Redesign & Fixes Suite', () => {
   });
 
   describe('SettingsHeader', () => {
-    it('renders Settings and PRO badge without v2.4 Pro', () => {
+    it('renders Settings without PRO badge or v2.4 Pro', () => {
       let tree: any;
       act(() => {
         tree = ReactTestRenderer.create(<SettingsHeader />);
       });
       const str = JSON.stringify(tree.toJSON());
       expect(str).toContain('Settings');
-      expect(str).toContain('PRO');
+      expect(str).not.toContain('PRO');
       expect(str).not.toContain('v2.4 Pro');
     });
   });
 
   describe('ProfileCard', () => {
-    it('renders ProBadge and designation without quotes', () => {
+    it('renders profile identity without PRO upsell or quotes', () => {
       let tree: any;
       act(() => {
         tree = ReactTestRenderer.create(
@@ -101,7 +124,7 @@ describe('Settings Redesign & Fixes Suite', () => {
       });
       const str = JSON.stringify(tree.toJSON());
       expect(str).toContain('Alex Mercer');
-      expect(str).toContain('PRO');
+      expect(str).not.toContain('PRO');
       expect(str).toContain('Lead Architect & Designer');
       expect(str).not.toContain('&ldquo;');
       expect(str).not.toContain('&rdquo;');
@@ -109,71 +132,43 @@ describe('Settings Redesign & Fixes Suite', () => {
   });
 
   describe('StorageSection', () => {
-    it('renders live last synced pill and interactive sync now button', async () => {
-      const onSyncNowMock = jest.fn().mockResolvedValue(undefined);
+    it('renders Clear Voice Cache without cloud sync or hardcoded cache size', async () => {
+      const onClearCacheMock = jest.fn();
       let tree: any;
       await act(async () => {
         tree = ReactTestRenderer.create(
-          <StorageSection
-            cloudSync={true}
-            onToggleCloudSync={jest.fn()}
-            cacheSize="14.8 MB"
-            onClearCachePress={jest.fn()}
-            onSyncNow={onSyncNowMock}
-          />,
-        );
-      });
-
-      const strInitial = JSON.stringify(tree.toJSON());
-      expect(strInitial).toContain('Last synced');
-      expect(strInitial).toContain('2m ago');
-      expect(strInitial).toContain('Sync Now');
-
-      const syncBtn = tree.root.findByProps({
-        accessibilityLabel: 'Sync Now with Cloud',
-      });
-      await act(async () => {
-        await syncBtn.props.onPress();
-      });
-
-      expect(onSyncNowMock).toHaveBeenCalledTimes(1);
-      expect(Vibration.vibrate).toHaveBeenCalled();
-
-      const strUpdated = JSON.stringify(tree.toJSON());
-      expect(strUpdated).toContain('Last synced');
-      expect(strUpdated).toContain('just now');
-    });
-  });
-
-  describe('AppearanceSection', () => {
-    it('renders Subtle, Medium, and Crisp pills and triggers vibration feedback', () => {
-      const onChangeIntensityMock = jest.fn();
-      let tree: any;
-      act(() => {
-        tree = ReactTestRenderer.create(
-          <AppearanceSection
-            hapticFeedback={true}
-            onToggleHapticFeedback={jest.fn()}
-            hapticIntensity="medium"
-            onChangeHapticIntensity={onChangeIntensityMock}
-          />,
+          <StorageSection onClearCachePress={onClearCacheMock} />,
         );
       });
 
       const str = JSON.stringify(tree.toJSON());
-      expect(str).toContain('Subtle');
-      expect(str).toContain('Medium');
-      expect(str).toContain('Crisp');
+      expect(str).toContain('Clear Voice Cache');
+      expect(str).not.toContain('Sync Now');
+      expect(str).not.toContain('Cloud Backup');
+      expect(str).not.toContain('14.8 MB');
 
-      const subtlePill = tree.root.findByProps({
-        accessibilityLabel: 'Set haptic intensity to Subtle',
+      const clearBtn = tree.root.findByProps({
+        accessibilityLabel: 'Clear Voice Cache',
       });
       act(() => {
-        subtlePill.props.onPress();
+        clearBtn.props.onPress();
+      });
+      expect(onClearCacheMock).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('AppearanceSection', () => {
+    it('renders English as the supported language and hides unwired haptic controls', () => {
+      let tree: any;
+      act(() => {
+        tree = ReactTestRenderer.create(<AppearanceSection />);
       });
 
-      expect(onChangeIntensityMock).toHaveBeenCalledWith('subtle');
-      expect(Vibration.vibrate).toHaveBeenCalledWith(15);
+      const str = JSON.stringify(tree.toJSON());
+      expect(str).toContain('App Language');
+      expect(str).toContain('English');
+      expect(str).not.toContain('Haptic Feedback');
+      expect(str).not.toContain('Haptic Intensity');
     });
   });
 
@@ -213,7 +208,8 @@ describe('Settings Redesign & Fixes Suite', () => {
       expect(str).not.toContain('Speech Speed:');
 
       // Inside box header
-      expect(str).toContain('Voice Presets:');
+      expect(str).toContain('Voice Presets');
+      expect(str).toContain('Sample preview only');
       expect(str).not.toContain('Switch Voice Preset:');
 
       // Play/Pause button
@@ -381,7 +377,9 @@ describe('Settings Redesign & Fixes Suite', () => {
 
       const str = JSON.stringify(tree.toJSON());
       expect(str).toContain('Help & FAQs');
-      expect(str).toContain('Privacy & Data Security');
+      expect(str).toContain('Privacy & Local Data');
+      expect(str).not.toContain('Subscription & Plans');
+      expect(str).not.toContain('Sign Out of Regius');
     });
   });
 
@@ -397,29 +395,74 @@ describe('Settings Redesign & Fixes Suite', () => {
       expect(str).toContain('Español');
     });
 
-    it('renders HelpFaqScreen with interactive FAQs', () => {
+    it('renders HelpFaqScreen with offline-accurate FAQs', () => {
       let tree: any;
       act(() => {
         tree = ReactTestRenderer.create(<HelpFaqScreen />);
       });
       const str = JSON.stringify(tree.toJSON());
       expect(str).toContain('Help & FAQs');
-      expect(str).toContain(
-        'How do I activate the hands-free voice assistant?',
-      );
-      expect(str).toContain('Regius Concierge Support');
+      expect(str).toContain('How do I use the Sia assistant?');
+      expect(str).toContain('Regius Offline Support');
+      expect(str).not.toContain('256-bit AES');
+      expect(str).not.toContain('Kokoro-82M');
     });
 
-    it('renders PrivacySecurityScreen with cryptographic bento', () => {
+    it('renders PrivacySecurityScreen with factual local-storage copy and no fake controls', () => {
       let tree: any;
       act(() => {
         tree = ReactTestRenderer.create(<PrivacySecurityScreen />);
       });
       const str = JSON.stringify(tree.toJSON());
-      expect(str).toContain('Privacy & Security');
-      expect(str).toContain('AES-256 Bit');
-      expect(str).toContain('Local Speech Processing');
-      expect(str).toContain('Export Workspace Archive');
+      expect(str).toContain('Privacy & Local Data');
+      expect(str).toContain('Stored Locally on Your Device');
+      expect(str).toContain('Clear Voice Cache');
+      expect(str).toContain('Privacy Policy');
+      expect(str).not.toContain('AES-256 Bit');
+      expect(str).not.toContain('Zero-Knowledge');
+      expect(str).not.toContain('Export Workspace Archive');
+      expect(str).not.toContain('Delete Account');
+      expect(str).not.toContain('Encrypted Cloud Backup');
+    });
+
+    it('opens the hosted Privacy Policy URL and shows a fallback message on failure', async () => {
+      const { Linking } = require('react-native');
+      const Toast = require('react-native-toast-message');
+      const openSpy = jest
+        .spyOn(Linking, 'openURL')
+        .mockResolvedValueOnce(undefined)
+        .mockRejectedValueOnce(new Error('No browser'));
+      const toastSpy = jest.spyOn(Toast, 'show');
+
+      let tree: any;
+      act(() => {
+        tree = ReactTestRenderer.create(<PrivacySecurityScreen />);
+      });
+
+      const linkBtn = tree.root.findByProps({
+        accessibilityLabel: 'Open Privacy Policy',
+      });
+
+      await act(async () => {
+        linkBtn.props.onPress();
+      });
+      expect(openSpy).toHaveBeenCalledWith(
+        'https://www.renishpatel.in/regius/privacy',
+      );
+
+      await act(async () => {
+        linkBtn.props.onPress();
+      });
+      expect(toastSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'info',
+          text1: 'Privacy Policy',
+          text2: 'https://www.renishpatel.in/regius/privacy',
+        }),
+      );
+
+      openSpy.mockRestore();
+      toastSpy.mockRestore();
     });
   });
 });
