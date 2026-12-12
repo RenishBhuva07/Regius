@@ -23,13 +23,19 @@ import { TaskDetailsScreen } from '../Screens/Tasks';
 import { ReminderDetailsScreen } from '../Screens/Reminders';
 import { AuthContext } from '../Context/AuthContext';
 import { VoiceWakeWordProvider } from '../Context/VoiceWakeWordContext';
+import {
+  loadAndResolveStartupRoute,
+  StartupRoute,
+} from './startupRouting';
 
 const Stack = createNativeStackNavigator();
 
 export default function AppNavigator() {
-  const { isLoading } = useContext(AuthContext);
+  const { isLoading, isAuthenticated } = useContext(AuthContext);
   const { isDarkMode, Colors: themeColors } = useTheme();
   const [minTimePassed, setMinTimePassed] = React.useState(false);
+  const [hasHydratedRouting, setHasHydratedRouting] = React.useState(false);
+  const [initialRoute, setInitialRoute] = React.useState<StartupRoute>('Intro');
 
   const navigationTheme = useMemo(
     () => ({
@@ -45,13 +51,34 @@ export default function AppNavigator() {
   );
 
   React.useEffect(() => {
+    if (isLoading) {
+      return;
+    }
+    let mounted = true;
+    loadAndResolveStartupRoute(isAuthenticated)
+      .then(route => {
+        if (mounted) {
+          setInitialRoute(route);
+        }
+      })
+      .finally(() => {
+        if (mounted) {
+          setHasHydratedRouting(true);
+        }
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [isLoading, isAuthenticated]);
+
+  React.useEffect(() => {
     const timer = setTimeout(() => {
       setMinTimePassed(true);
     }, 2500);
     return () => clearTimeout(timer);
   }, []);
 
-  if (isLoading || !minTimePassed) {
+  if (isLoading || !minTimePassed || !hasHydratedRouting) {
     return (
       <NavigationContainer ref={navigationRef} theme={navigationTheme}>
         <Stack.Navigator
@@ -67,6 +94,7 @@ export default function AppNavigator() {
     <VoiceWakeWordProvider>
       <NavigationContainer ref={navigationRef} theme={navigationTheme}>
         <Stack.Navigator
+          initialRouteName={initialRoute}
           screenOptions={{ headerShown: false, animation: 'fade' }}
         >
           <Stack.Screen name="Intro" component={Intro} />

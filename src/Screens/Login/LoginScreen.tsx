@@ -1,4 +1,4 @@
-import React, { useState, useRef, useContext } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   View,
   Text,
@@ -10,7 +10,6 @@ import {
   Platform,
   StatusBar,
   Animated,
-  ActivityIndicator,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
@@ -19,7 +18,7 @@ import ResponsivePixels from '../../Assets/StyleUtilities/ResponsivePixels';
 import { Typography } from '../../Theme/Typographys';
 import { Fonts } from '../../Theme/fonts';
 import { useTheme } from '../../Theme/ThemeContext';
-import { AuthContext } from '../../Context/AuthContext';
+import { persistGuestAccess } from '../../Navigators/startupRouting';
 import { Badge } from '../../Common/Badge';
 import { ToastHelper } from '../../Common/ToastHelper';
 import {
@@ -35,7 +34,6 @@ import {
   SparkleSvg,
 } from './Components/LoginSvgs';
 import { LoginAestheticBackgroundSvg } from './Components/LoginAestheticBackgroundSvg';
-import { ForgotPasswordModal } from './Components/ForgotPasswordModal';
 import { TermsPrivacyModal } from './Components/TermsPrivacyModal';
 
 type AuthMode = 'signin' | 'signup';
@@ -44,7 +42,6 @@ export const LoginScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const insets = useSafeAreaInsets();
   const { isDarkMode, Colors: themeColors } = useTheme();
-  const { setAuthState } = useContext(AuthContext);
 
   // Form State
   const [authMode, setAuthMode] = useState<AuthMode>('signin');
@@ -54,10 +51,8 @@ export const LoginScreen: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [agreeTerms, setAgreeTerms] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
 
   // Modals
-  const [forgotModalVisible, setForgotModalVisible] = useState(false);
   const [termsModalTab, setTermsModalTab] = useState<'terms' | 'privacy'>(
     'terms',
   );
@@ -142,91 +137,15 @@ export const LoginScreen: React.FC = () => {
     outputRange: [0, tabWidth],
   });
 
-  // Validation & Submit
-  const handleAuthSubmit = () => {
-    const trimmedEmail = email.trim();
-
-    if (trimmedEmail) {
-      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-      if (!emailRegex.test(trimmedEmail)) {
-        ToastHelper.error(
-          'Please enter a valid email address',
-          'Invalid Email',
-        );
-        return;
-      }
-    }
-
-    if (authMode === 'signup' && agreeTerms === false && name.trim()) {
-      ToastHelper.info(
-        'Please agree to the Terms & Privacy Policy to continue',
-        'Terms Required',
-      );
-      return;
-    }
-
-    setIsLoading(true);
-
-    setTimeout(() => {
-      setIsLoading(false);
-      const fallbackName = authMode === 'signup' ? 'Alex Mercer' : 'Member';
-      const userName =
-        authMode === 'signup'
-          ? name.trim() || fallbackName
-          : trimmedEmail
-          ? trimmedEmail.split('@')[0]
-          : fallbackName;
-
-      setAuthState(
-        {
-          id: `usr_${Date.now()}`,
-          email: trimmedEmail || 'member@regius.ai',
-          name: userName,
-          avatarUrl: null,
-          emailVerified: true,
-          profileCompleted: true,
-        },
-        false,
-      );
-
-      ToastHelper.success(
-        authMode === 'signin'
-          ? `Welcome back, ${userName}!`
-          : `Account created! Welcome, ${userName}!`,
-        'Access Granted',
-      );
-
-      navigation.replace('MainTabs', {
-        screen: 'Dashboard',
-        params: { justLoggedIn: true },
-      });
-    }, 950);
+  const handleUnavailableAuth = (feature: string) => {
+    ToastHelper.info(
+      `${feature} is not available yet. Continue as Guest to use Regius offline.`,
+      'Coming Soon',
+    );
   };
 
-  const handleSocialAuth = (provider: 'Google' | 'Apple') => {
-    setIsLoading(true);
-    setTimeout(() => {
-      setIsLoading(false);
-      setAuthState(
-        {
-          id: `usr_${provider.toLowerCase()}_${Date.now()}`,
-          email: `member@${provider.toLowerCase()}.com`,
-          name: `${provider} User`,
-          avatarUrl: null,
-          emailVerified: true,
-          profileCompleted: true,
-        },
-        false,
-      );
-      ToastHelper.success(`Signed in with ${provider}`, 'Welcome to Regius');
-      navigation.replace('MainTabs', {
-        screen: 'Dashboard',
-        params: { justLoggedIn: true },
-      });
-    }, 850);
-  };
-
-  const handleGuestAccess = () => {
+  const handleGuestAccess = async () => {
+    await persistGuestAccess();
     ToastHelper.info('Continuing as guest with local storage', 'Guest Access');
     navigation.replace('MainTabs', {
       screen: 'Dashboard',
@@ -509,7 +428,12 @@ export const LoginScreen: React.FC = () => {
                   {authMode === 'signin' && (
                     <TouchableOpacity
                       activeOpacity={0.7}
-                      onPress={() => setForgotModalVisible(true)}
+                      disabled
+                      style={styles.disabledAction}
+                      accessibilityRole="button"
+                      accessibilityLabel="Forgot password unavailable"
+                      accessibilityState={{ disabled: true }}
+                      onPress={() => handleUnavailableAuth('Password reset')}
                     >
                       <Text style={styles.forgotPasswordText}>Forgot?</Text>
                     </TouchableOpacity>
@@ -680,11 +604,30 @@ export const LoginScreen: React.FC = () => {
                 </TouchableOpacity>
               )}
 
-              {/* Primary Action Button (Seamless Luxury Pill in Dark Mode, 3D Extruded in Light Mode) */}
+              {/* Cloud Auth Unavailable Notice */}
+              <View style={styles.unavailableNoticeRow}>
+                <Badge
+                  variant="neutral"
+                  label="CLOUD SIGN-IN COMING SOON"
+                  size="sm"
+                />
+                <Text
+                  style={[
+                    styles.unavailableNoticeText,
+                    { color: textSecondary },
+                  ]}
+                >
+                  Account sign-in and social login are not yet connected.
+                  Continue as Guest to use Regius offline.
+                </Text>
+              </View>
+
+              {/* Primary Action Button (Unavailable until cloud auth is wired) */}
               <TouchableOpacity
                 activeOpacity={0.85}
                 style={[
                   styles.primaryCta,
+                  styles.disabledAction,
                   {
                     backgroundColor: ctaBg,
                     borderTopWidth: isDarkMode ? 0 : 1.2,
@@ -703,32 +646,35 @@ export const LoginScreen: React.FC = () => {
                     shadowRadius: isDarkMode ? 8 : 10,
                   },
                 ]}
-                onPress={handleAuthSubmit}
-                disabled={isLoading}
+                onPress={() =>
+                  handleUnavailableAuth(
+                    authMode === 'signin' ? 'Sign in' : 'Account creation',
+                  )
+                }
+                disabled
                 accessibilityRole="button"
                 accessibilityLabel="Primary auth submit"
+                accessibilityState={{ disabled: true }}
               >
-                {isLoading ? (
-                  <ActivityIndicator size="small" color={ctaTextColor} />
-                ) : (
-                  <View style={styles.ctaContent}>
-                    <Text
-                      style={[styles.primaryCtaText, { color: ctaTextColor }]}
-                    >
-                      {authMode === 'signin' ? 'Sign In' : 'Create Account'}
-                    </Text>
-                    <View style={styles.ctaSparkle}>
-                      <SparkleSvg
-                        size={ResponsivePixels.size14}
-                        color={
-                          isDarkMode
-                            ? Colors.WarmGoldDarkModeAccent
-                            : Colors.AccentYellow
-                        }
-                      />
-                    </View>
+                <View style={styles.ctaContent}>
+                  <Text
+                    style={[styles.primaryCtaText, { color: ctaTextColor }]}
+                  >
+                    {authMode === 'signin'
+                      ? 'Sign In (Unavailable)'
+                      : 'Create Account (Unavailable)'}
+                  </Text>
+                  <View style={styles.ctaSparkle}>
+                    <SparkleSvg
+                      size={ResponsivePixels.size14}
+                      color={
+                        isDarkMode
+                          ? Colors.WarmGoldDarkModeAccent
+                          : Colors.AccentYellow
+                      }
+                    />
                   </View>
-                )}
+                </View>
               </TouchableOpacity>
 
               {/* Divider */}
@@ -748,8 +694,13 @@ export const LoginScreen: React.FC = () => {
               <View style={styles.socialRow}>
                 <TouchableOpacity
                   activeOpacity={0.8}
+                  disabled
+                  accessibilityRole="button"
+                  accessibilityLabel="Continue with Google unavailable"
+                  accessibilityState={{ disabled: true }}
                   style={[
                     styles.socialBtn,
+                    styles.disabledAction,
                     {
                       backgroundColor: isDarkMode
                         ? Colors.DarkSocialButtonBg
@@ -757,7 +708,7 @@ export const LoginScreen: React.FC = () => {
                       borderColor: borderLight,
                     },
                   ]}
-                  onPress={() => handleSocialAuth('Google')}
+                  onPress={() => handleUnavailableAuth('Google sign-in')}
                 >
                   <GoogleLogoSvg size={ResponsivePixels.size20} />
                   <Text style={[styles.socialBtnText, { color: textPrimary }]}>
@@ -767,8 +718,13 @@ export const LoginScreen: React.FC = () => {
 
                 <TouchableOpacity
                   activeOpacity={0.8}
+                  disabled
+                  accessibilityRole="button"
+                  accessibilityLabel="Continue with Apple unavailable"
+                  accessibilityState={{ disabled: true }}
                   style={[
                     styles.socialBtn,
+                    styles.disabledAction,
                     {
                       backgroundColor: isDarkMode
                         ? Colors.DarkSocialButtonBg
@@ -778,7 +734,7 @@ export const LoginScreen: React.FC = () => {
                         : Colors.MidnightCharcoal,
                     },
                   ]}
-                  onPress={() => handleSocialAuth('Apple')}
+                  onPress={() => handleUnavailableAuth('Apple sign-in')}
                 >
                   <AppleLogoSvg
                     size={ResponsivePixels.size20}
@@ -802,6 +758,8 @@ export const LoginScreen: React.FC = () => {
             activeOpacity={0.7}
             style={styles.guestLinkTouch}
             onPress={handleGuestAccess}
+            accessibilityRole="button"
+            accessibilityLabel="Continue as Guest"
           >
             <Text style={[styles.guestLinkText, { color: textSecondary }]}>
               Continue as Guest{' '}
@@ -810,13 +768,6 @@ export const LoginScreen: React.FC = () => {
           </TouchableOpacity>
         </ScrollView>
       </KeyboardAvoidingView>
-
-      {/* Forgot Password Modal */}
-      <ForgotPasswordModal
-        visible={forgotModalVisible}
-        onClose={() => setForgotModalVisible(false)}
-        isDarkMode={isDarkMode}
-      />
 
       {/* Terms & Privacy Covenant Modal */}
       <TermsPrivacyModal
@@ -1100,6 +1051,20 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.poppins.medium,
     fontSize: ResponsivePixels.size12_5,
     letterSpacing: 0.2,
+  },
+  disabledAction: {
+    opacity: 0.52,
+  },
+  unavailableNoticeRow: {
+    alignItems: 'center',
+    gap: ResponsivePixels.size6,
+    marginBottom: ResponsivePixels.size12,
+  },
+  unavailableNoticeText: {
+    fontFamily: Fonts.poppins.regular,
+    fontSize: ResponsivePixels.size11_5,
+    textAlign: 'center',
+    lineHeight: ResponsivePixels.size16,
   },
 });
 

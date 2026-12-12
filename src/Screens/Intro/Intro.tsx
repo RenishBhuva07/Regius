@@ -22,6 +22,7 @@ import { SVGS } from '../../Assets/Images';
 import { Badge, BadgeVariant } from '../../Common/Badge';
 import { IntroAestheticBackgroundSvg } from './Components/IntroAestheticBackgroundSvg';
 import { IntroNextArrowButton } from './Components/IntroNextArrowButton';
+import { persistOnboardingForAuth } from '../../Navigators/startupRouting';
 
 const { width } = Dimensions.get('window');
 
@@ -195,6 +196,10 @@ const Intro: React.FC = () => {
   const illustrationHeight = 673 * scale;
   const buttonSize = ResponsivePixels.size84;
 
+  const persistOnboardingCompleted = useCallback(() => {
+    persistOnboardingForAuth().catch(() => {});
+  }, []);
+
   const handleNextPress = useCallback(() => {
     if (activeIndexRef.current < INTRO_STEPS.length - 1) {
       const nextIndex = activeIndexRef.current + 1;
@@ -202,13 +207,15 @@ const Intro: React.FC = () => {
       flatListRef.current?.scrollToIndex({ index: nextIndex, animated: true });
       setActiveIndex(nextIndex);
     } else {
+      persistOnboardingCompleted();
       navigation.replace('Login');
     }
-  }, [navigation]);
+  }, [navigation, persistOnboardingCompleted]);
 
   const handleSkipPress = useCallback(() => {
+    persistOnboardingCompleted();
     navigation.replace('Login');
-  }, [navigation]);
+  }, [navigation, persistOnboardingCompleted]);
 
   const handleScrollEnd = useCallback(
     (e: NativeSyntheticEvent<NativeScrollEvent>) => {
