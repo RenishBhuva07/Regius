@@ -127,17 +127,29 @@ export const VoiceCommandService = {
         }
 
         case 'COMPLETE_TASK': {
-          const query = (command.parameters.query || '').toLowerCase().trim();
-          let targetTask = ctx.tasks.find(
-            t =>
-              t.label.toLowerCase().includes(query) ||
-              query.includes(t.label.toLowerCase()),
-          );
-          if (!targetTask && ctx.tasks.length > 0) {
-            targetTask = ctx.tasks.find(t => !t.done) || ctx.tasks[0];
-          }
+          const rawQuery = (command.parameters.query || '').trim();
+          const query = rawQuery.toLowerCase();
+          const matchesQuery = (label: string): boolean => {
+            if (!query) return false;
+            const normalizedLabel = label.toLowerCase().trim();
+            return (
+              normalizedLabel.includes(query) ||
+              (normalizedLabel.length > 0 && query.includes(normalizedLabel))
+            );
+          };
 
-          if (targetTask) {
+          const matchingPending = ctx.tasks.filter(
+            t => !t.done && matchesQuery(t.label),
+          );
+
+          const exactPending = matchingPending.filter(
+            t => t.label.toLowerCase().trim() === query,
+          );
+          const resolvedMatches =
+            exactPending.length === 1 ? exactPending : matchingPending;
+
+          if (resolvedMatches.length === 1) {
+            const targetTask = resolvedMatches[0];
             ctx.toggleTask(targetTask.id);
             const opResult: OperationExecutionResult = {
               success: true,
@@ -160,24 +172,53 @@ export const VoiceCommandService = {
             };
           }
 
-          const fallbackTitle = command.parameters.query || 'task';
-          const opResult: OperationExecutionResult = {
-            success: true,
-            intent: 'COMPLETE_TASK',
-            operationType: 'COMPLETE_TASK',
-            data: {
-              title: fallbackTitle,
-            },
-          };
-          const conf = buildConfirmationMessage(opResult);
+          if (resolvedMatches.length > 1) {
+            const options = resolvedMatches.slice(0, 4).map(t => t.label);
+            const question = `Multiple tasks match "${rawQuery}". Which one should I mark complete?`;
+            const clarification: PendingClarification = {
+              id: `clarify_complete_${Date.now()}`,
+              intent: 'COMPLETE_TASK',
+              collectedData: { query: rawQuery },
+              missingSlot: 'target_item',
+              question,
+              candidateOptions: options,
+              createdAt: Date.now(),
+            };
+            return {
+              success: false,
+              intent: command.intent,
+              displayTitle: 'Which Task?',
+              displayBody: options.map((opt, idx) => `${idx + 1}. ${opt}`).join('\n'),
+              spokenResponse: question,
+              resultSummary: 'Choose a task to complete',
+              needsClarification: clarification,
+            };
+          }
+
+          const alreadyCompleted = ctx.tasks.find(
+            t => t.done && matchesQuery(t.label),
+          );
+          const failMsg = alreadyCompleted
+            ? `"${alreadyCompleted.label}" is already marked complete. No tasks were changed.`
+            : `No pending task matched "${rawQuery || 'your request'}". No tasks were changed.`;
+          const failTitle = alreadyCompleted
+            ? 'Task Already Completed'
+            : 'Task Not Found';
+
           return {
-            success: true,
+            success: false,
             intent: command.intent,
-            displayTitle: conf.displayTitle,
-            displayBody: conf.displayBody,
-            spokenResponse: conf.spokenText,
-            resultSummary: conf.resultSummary,
-            operationResult: opResult,
+            displayTitle: failTitle,
+            displayBody: failMsg,
+            spokenResponse: failMsg,
+            resultSummary: failTitle,
+            error: failMsg,
+            operationResult: {
+              success: false,
+              intent: 'COMPLETE_TASK',
+              operationType: 'COMPLETE_TASK',
+              error: failMsg,
+            },
           };
         }
 
@@ -424,63 +465,65 @@ export const VoiceCommandService = {
           };
         }
 
-        // ─── 4. FOCUS SESSIONS ─────────────────────────────────────
+        // ─── 4. FOCUS SESSIONS (not yet wired) ─────────────────────
         case 'START_FOCUS': {
-          const minutes = command.parameters.durationMinutes || 25;
-          const opResult: OperationExecutionResult = {
-            success: true,
-            intent: 'START_FOCUS',
-            operationType: 'START_FOCUS',
-            data: { durationMinutes: minutes },
-          };
-          const conf = buildConfirmationMessage(opResult);
+          const msg =
+            'Focus timer sessions are not supported from Sia yet.';
           return {
-            success: true,
+            success: false,
             intent: command.intent,
-            displayTitle: conf.displayTitle,
-            displayBody: conf.displayBody,
-            spokenResponse: conf.spokenText,
-            resultSummary: conf.resultSummary,
-            operationResult: opResult,
+            displayTitle: 'Focus Timer Unavailable',
+            displayBody: msg,
+            spokenResponse: msg,
+            resultSummary: 'Action unavailable',
+            error: msg,
+            operationResult: {
+              success: false,
+              intent: 'START_FOCUS',
+              operationType: 'START_FOCUS',
+              error: msg,
+            },
           };
         }
 
         case 'EXTEND_FOCUS': {
-          const minutes = command.parameters.durationMinutes || 15;
-          const opResult: OperationExecutionResult = {
-            success: true,
-            intent: 'EXTEND_FOCUS',
-            operationType: 'EXTEND_FOCUS',
-            data: { durationMinutes: minutes },
-          };
-          const conf = buildConfirmationMessage(opResult);
+          const msg =
+            'Extending a focus timer is not supported from Sia yet.';
           return {
-            success: true,
+            success: false,
             intent: command.intent,
-            displayTitle: conf.displayTitle,
-            displayBody: conf.displayBody,
-            spokenResponse: conf.spokenText,
-            resultSummary: conf.resultSummary,
-            operationResult: opResult,
+            displayTitle: 'Focus Timer Unavailable',
+            displayBody: msg,
+            spokenResponse: msg,
+            resultSummary: 'Action unavailable',
+            error: msg,
+            operationResult: {
+              success: false,
+              intent: 'EXTEND_FOCUS',
+              operationType: 'EXTEND_FOCUS',
+              error: msg,
+            },
           };
         }
 
         // ─── 5. AUDIO BRIEF & REVIEW ───────────────────────────────
         case 'PLAY_BRIEF': {
-          const opResult: OperationExecutionResult = {
-            success: true,
-            intent: 'PLAY_BRIEF',
-            operationType: 'PLAY_BRIEF',
-          };
-          const conf = buildConfirmationMessage(opResult);
+          const msg =
+            'Voice-triggered Morning Brief playback is not supported here. Open Dashboard to view your Morning Brief.';
           return {
-            success: true,
+            success: false,
             intent: command.intent,
-            displayTitle: conf.displayTitle,
-            displayBody: conf.displayBody,
-            spokenResponse: conf.spokenText,
-            resultSummary: conf.resultSummary,
-            operationResult: opResult,
+            displayTitle: 'Morning Brief Unavailable Here',
+            displayBody: msg,
+            spokenResponse: msg,
+            resultSummary: 'Action unavailable',
+            error: msg,
+            operationResult: {
+              success: false,
+              intent: 'PLAY_BRIEF',
+              operationType: 'PLAY_BRIEF',
+              error: msg,
+            },
           };
         }
 
@@ -518,20 +561,22 @@ export const VoiceCommandService = {
         }
 
         case 'RESHUFFLE': {
-          const opResult: OperationExecutionResult = {
-            success: true,
-            intent: 'RESHUFFLE',
-            operationType: 'RESHUFFLE',
-          };
-          const conf = buildConfirmationMessage(opResult);
+          const msg =
+            'Automatic timeline reshuffling is not supported in this release.';
           return {
-            success: true,
+            success: false,
             intent: command.intent,
-            displayTitle: conf.displayTitle,
-            displayBody: conf.displayBody,
-            spokenResponse: conf.spokenText,
-            resultSummary: conf.resultSummary,
-            operationResult: opResult,
+            displayTitle: 'Reshuffle Unavailable',
+            displayBody: msg,
+            spokenResponse: msg,
+            resultSummary: 'Action unavailable',
+            error: msg,
+            operationResult: {
+              success: false,
+              intent: 'RESHUFFLE',
+              operationType: 'RESHUFFLE',
+              error: msg,
+            },
           };
         }
 

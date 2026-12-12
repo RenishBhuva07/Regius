@@ -103,17 +103,21 @@ describe('VoiceCommandService Natural Language Interpretation', () => {
       expect(res.intent).toBe('SHOW_TASKS');
     });
 
-    it('interprets "Start a 25-minute focus session."', () => {
+    it('interprets "Start a 25-minute focus session." without promising unsupported action', () => {
       const res = VoiceCommandService.interpret('Start a 25-minute focus session.');
       expect(res.intent).toBe('START_FOCUS');
       expect(res.parameters.durationMinutes).toBe(25);
-      expect(res.spokenConfirmation).toContain('Starting a 25-minute focus session');
+      expect(res.spokenConfirmation).toBe(
+        'Focus timer sessions are not supported from Sia yet.',
+      );
     });
 
-    it('interprets "Play my Morning Brief."', () => {
+    it('interprets "Play my Morning Brief." without promising unsupported action', () => {
       const res = VoiceCommandService.interpret('Play my Morning Brief.');
       expect(res.intent).toBe('PLAY_BRIEF');
-      expect(res.spokenConfirmation).toBe('Playing your morning brief.');
+      expect(res.spokenConfirmation).toBe(
+        'Voice-triggered Morning Brief playback is not supported here.',
+      );
     });
   });
 
@@ -220,6 +224,105 @@ describe('VoiceCommandService Natural Language Interpretation', () => {
       expect(result.success).toBe(true);
       expect(mockContext.toggleHabit).toHaveBeenCalledWith('h-2');
       expect(toggledHabitIds).toContain('h-2');
+    });
+
+    it('leaves all tasks unchanged when COMPLETE_TASK has no match', () => {
+      const ctx = {
+        ...mockContext,
+        tasks: [
+          {
+            id: 't-1',
+            label: 'Pay electricity bill',
+            iconType: 'mail' as const,
+            done: false,
+            date: 'Today',
+            time: '10:00 AM',
+          },
+        ],
+      };
+      const cmd = VoiceCommandService.interpret('Complete my dental appointment');
+      const result = VoiceCommandService.execute(cmd, ctx);
+      expect(result.success).toBe(false);
+      expect(ctx.toggleTask).not.toHaveBeenCalled();
+    });
+
+    it('requests clarification when COMPLETE_TASK matches multiple tasks', () => {
+      const ctx = {
+        ...mockContext,
+        tasks: [
+          {
+            id: 't-1',
+            label: 'Review Q1 report',
+            iconType: 'mail' as const,
+            done: false,
+            date: 'Today',
+            time: '10:00 AM',
+          },
+          {
+            id: 't-2',
+            label: 'Review design specs',
+            iconType: 'users' as const,
+            done: false,
+            date: 'Today',
+            time: '02:00 PM',
+          },
+        ],
+      };
+      const cmd = VoiceCommandService.interpret('Complete review');
+      const result = VoiceCommandService.execute(cmd, ctx);
+      expect(result.success).toBe(false);
+      expect(result.needsClarification?.intent).toBe('COMPLETE_TASK');
+      expect(result.needsClarification?.candidateOptions).toEqual([
+        'Review Q1 report',
+        'Review design specs',
+      ]);
+      expect(ctx.toggleTask).not.toHaveBeenCalled();
+
+      const followUp = VoiceCommandService.interpret(
+        '2',
+        result.needsClarification,
+        'awaitingClarification',
+      );
+      const resolved = VoiceCommandService.execute(followUp, ctx);
+      expect(resolved.success).toBe(true);
+      expect(ctx.toggleTask).toHaveBeenCalledWith('t-2');
+    });
+
+    it('returns non-success for unsupported START_FOCUS, EXTEND_FOCUS, PLAY_BRIEF, and RESHUFFLE', () => {
+      const phrases = [
+        'Start a 25-minute focus session',
+        'Add 15 minutes to my focus session',
+        'Play my Morning Brief',
+        'Reshuffle my timeline',
+      ];
+      for (const phrase of phrases) {
+        const cmd = VoiceCommandService.interpret(phrase);
+        const result = VoiceCommandService.execute(cmd, mockContext);
+        expect(result.success).toBe(false);
+      }
+    });
+
+    it('keeps repeat LOG_HABIT idempotent when habit is already completed', () => {
+      const ctx = {
+        ...mockContext,
+        habits: [
+          {
+            id: 'h-done',
+            title: '20-min Meditation',
+            category: 'mindful' as const,
+            frequency: 'Daily',
+            completed: true,
+            streak: 3,
+            timeOfDay: '07:00 AM',
+            accentColor: '#9D9BF0',
+          },
+        ],
+      };
+      const cmd = VoiceCommandService.interpret('Log my 20-minute meditation.');
+      const result = VoiceCommandService.execute(cmd, ctx);
+      expect(result.success).toBe(true);
+      expect(ctx.toggleHabit).not.toHaveBeenCalled();
+      expect(ctx.addHabit).not.toHaveBeenCalled();
     });
   });
 });

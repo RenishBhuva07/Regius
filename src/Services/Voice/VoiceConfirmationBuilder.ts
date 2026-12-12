@@ -246,34 +246,34 @@ export function buildConfirmationMessage(
     }
 
     case 'START_FOCUS': {
-      const minutes = data?.durationMinutes || 25;
       return {
-        spokenText: 'Your focus session has started.',
-        displayTitle: `Focus Session Started (${minutes}m) ⏱️`,
-        displayBody: `High-cognitive clarity block initialized for ${minutes} minutes.`,
-        resultSummary: `Focus started (${minutes}m)`,
-        contextualExecutingText: `Starting ${minutes}-min focus session...`,
+        spokenText: 'Focus timer sessions are not supported from Sia yet.',
+        displayTitle: 'Focus Timer Unavailable',
+        displayBody: 'Focus timer sessions are not supported from Sia yet.',
+        resultSummary: 'Action unavailable',
+        contextualExecutingText: 'Checking focus timer...',
       };
     }
 
     case 'EXTEND_FOCUS': {
-      const minutes = data?.durationMinutes || 15;
       return {
-        spokenText: `I've added ${minutes} minutes to your focus session.`,
-        displayTitle: `Focus Block Extended (+${minutes}m) ⏱️`,
-        displayBody: `Added +${minutes} minutes to your active focus flow.`,
-        resultSummary: `Focus extended (+${minutes}m)`,
-        contextualExecutingText: `Extending focus by ${minutes}m...`,
+        spokenText: 'Extending a focus timer is not supported from Sia yet.',
+        displayTitle: 'Focus Timer Unavailable',
+        displayBody: 'Extending a focus timer is not supported from Sia yet.',
+        resultSummary: 'Action unavailable',
+        contextualExecutingText: 'Checking focus timer...',
       };
     }
 
     case 'PLAY_BRIEF': {
       return {
-        spokenText: 'Your Morning Brief is ready.',
-        displayTitle: 'Morning Brief Ready 🎧',
-        displayBody: 'Playing personalized audio briefing for today.',
-        resultSummary: 'Morning Brief ready',
-        contextualExecutingText: 'Preparing Morning Brief...',
+        spokenText:
+          'Voice-triggered Morning Brief playback is not supported here.',
+        displayTitle: 'Morning Brief Unavailable Here',
+        displayBody:
+          'Voice-triggered Morning Brief playback is not supported here. Open Dashboard to view your Morning Brief.',
+        resultSummary: 'Action unavailable',
+        contextualExecutingText: 'Checking Morning Brief...',
       };
     }
 
@@ -290,11 +290,13 @@ export function buildConfirmationMessage(
 
     case 'RESHUFFLE': {
       return {
-        spokenText: "I've resequenced your timeline flow.",
-        displayTitle: 'Flow Resequenced ✨',
-        displayBody: 'Timeline re-balanced around your peak cognitive energy.',
-        resultSummary: 'Flow resequenced',
-        contextualExecutingText: 'Resequencing timeline flow...',
+        spokenText:
+          'Automatic timeline reshuffling is not supported in this release.',
+        displayTitle: 'Reshuffle Unavailable',
+        displayBody:
+          'Automatic timeline reshuffling is not supported in this release.',
+        resultSummary: 'Action unavailable',
+        contextualExecutingText: 'Checking timeline...',
       };
     }
 

@@ -15,6 +15,7 @@ import Toast from 'react-native-toast-message';
 import { Fonts } from '../../../Theme/fonts';
 import { Badge } from '../../../Common/Badge';
 import { AudioPlayerService } from '../../../Services/AudioPlayerService';
+import { AudioSessionCoordinator } from '../../../Services/AudioSessionCoordinator';
 import { KokoroTTSService } from '../../../Services/Kokoro/KokoroTTSService';
 import { VoiceSettingsService } from '../../../Services/VoiceSettingsService';
 import { VOICES } from '../../Settings/Components/types';
@@ -160,7 +161,7 @@ export const DailyBriefingCard: React.FC<DailyBriefingCardProps> = ({
   ).current;
 
   // Generate dynamic briefing script following standard sequence: Tasks, Reminders, Habits
-  const briefText = `Good morning Alex. You have ${taskCount} tasks, ${reminderCount} scheduled reminders, and ${habitCount} habits today. Focus block opens at 11:30 AM.`;
+  const briefText = `Good morning. You have ${taskCount} tasks, ${reminderCount} scheduled reminders, and ${habitCount} habits today.`;
 
   // Waveform equalizer animation loop
   useEffect(() => {
@@ -269,9 +270,16 @@ export const DailyBriefingCard: React.FC<DailyBriefingCardProps> = ({
       return;
     }
 
-    // Fresh Playback: Start actual audio playback with Kokoro TTS or fallback
+    // Fresh Playback: Start on-device audio playback or show brief text cleanly
     setIsLoading(true);
     isBriefingActiveRef.current = true;
+    AudioSessionCoordinator.acquire('briefing', () => {
+      AudioPlayerService.stop().catch(() => {});
+      setIsPlaying(false);
+      setIsLoading(false);
+      setHasStarted(false);
+      isBriefingActiveRef.current = false;
+    });
 
     try {
       await AudioPlayerService.setup();
@@ -280,8 +288,7 @@ export const DailyBriefingCard: React.FC<DailyBriefingCardProps> = ({
         VOICES.find(v => v.id === settings.selectedVoiceId) || VOICES[0];
       const speed = settings.speechSpeed || 1.0;
 
-      // Check cache first or race synthesis with 2200ms timeout
-      let audioUri: any = KokoroTTSService.getCachedUrl(
+      let audioUri = KokoroTTSService.getCachedUrl(
         briefText,
         voiceOption.kokoroVoiceId,
         speed,
@@ -289,28 +296,58 @@ export const DailyBriefingCard: React.FC<DailyBriefingCardProps> = ({
 
       if (!audioUri) {
         try {
-          audioUri = await Promise.race([
-            KokoroTTSService.synthesize(
-              briefText,
-              voiceOption.kokoroVoiceId,
-              speed,
-              false,
-            ),
-            new Promise<null>(resolve => setTimeout(() => resolve(null), 2500)),
-          ]);
+          audioUri = await KokoroTTSService.synthesize(
+            briefText,
+            voiceOption.kokoroVoiceId,
+            speed,
+            false,
+          );
         } catch {
           audioUri = null;
         }
       }
 
-      const playableUrl =
-        audioUri &&
-        (typeof audioUri !== 'string' ||
-          audioUri.startsWith('http://') ||
-          audioUri.startsWith('https://') ||
-          audioUri.startsWith('file://'))
-          ? audioUri
-          : voiceOption.previewUrl || VOICES[0].previewUrl;
+      if (!audioUri) {
+        const onDeviceOk = await KokoroTTSService.speakAndWait(
+          briefText,
+          { voiceId: voiceOption.kokoroVoiceId, speed },
+          {
+            onStart: () => {
+              setIsLoading(false);
+              setIsPlaying(true);
+              setHasStarted(true);
+            },
+            onEnded: () => {
+              setIsPlaying(false);
+              setIsLoading(false);
+              setHasStarted(false);
+              setPositionSec(0);
+              isBriefingActiveRef.current = false;
+              AudioSessionCoordinator.release('briefing');
+            },
+            onError: () => {
+              setIsPlaying(false);
+              setIsLoading(false);
+              setHasStarted(false);
+              isBriefingActiveRef.current = false;
+              AudioSessionCoordinator.release('briefing');
+            },
+          },
+        );
+        if (!onDeviceOk) {
+          setIsLoading(false);
+          setIsPlaying(false);
+          setHasStarted(false);
+          isBriefingActiveRef.current = false;
+          AudioSessionCoordinator.release('briefing');
+          Toast.show({
+            type: 'info',
+            text1: `${assistantName}’s Morning Brief`,
+            text2: briefText,
+          });
+        }
+        return;
+      }
 
       Toast.show({
         type: 'info',
@@ -321,7 +358,7 @@ export const DailyBriefingCard: React.FC<DailyBriefingCardProps> = ({
       await AudioPlayerService.playWithCallbacks(
         {
           id: `morning_brief_${Date.now()}`,
-          url: playableUrl,
+          url: audioUri,
           title: `${assistantName}’s Morning Brief`,
           artist: `Regius (${voiceOption.name})`,
         },
@@ -337,6 +374,7 @@ export const DailyBriefingCard: React.FC<DailyBriefingCardProps> = ({
             setHasStarted(false);
             setPositionSec(0);
             isBriefingActiveRef.current = false;
+            AudioSessionCoordinator.release('briefing');
           },
           onError: err => {
             console.warn('[DailyBriefingCard] Audio playback error:', err);
@@ -344,10 +382,11 @@ export const DailyBriefingCard: React.FC<DailyBriefingCardProps> = ({
             setIsLoading(false);
             setHasStarted(false);
             isBriefingActiveRef.current = false;
+            AudioSessionCoordinator.release('briefing');
             Toast.show({
-              type: 'error',
-              text1: 'Audio Unavailable',
-              text2: 'Unable to start briefing audio playback.',
+              type: 'info',
+              text1: `${assistantName}’s Morning Brief`,
+              text2: briefText,
             });
           },
         },
@@ -358,10 +397,11 @@ export const DailyBriefingCard: React.FC<DailyBriefingCardProps> = ({
       setIsPlaying(false);
       setHasStarted(false);
       isBriefingActiveRef.current = false;
+      AudioSessionCoordinator.release('briefing');
       Toast.show({
-        type: 'error',
-        text1: 'Playback Error',
-        text2: 'Could not play Morning Brief at this moment.',
+        type: 'info',
+        text1: `${assistantName}’s Morning Brief`,
+        text2: briefText,
       });
     }
   }, [isPlaying, hasStarted, isLoading, briefText, assistantName]);

@@ -7,7 +7,7 @@ import {
   Easing,
   ActivityIndicator,
 } from 'react-native';
-import { Mic, X, MessageSquare, Square, RotateCcw } from 'lucide-react-native';
+import { Mic, MicOff, X, Sparkles, Square, RotateCcw } from 'lucide-react-native';
 import { Colors, withAlpha } from '../../../../Assets/StyleUtilities/Colors';
 import { VoiceAssistantTheme } from './types';
 import { VoiceAssistantState } from '../../../../Services/Voice/VoiceStateMachine';
@@ -15,6 +15,8 @@ import ResponsivePixels from '../../../../Assets/StyleUtilities/ResponsivePixels
 
 export interface VoiceInputControlsProps {
   state: VoiceAssistantState;
+  micUnavailable?: boolean;
+  isPromptsActive?: boolean;
   onMicPress?: () => void;
   onClose?: () => void;
   onToggleSuggestions?: () => void;
@@ -23,6 +25,8 @@ export interface VoiceInputControlsProps {
 
 export const VoiceInputControls: React.FC<VoiceInputControlsProps> = ({
   state,
+  micUnavailable = false,
+  isPromptsActive = false,
   onMicPress,
   onClose,
   onToggleSuggestions,
@@ -172,22 +176,44 @@ export const VoiceInputControls: React.FC<VoiceInputControlsProps> = ({
     );
     micLabel = 'Retry speaking';
   } else if (isCompleted) {
-    micBg = theme.accent;
-    micIcon = <Mic size={ResponsivePixels.size26} color={Colors.PureWhite} strokeWidth={2.4} />;
-    micLabel = 'Speak another command';
+    micBg = micUnavailable
+      ? theme.isDarkMode
+        ? Colors.VoiceMicDarkSurface
+        : Colors.VoiceMicNeutralSurface
+      : theme.accent;
+    micIcon = micUnavailable ? (
+      <MicOff size={ResponsivePixels.size24} color={theme.textMuted} strokeWidth={2.2} />
+    ) : (
+      <Mic size={ResponsivePixels.size26} color={Colors.PureWhite} strokeWidth={2.4} />
+    );
+    micLabel = micUnavailable
+      ? 'Microphone unavailable. Type a command or tap for details'
+      : 'Speak another command';
+  } else if (micUnavailable) {
+    micBg = theme.isDarkMode
+      ? Colors.VoiceMicDarkSurface
+      : Colors.VoiceMicNeutralSurface;
+    micIcon = (
+      <MicOff size={ResponsivePixels.size24} color={theme.textMuted} strokeWidth={2.2} />
+    );
+    micLabel = 'Microphone unavailable. Type a command or tap for details';
   }
 
   return (
     <View style={styles.dockContainer}>
-      {/* 1. Left Secondary Action: 3D Tactile Suggestions Button */}
+      {/* 1. Left Secondary Action: Magic Voice Prompts Button */}
       <Pressable
         onPress={onToggleSuggestions}
         style={({ pressed }) => [
           styles.secondaryBtn,
           {
-            backgroundColor: secondaryBtnBg,
-            borderColor: secondaryBorder,
-            borderBottomColor: secondaryBottomBorder,
+            backgroundColor: isPromptsActive
+              ? withAlpha(theme.accent, theme.isDarkMode ? 0.24 : 0.14)
+              : secondaryBtnBg,
+            borderColor: isPromptsActive ? theme.accent : secondaryBorder,
+            borderBottomColor: isPromptsActive
+              ? theme.accent
+              : secondaryBottomBorder,
             opacity: pressed ? 0.75 : 1,
             shadowColor: theme.isDarkMode
               ? Colors.PureBlack
@@ -196,9 +222,15 @@ export const VoiceInputControls: React.FC<VoiceInputControlsProps> = ({
         ]}
         hitSlop={{ top: ResponsivePixels.size12, bottom: ResponsivePixels.size12, left: ResponsivePixels.size12, right: ResponsivePixels.size12 }}
         accessibilityRole="button"
-        accessibilityLabel="Suggestions and conversations"
+        accessibilityLabel={
+          isPromptsActive ? 'Hide voice prompts' : 'Show voice prompts'
+        }
       >
-        <MessageSquare size={ResponsivePixels.size21} color={theme.textPrimary} strokeWidth={2.2} />
+        <Sparkles
+          size={ResponsivePixels.size21}
+          color={isPromptsActive ? theme.accent : theme.textPrimary}
+          strokeWidth={2.2}
+        />
       </Pressable>
 
       {/* 2. Center Primary Action: Futuristic 3D Microphone Button */}
@@ -281,7 +313,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-evenly',
     width: '100%',
-    paddingVertical: ResponsivePixels.size12,
+    paddingVertical: ResponsivePixels.size6,
     paddingHorizontal: ResponsivePixels.size24,
   },
   secondaryBtn: {

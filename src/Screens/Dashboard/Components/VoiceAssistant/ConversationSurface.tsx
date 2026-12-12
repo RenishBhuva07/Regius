@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, Pressable } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { Fonts } from '../../../../Theme/fonts';
 import { Colors, withAlpha } from '../../../../Assets/StyleUtilities/Colors';
 import { VoiceAssistantTheme } from './types';
@@ -24,22 +24,23 @@ export interface ConversationSurfaceProps {
   activeVoiceName?: string | null;
   pendingClarification?: PendingClarification | null;
   errorMessage?: string | null;
+  micUnavailableReason?: string | null;
   theme: VoiceAssistantTheme;
   showSuggestions?: boolean;
   onSelectSuggestion?: (command: string) => void;
+  onSelectClarificationOption?: (option: string) => void;
 }
 
-interface SuggestionItem {
+export interface SuggestionItem {
   label: string;
-  category: 'task' | 'reminder' | 'habit' | 'focus';
-  symbol: string;
+  category: 'task' | 'reminder' | 'habit';
 }
 
-const QUICK_SUGGESTIONS: SuggestionItem[] = [
-  { label: 'Play badminton today at 5 PM', category: 'task', symbol: '⚡' },
-  { label: 'Remind me to call Mom', category: 'reminder', symbol: '⏰' },
-  { label: 'Log 20-min meditation', category: 'habit', symbol: '💜' },
-  { label: 'Add 15 min focus time', category: 'focus', symbol: '🎯' },
+export const QUICK_SUGGESTIONS: SuggestionItem[] = [
+  { label: 'Add task to play badminton at 5 PM', category: 'task' },
+  { label: 'Remind me to call Mom at 7 PM', category: 'reminder' },
+  { label: 'Log 20-min meditation', category: 'habit' },
+  { label: 'Show my tasks for today', category: 'task' },
 ];
 
 function getConfirmationBadgeText(title?: string | null): string {
@@ -129,9 +130,11 @@ export const ConversationSurface: React.FC<ConversationSurfaceProps> = ({
   activeVoiceName,
   pendingClarification,
   errorMessage,
+  micUnavailableReason,
   theme,
   showSuggestions = false,
   onSelectSuggestion,
+  onSelectClarificationOption,
 }) => {
   const isCompleted = state === 'completed' || state === 'success';
   const isUnrecognized = state === 'unrecognized';
@@ -185,10 +188,14 @@ export const ConversationSurface: React.FC<ConversationSurfaceProps> = ({
     headlineText = "I didn't quite catch that.";
     supportingText = lastSpokenCommand
       ? `Heard: “${lastSpokenCommand}”`
-      : 'Could you try again? Tap the mic to speak.';
+      : 'Try again by typing below or tapping the mic.';
   } else if (isError) {
-    headlineText = 'Something went wrong.';
-    supportingText = errorMessage || 'Tap the mic to try speaking again.';
+    headlineText = confirmedActionTitle || 'Could not complete that.';
+    supportingText =
+      errorMessage || confirmedActionBody || 'Try another command below.';
+  } else if (micUnavailableReason) {
+    headlineText = "Type a command for Sia.";
+    supportingText = micUnavailableReason;
   }
 
   return (
@@ -200,6 +207,7 @@ export const ConversationSurface: React.FC<ConversationSurfaceProps> = ({
           lastSpokenCommand={lastSpokenCommand}
           questionText={spokenResponseText}
           theme={theme}
+          onSelectOption={onSelectClarificationOption ?? onSelectSuggestion}
         />
       ) : (
         /* Luxury Tactile Bento Capsule Card */
@@ -253,6 +261,21 @@ export const ConversationSurface: React.FC<ConversationSurfaceProps> = ({
             </Text>
           ) : null}
 
+          {micUnavailableReason &&
+          !isListening &&
+          !isSpeaking &&
+          !isThinking &&
+          supportingText !== micUnavailableReason ? (
+            <Text
+              style={[
+                styles.supportingText,
+                { color: theme.warning, marginTop: ResponsivePixels.size6 },
+              ]}
+            >
+              {micUnavailableReason}
+            </Text>
+          ) : null}
+
           {/* Action Confirmation Badge */}
           {isCompleted && (confirmedActionTitle || confirmedActionBody) ? (
             <View
@@ -285,88 +308,6 @@ export const ConversationSurface: React.FC<ConversationSurfaceProps> = ({
               >
                 {getConfirmationBadgeText(confirmedActionTitle)}
               </Text>
-            </View>
-          ) : null}
-
-          {/* Contextual Suggestions Chips */}
-          {showSuggestions && onSelectSuggestion ? (
-            <View style={styles.suggestionsContainer}>
-              <View style={styles.suggestionsRow}>
-                {QUICK_SUGGESTIONS.map((item, idx) => {
-                  let pillBg = theme.isDarkMode
-                    ? withAlpha(Colors.PureWhite, 0.07)
-                    : withAlpha(Colors.PureBlack, 0.04);
-                  let pillBorder = theme.cardBorder;
-                  let pillText = theme.textSecondary;
-
-                  if (item.category === 'task') {
-                    pillBg = theme.isDarkMode
-                      ? withAlpha(Colors.AccentYellow, 0.12)
-                      : Colors.BadgeYellowBg;
-                    pillBorder = theme.isDarkMode
-                      ? withAlpha(Colors.AccentYellow, 0.3)
-                      : Colors.WorkDarkBorder;
-                    pillText = theme.isDarkMode
-                      ? Colors.Amber400
-                      : Colors.BadgeYellowText;
-                  } else if (item.category === 'reminder') {
-                    pillBg = theme.isDarkMode
-                      ? withAlpha(Colors.ToastSuccessAccent, 0.12)
-                      : Colors.BadgeGreenBg;
-                    pillBorder = theme.isDarkMode
-                      ? withAlpha(Colors.ToastSuccessAccent, 0.3)
-                      : Colors.BadgeGreenBevel;
-                    pillText = theme.isDarkMode
-                      ? Colors.ToastSuccessCardBevelLight
-                      : Colors.GreenGracious;
-                  } else if (item.category === 'habit') {
-                    pillBg = theme.isDarkMode
-                      ? withAlpha(Colors.LavenderPurple, 0.12)
-                      : Colors.BadgePurpleBg;
-                    pillBorder = theme.isDarkMode
-                      ? withAlpha(Colors.LavenderPurple, 0.3)
-                      : Colors.BadgePurpleBevel;
-                    pillText = theme.isDarkMode
-                      ? Colors.Violet400
-                      : Colors.LavenderPurple;
-                  } else if (item.category === 'focus') {
-                    pillBg = theme.isDarkMode
-                      ? withAlpha(Colors.CoralWarmth, 0.12)
-                      : Colors.EventLightBg;
-                    pillBorder = theme.isDarkMode
-                      ? withAlpha(Colors.CoralWarmth, 0.3)
-                      : Colors.BadgeOrangeBevel;
-                    pillText = theme.isDarkMode
-                      ? Colors.CategoryRoseAccent
-                      : Colors.EventTextAccent;
-                  }
-
-                  return (
-                    <Pressable
-                      key={idx}
-                      onPress={() => onSelectSuggestion(item.label)}
-                      style={({ pressed }) => [
-                        styles.suggestionPill,
-                        {
-                          backgroundColor: pillBg,
-                          borderColor: pillBorder,
-                          opacity: pressed ? 0.72 : 1,
-                        },
-                      ]}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Suggestion: ${item.label}`}
-                    >
-                      <Text style={styles.suggestionSymbol}>{item.symbol}</Text>
-                      <Text
-                        style={[styles.suggestionText, { color: pillText }]}
-                        numberOfLines={1}
-                      >
-                        {item.label}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
             </View>
           ) : null}
         </View>

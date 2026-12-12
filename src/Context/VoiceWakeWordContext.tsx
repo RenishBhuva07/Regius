@@ -13,8 +13,10 @@ import {
   Vibration,
   Platform,
   PermissionsAndroid,
+  NativeModules,
 } from 'react-native';
 import Toast from 'react-native-toast-message';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import Voice, {
   SpeechResultsEvent,
   SpeechErrorEvent,
@@ -23,6 +25,8 @@ import Voice, {
 import { VoiceSettingsService } from '../Services/VoiceSettingsService';
 import { RegiusSpeechService } from '../Services/RegiusSpeechService';
 import { AudioPlayerService } from '../Services/AudioPlayerService';
+import { AudioSessionCoordinator } from '../Services/AudioSessionCoordinator';
+import { navigate } from '../Navigators/Navigator';
 import VoiceAssistantSheet, {
   VoiceAssistantState,
 } from '../Screens/Dashboard/Components/VoiceAssistantSheet';
@@ -82,9 +86,13 @@ export interface VoiceWakeWordContextType {
   resultSummary: string | null;
   spokenResponseText: string | null;
   errorMessage: string | null;
+  micUnavailableReason: string | null;
   speechFailed: boolean;
   openAssistant: (initialCommand?: string) => void;
   closeAssistant: () => void;
+  openVoiceSettings: () => void;
+  resumeAssistantFromSettings: () => void;
+  submitTypedCommand: (command: string) => Promise<void>;
   triggerWakeWord: () => void;
   retryConfirmationSpeech: () => Promise<void>;
   resetToDefaults: () => Promise<void>;
@@ -98,12 +106,12 @@ const VoiceWakeWordContext = createContext<
 export const VoiceWakeWordProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
-  // Underlying State Machine instance
+const MIC_PERMISSION_DENIED_KEY = '@regius_mic_permission_denied_v1';
   const stateMachineRef = useRef(new VoiceStateMachine('idle'));
   const [assistantState, setAssistantState] =
     useState<VoiceAssistantState>('idle');
 
-  const [isWakeWordEnabled, setIsWakeWordEnabledState] = useState(true);
+  const [isWakeWordEnabled, setIsWakeWordEnabledState] = useState(false);
   const [wakeWordPhrase, setWakeWordPhraseState] = useState<string>(
     DEFAULT_WAKE_WORD_PRESET.phrase,
   );
@@ -131,6 +139,12 @@ export const VoiceWakeWordProvider: React.FC<{ children: React.ReactNode }> = ({
     null,
   );
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [micUnavailableReason, setMicUnavailableReason] = useState<
+    string | null
+  >(null);
+  const [isSheetOpen, setIsSheetOpen] = useState<boolean>(false);
+  const [typedDraft, setTypedDraft] = useState<string>('');
+  const shouldReopenAfterSettingsRef = useRef<boolean>(false);
   const [speechFailed, setSpeechFailed] = useState<boolean>(false);
   const [currentGreeting, setCurrentGreeting] = useState<string | null>(null);
   const [activeVoiceName, setActiveVoiceName] = useState<string | null>(null);
@@ -154,6 +168,7 @@ export const VoiceWakeWordProvider: React.FC<{ children: React.ReactNode }> = ({
   wakeWordPhraseRef.current = wakeWordPhrase;
 
   const isStartingRef = useRef(false);
+  const micPermissionDeniedRef = useRef(false);
   const restartTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const commandListeningRestartTimerRef = useRef<ReturnType<
     typeof setTimeout
@@ -187,16 +202,20 @@ export const VoiceWakeWordProvider: React.FC<{ children: React.ReactNode }> = ({
   liveTranscriptRef.current = liveTranscript;
 
   const startWakeWordEngineRef = useRef<
-    (forceRestart?: boolean) => Promise<void>
+    (forceRestart?: boolean, promptIfNeeded?: boolean) => Promise<boolean>
+  >(() => Promise.resolve(false));
+  const startCommandListeningSessionRef = useRef<
+    (promptIfNeeded?: boolean) => Promise<void>
   >(() => Promise.resolve());
-  const startCommandListeningSessionRef = useRef<() => Promise<void>>(() =>
-    Promise.resolve(),
-  );
   const triggerWakeWordRef = useRef<() => Promise<void>>(() =>
     Promise.resolve(),
   );
   const processAndExecuteCommandRef = useRef<
-    (cmd: string, expectedSessionId?: string) => Promise<void>
+    (
+      cmd: string,
+      expectedSessionId?: string,
+      inputSource?: 'voice' | 'typed',
+    ) => Promise<void>
   >(() => Promise.resolve());
   const scheduleWakeWordRestartRef = useRef<(delay?: number) => void>(() => {});
   const stopVoiceEngineRef = useRef<() => Promise<void>>(() =>
@@ -211,6 +230,10 @@ export const VoiceWakeWordProvider: React.FC<{ children: React.ReactNode }> = ({
     const unsubscribe = stateMachineRef.current.subscribe(nextState => {
       setAssistantState(nextState);
       assistantStateRef.current = nextState;
+      AudioSessionCoordinator.setSiaBusy(nextState !== 'idle');
+      if (nextState === 'idle') {
+        AudioSessionCoordinator.release('sia');
+      }
       if (nextState !== 'idle') {
         hasLoggedWakeWordListeningRef.current = false;
       }
@@ -225,10 +248,31 @@ export const VoiceWakeWordProvider: React.FC<{ children: React.ReactNode }> = ({
     [],
   );
 
+  const hasMicPermission = useCallback(async (): Promise<boolean> => {
+    if (Platform.OS !== 'android') return true;
+    try {
+      const granted = await PermissionsAndroid.check(
+        PermissionsAndroid.PERMISSIONS.RECORD_AUDIO,
+      );
+      if (granted && micPermissionDeniedRef.current) {
+        micPermissionDeniedRef.current = false;
+        AsyncStorage.removeItem(MIC_PERMISSION_DENIED_KEY).catch(() => {});
+      }
+      return granted;
+    } catch {
+      return false;
+    }
+  }, []);
+
   // Request Android runtime microphone permission if needed
   const requestMicPermission = useCallback(async (): Promise<boolean> => {
     if (Platform.OS !== 'android') return true;
     try {
+      const alreadyGranted = await hasMicPermission();
+      if (alreadyGranted) {
+        return true;
+      }
+
       const granted = await PermissionsAndroid.request(
         PermissionsAndroid.PERMISSIONS.RECORD_AUDIO,
         {
@@ -238,12 +282,20 @@ export const VoiceWakeWordProvider: React.FC<{ children: React.ReactNode }> = ({
           buttonNegative: 'Deny',
         },
       );
-      return granted === PermissionsAndroid.RESULTS.GRANTED;
+      const isGranted = granted === PermissionsAndroid.RESULTS.GRANTED;
+      if (isGranted) {
+        micPermissionDeniedRef.current = false;
+        AsyncStorage.removeItem(MIC_PERMISSION_DENIED_KEY).catch(() => {});
+      } else {
+        micPermissionDeniedRef.current = true;
+        AsyncStorage.setItem(MIC_PERMISSION_DENIED_KEY, 'true').catch(() => {});
+      }
+      return isGranted;
     } catch (err) {
       console.warn('[VoiceWakeWord] Error requesting mic permission:', err);
       return false;
     }
-  }, []);
+  }, [hasMicPermission]);
 
   const clearInactivityTimers = useCallback(() => {
     if (idleFlushTimerRef.current) {
@@ -388,104 +440,66 @@ export const VoiceWakeWordProvider: React.FC<{ children: React.ReactNode }> = ({
       commandListeningRestartTimerRef.current = setTimeout(() => {
         commandListeningRestartTimerRef.current = null;
         if (assistantStateRef.current === 'listening') {
-          startCommandListeningSessionRef.current();
+          startCommandListeningSessionRef.current(false);
         }
       }, delayMs);
     },
     [],
   );
 
-  const scheduleWakeWordRestart = useCallback((delayMs: number = 400) => {
-    if (restartTimerRef.current) {
-      clearTimeout(restartTimerRef.current);
-    }
-    if (
-      !isWakeWordEnabledRef.current ||
-      appState.current !== 'active' ||
-      assistantStateRef.current !== 'idle'
-    ) {
-      return;
-    }
-    restartTimerRef.current = setTimeout(() => {
-      startWakeWordEngineRef.current();
-    }, delayMs);
-  }, []);
-  scheduleWakeWordRestartRef.current = scheduleWakeWordRestart;
-
-  // Starts Voice engine in wake-word detection mode (idle state)
-  const startWakeWordEngine = useCallback(
-    async (forceRestart: boolean = false) => {
-      if (restartTimerRef.current) {
-        clearTimeout(restartTimerRef.current);
-        restartTimerRef.current = null;
+  const checkOnDeviceRecognitionAvailability = useCallback(
+    async (
+      locale: string = 'en-US',
+    ): Promise<{ available: boolean; reason?: string }> => {
+      if (Platform.OS !== 'android') {
+        return { available: true };
       }
-
-      // Mutex: never allow concurrent startup sequences
-      if (isStartingRef.current) {
-        return;
+      const nativeVoice = NativeModules?.Voice as
+        | {
+            isOnDeviceSpeechAvailable?: (
+              loc: string,
+            ) => Promise<{ available?: boolean; reason?: string }>;
+          }
+        | undefined;
+      if (typeof nativeVoice?.isOnDeviceSpeechAvailable !== 'function') {
+        return {
+          available: false,
+          reason:
+            'On-device speech recognition is unavailable in this build. Type your command below.',
+        };
       }
-
-      // If already listening and not a forced restart, do nothing
-      if (!forceRestart && isListeningRef.current) {
-        return;
-      }
-
-      if (
-        !isWakeWordEnabledRef.current ||
-        appState.current !== 'active' ||
-        assistantStateRef.current !== 'idle'
-      ) {
-        return;
-      }
-
-      isStartingRef.current = true;
       try {
-        const hasPermission = await requestMicPermission();
-        if (!hasPermission) {
-          isStartingRef.current = false;
-          return;
+        const res = await nativeVoice.isOnDeviceSpeechAvailable(locale);
+        if (res?.available) {
+          return { available: true };
         }
-
-        try {
-          await Voice.stop();
-        } catch {}
-        try {
-          await Voice.destroy();
-        } catch {}
-
-        // Allow native audio session and SFSpeechRecognitionTask to yield cleanly
-        await new Promise<void>(resolve => setTimeout(resolve, 300));
-
-        if (
-          !isWakeWordEnabledRef.current ||
-          appState.current !== 'active' ||
-          assistantStateRef.current !== 'idle'
-        ) {
-          return;
-        }
-
-        await Voice.start('en-US');
-        isListeningRef.current = true;
-        setIsListening(true);
-        if (!hasLoggedWakeWordListeningRef.current || forceRestart) {
-          devLog(
-            `[VoiceWakeWord] 🎙️ Listening for "${wakeWordPhraseRef.current}"...`,
-          );
-          hasLoggedWakeWordListeningRef.current = true;
-        }
-      } catch (err) {
-        console.warn(
-          '[VoiceWakeWord] Error starting Wake Word Voice engine:',
-          err,
-        );
-        isListeningRef.current = false;
-        setIsListening(false);
-        scheduleWakeWordRestartRef.current(1000);
-      } finally {
-        isStartingRef.current = false;
+        return {
+          available: false,
+          reason:
+            res?.reason ||
+            'On-device speech recognition is unavailable on this device. Type your command below.',
+        };
+      } catch {
+        return {
+          available: false,
+          reason:
+            'Could not verify on-device speech recognition. Type your command below.',
+        };
       }
     },
-    [requestMicPermission],
+    [],
+  );
+
+  // Wake-word listening is disabled in this offline release until a verified local engine exists
+  const scheduleWakeWordRestart = useCallback((_delayMs: number = 400) => {}, []);
+  scheduleWakeWordRestartRef.current = scheduleWakeWordRestart;
+
+  const startWakeWordEngine = useCallback(
+    async (
+      _forceRestart: boolean = false,
+      _promptIfNeeded: boolean = false,
+    ): Promise<boolean> => false,
+    [],
   );
   startWakeWordEngineRef.current = startWakeWordEngine;
 
@@ -532,112 +546,172 @@ export const VoiceWakeWordProvider: React.FC<{ children: React.ReactNode }> = ({
   finalizeUtteranceRef.current = finalizeUtterance;
 
   // Starts Voice engine in active command listening mode (inside conversation loop)
-  const startCommandListeningSession = useCallback(async () => {
-    if (commandListeningRestartTimerRef.current) {
-      clearTimeout(commandListeningRestartTimerRef.current);
-      commandListeningRestartTimerRef.current = null;
-    }
-    if (restartTimerRef.current) {
-      clearTimeout(restartTimerRef.current);
-      restartTimerRef.current = null;
-    }
-    if (silenceTimerRef.current) {
-      clearTimeout(silenceTimerRef.current);
-      silenceTimerRef.current = null;
-    }
-    if (maxUtteranceTimerRef.current) {
-      clearTimeout(maxUtteranceTimerRef.current);
-      maxUtteranceTimerRef.current = null;
-    }
-
-    if (isStartingRef.current) {
-      return;
-    }
-    isStartingRef.current = true;
-
-    accumulatedTranscriptRef.current = '';
-    isFinalizingRef.current = false;
-    setLiveTranscript(null);
-
-    // Ensure session is valid
-    if (!currentInteractionIdRef.current) {
-      currentInteractionIdRef.current =
-        stateMachineRef.current.startNewSession();
-    }
-    const sessionId = currentInteractionIdRef.current;
-
-    // Immediately transition state machine to listening so UI and state reflect listening mode
-    transitionState('listening', sessionId);
-
-    try {
-      try {
-        await AudioPlayerService.stop();
-      } catch {}
-      try {
-        await Voice.stop();
-      } catch {}
-      try {
-        await Voice.destroy();
-      } catch {}
-
-      // Allow native audio session and SFSpeechRecognitionTask to yield cleanly
-      await new Promise<void>(resolve => setTimeout(resolve, 300));
-
-      // Guard: If assistant was closed or session changed during the 300ms pause, abort
-      if (
-        assistantStateRef.current !== 'listening' ||
-        currentInteractionIdRef.current !== sessionId
-      ) {
-        return;
+  const startCommandListeningSession = useCallback(
+    async (promptIfNeeded: boolean = true) => {
+      if (commandListeningRestartTimerRef.current) {
+        clearTimeout(commandListeningRestartTimerRef.current);
+        commandListeningRestartTimerRef.current = null;
+      }
+      if (restartTimerRef.current) {
+        clearTimeout(restartTimerRef.current);
+        restartTimerRef.current = null;
+      }
+      if (silenceTimerRef.current) {
+        clearTimeout(silenceTimerRef.current);
+        silenceTimerRef.current = null;
+      }
+      if (maxUtteranceTimerRef.current) {
+        clearTimeout(maxUtteranceTimerRef.current);
+        maxUtteranceTimerRef.current = null;
       }
 
-      await Voice.start('en-US');
-      isListeningRef.current = true;
-      setIsListening(true);
-      devLog(
-        '[VoiceWakeWord] 🎙️ Microphone active: Listening for command...',
-      );
+      if (isStartingRef.current) {
+        return;
+      }
+      isStartingRef.current = true;
 
-      // Arm the Siri-like inactivity timer (10s prompt + 7s closure)
-      armInactivityTimer(sessionId);
-
-      // Max utterance timeout: guard against continuous background noise (20s)
-      maxUtteranceTimerRef.current = setTimeout(() => {
-        if (
-          assistantStateRef.current === 'listening' &&
-          accumulatedTranscriptRef.current &&
-          !isWakeWordOnly(
-            accumulatedTranscriptRef.current,
-            wakeWordPhraseRef.current,
-          )
-        ) {
-          devLog(
-            '[VoiceWakeWord] Max utterance duration reached, finalizing...',
-          );
-          finalizeUtteranceRef.current();
+      try {
+        setIsSheetOpen(true);
+        if (!currentInteractionIdRef.current) {
+          currentInteractionIdRef.current =
+            stateMachineRef.current.startNewSession();
         }
-      }, 20000);
-    } catch (err) {
-      console.warn(
-        '[VoiceWakeWord] Error starting command listening session:',
-        err,
-      );
-      isListeningRef.current = false;
-      setIsListening(false);
-      scheduleCommandListeningRestart(1200);
-    } finally {
-      isStartingRef.current = false;
-    }
-  }, [transitionState, armInactivityTimer, scheduleCommandListeningRestart]);
+        const sessionId = currentInteractionIdRef.current;
+        // Transition synchronously so "Hey, I'm ready." does not flash before listening starts
+        transitionState('listening', sessionId);
+
+        const hasPermission = promptIfNeeded
+          ? await requestMicPermission()
+          : await hasMicPermission();
+        if (!hasPermission) {
+          isListeningRef.current = false;
+          setIsListening(false);
+          stateMachineRef.current.reset();
+          currentInteractionIdRef.current = '';
+          setMicUnavailableReason(
+            'Microphone permission is off. Type your command below.',
+          );
+          if (promptIfNeeded) {
+            Toast.show({
+              type: 'info',
+              text1: 'Microphone Permission Required',
+              text2: 'You can still type commands to Sia below.',
+            });
+          }
+          return;
+        }
+
+        const localAvail = await checkOnDeviceRecognitionAvailability('en-US');
+        if (!localAvail.available) {
+          isListeningRef.current = false;
+          setIsListening(false);
+          stateMachineRef.current.reset();
+          currentInteractionIdRef.current = '';
+          setMicUnavailableReason(
+            localAvail.reason ||
+              'On-device speech recognition is unavailable. Type your command below.',
+          );
+          return;
+        }
+
+        setMicUnavailableReason(null);
+        accumulatedTranscriptRef.current = '';
+        isFinalizingRef.current = false;
+        setLiveTranscript(null);
+
+        try {
+          await AudioPlayerService.stop();
+        } catch {}
+        try {
+          await Voice.stop();
+        } catch {}
+        try {
+          await Voice.destroy();
+        } catch {}
+
+        // Allow native audio session and SFSpeechRecognitionTask to yield cleanly
+        await new Promise<void>(resolve => setTimeout(resolve, 300));
+
+        // Guard: If assistant was closed or session changed during the 300ms pause, abort
+        if (
+          assistantStateRef.current !== 'listening' ||
+          currentInteractionIdRef.current !== sessionId
+        ) {
+          return;
+        }
+
+        if (Platform.OS === 'android') {
+          await Voice.start('en-US', { RECOGNIZER_ENGINE: 'ON_DEVICE' });
+        } else {
+          await Voice.start('en-US');
+        }
+        isListeningRef.current = true;
+        setIsListening(true);
+        devLog(
+          '[VoiceWakeWord] 🎙️ Microphone active: Listening for command...',
+        );
+
+        // Arm the Siri-like inactivity timer (10s prompt + 7s closure)
+        armInactivityTimer(sessionId);
+
+        // Max utterance timeout: guard against continuous background noise (20s)
+        maxUtteranceTimerRef.current = setTimeout(() => {
+          if (
+            assistantStateRef.current === 'listening' &&
+            accumulatedTranscriptRef.current &&
+            !isWakeWordOnly(
+              accumulatedTranscriptRef.current,
+              wakeWordPhraseRef.current,
+            )
+          ) {
+            devLog(
+              '[VoiceWakeWord] Max utterance duration reached, finalizing...',
+            );
+            finalizeUtteranceRef.current();
+          }
+        }, 20000);
+      } catch (err) {
+        console.warn(
+          '[VoiceWakeWord] Error starting command listening session:',
+          err,
+        );
+        isListeningRef.current = false;
+        setIsListening(false);
+        setMicUnavailableReason(
+          'On-device speech recognition could not start. Type your command below.',
+        );
+      } finally {
+        isStartingRef.current = false;
+      }
+    },
+    [
+      hasMicPermission,
+      requestMicPermission,
+      checkOnDeviceRecognitionAvailability,
+      transitionState,
+      armInactivityTimer,
+    ],
+  );
   startCommandListeningSessionRef.current = startCommandListeningSession;
 
-  // Process & execute spoken command cleanly through state machine
+  // Process & execute spoken or typed command cleanly through state machine
   const processAndExecuteCommand = useCallback(
-    async (commandText: string, expectedSessionId?: string) => {
+    async (
+      commandText: string,
+      expectedSessionId?: string,
+      inputSource: 'voice' | 'typed' = 'voice',
+    ) => {
       const clean = commandText.trim();
       if (!clean) return;
 
-      const sessionId = currentInteractionIdRef.current;
+      setIsSheetOpen(true);
+      const sessionId =
+        expectedSessionId ||
+        currentInteractionIdRef.current ||
+        stateMachineRef.current.startNewSession();
+      if (!currentInteractionIdRef.current) {
+        currentInteractionIdRef.current = sessionId;
+      }
       if (expectedSessionId && expectedSessionId !== sessionId) {
         devLog('[VoiceWakeWord] Stale command session ignored');
         return;
@@ -697,12 +771,18 @@ export const VoiceWakeWordProvider: React.FC<{ children: React.ReactNode }> = ({
           },
           onEnded: () => {
             if (sessionId === currentInteractionIdRef.current) {
-              startCommandListeningSessionRef.current();
+              transitionState('awaitingClarification', sessionId);
+              if (inputSource === 'voice') {
+                startCommandListeningSessionRef.current();
+              }
             }
           },
           onError: () => {
             if (sessionId === currentInteractionIdRef.current) {
-              startCommandListeningSessionRef.current();
+              transitionState('awaitingClarification', sessionId);
+              if (inputSource === 'voice') {
+                startCommandListeningSessionRef.current();
+              }
             }
           },
         });
@@ -727,6 +807,12 @@ export const VoiceWakeWordProvider: React.FC<{ children: React.ReactNode }> = ({
         const active = await RegiusSpeechService.getActiveVoice();
         setActiveVoiceName(active.voice.name);
 
+        if (inputSource === 'typed' || !active.autoSpeak) {
+          setSpokenResponseText(question);
+          transitionState('awaitingClarification', sessionId);
+          return;
+        }
+
         transitionState('generatingResponse', sessionId);
 
         try {
@@ -747,14 +833,12 @@ export const VoiceWakeWordProvider: React.FC<{ children: React.ReactNode }> = ({
             onError: () => {
               if (sessionId === currentInteractionIdRef.current) {
                 transitionState('awaitingClarification', sessionId);
-                startCommandListeningSessionRef.current();
               }
             },
           });
         } catch {
           if (sessionId === currentInteractionIdRef.current) {
             transitionState('awaitingClarification', sessionId);
-            startCommandListeningSessionRef.current();
           }
         }
         return;
@@ -967,9 +1051,25 @@ export const VoiceWakeWordProvider: React.FC<{ children: React.ReactNode }> = ({
         habits: taskReminderContext.habits,
         addHabit: taskReminderContext.addHabit,
         toggleHabit: taskReminderContext.toggleHabit,
+        completeHabit: taskReminderContext.completeHabit,
       });
 
       lastExecutedResultRef.current = result;
+
+      if (result.needsClarification) {
+        if (sessionId !== currentInteractionIdRef.current) return;
+        pendingClarificationRef.current = result.needsClarification;
+        setPendingClarification(result.needsClarification);
+        setConfirmedActionTitle(result.displayTitle || 'Choose an Option');
+        setConfirmedActionBody(
+          result.displayBody || result.needsClarification.question,
+        );
+        setResultSummary(result.resultSummary || result.displayTitle);
+        setSpokenResponseText(result.spokenResponse);
+        setErrorMessage(null);
+        transitionState('awaitingClarification', sessionId);
+        return;
+      }
 
       if (!result.success) {
         if (sessionId !== currentInteractionIdRef.current) return;
@@ -995,9 +1095,13 @@ export const VoiceWakeWordProvider: React.FC<{ children: React.ReactNode }> = ({
 
       if (active.autoSpeak) {
         transitionState('generatingResponse', sessionId);
+        setSpokenResponseText(responseToSpeak);
+        AudioSessionCoordinator.acquire('sia', () => {
+          RegiusSpeechService.stop().catch(() => {});
+        });
 
         try {
-          await RegiusSpeechService.speakResponse(responseToSpeak, {
+          const spoke = await RegiusSpeechService.speakResponse(responseToSpeak, {
             onStart: () => {
               if (sessionId === currentInteractionIdRef.current) {
                 transitionState('speaking', sessionId);
@@ -1005,6 +1109,7 @@ export const VoiceWakeWordProvider: React.FC<{ children: React.ReactNode }> = ({
               }
             },
             onEnded: () => {
+              AudioSessionCoordinator.release('sia');
               if (sessionId === currentInteractionIdRef.current) {
                 // Genuine playback finished -> Transition to success
                 transitionState('success', sessionId);
@@ -1020,67 +1125,45 @@ export const VoiceWakeWordProvider: React.FC<{ children: React.ReactNode }> = ({
                   closeAssistantRef.current();
                   return;
                 }
-
-                // Core Continuous Conversation Loop:
-                // Keep success state visible for 2500ms so user can comfortably read result,
-                // then automatically return to listening!
-                if (loopTransitionTimerRef.current) {
-                  clearTimeout(loopTransitionTimerRef.current);
-                }
-                loopTransitionTimerRef.current = setTimeout(() => {
-                  if (
-                    sessionId === currentInteractionIdRef.current &&
-                    assistantStateRef.current === 'success'
-                  ) {
-                    setLastSpokenCommand(null);
-                    setLiveTranscript(null);
-                    startCommandListeningSessionRef.current();
-                  }
-                }, 2500);
               }
             },
             onError: err => {
+              AudioSessionCoordinator.release('sia');
               if (sessionId === currentInteractionIdRef.current) {
                 console.warn('[VoiceWakeWord] Confirmation speech error:', err);
-                // Operation succeeded, but voice confirmation failed -> show truthful result
+                // Operation succeeded, show actual text response when speech is unavailable
                 transitionState('success', sessionId);
                 setSpeechFailed(true);
                 setErrorMessage(
-                  'Operation completed, but voice confirmation failed.',
+                  'Voice unavailable offline — showing response.',
                 );
               }
             },
           });
+
+          if (!spoke && sessionId === currentInteractionIdRef.current) {
+            AudioSessionCoordinator.release('sia');
+            transitionState('success', sessionId);
+            setSpeechFailed(true);
+            setErrorMessage('Voice unavailable offline — showing response.');
+          }
         } catch (err) {
+          AudioSessionCoordinator.release('sia');
           if (sessionId === currentInteractionIdRef.current) {
             console.warn('[VoiceWakeWord] Speech synthesis exception:', err);
             transitionState('success', sessionId);
             setSpeechFailed(true);
             setErrorMessage(
-              'Operation completed, but voice confirmation failed.',
+              'Voice unavailable offline — showing response.',
             );
           }
         }
       } else {
-        // If autoSpeak is disabled, show success and loop to listening
         transitionState('success', sessionId);
         if (result.shouldEndSession) {
           closeAssistantRef.current();
           return;
         }
-        if (loopTransitionTimerRef.current) {
-          clearTimeout(loopTransitionTimerRef.current);
-        }
-        loopTransitionTimerRef.current = setTimeout(() => {
-          if (
-            sessionId === currentInteractionIdRef.current &&
-            assistantStateRef.current === 'success'
-          ) {
-            setLastSpokenCommand(null);
-            setLiveTranscript(null);
-            startCommandListeningSessionRef.current();
-          }
-        }, 2500);
       }
     },
     [stopVoiceEngine, transitionState, taskReminderContext],
@@ -1089,10 +1172,23 @@ export const VoiceWakeWordProvider: React.FC<{ children: React.ReactNode }> = ({
   // Triggered when "Hey Regius" / "Hey Sia" is detected (Section 4)
   const lastTriggerTimeRef = useRef(0);
   const triggerWakeWord = useCallback(async () => {
-    const now = Date.now();
-    if (!isWakeWordEnabledRef.current) return;
+    const initialNow = Date.now();
     if (assistantStateRef.current !== 'idle') return; // Guard against clobbering active conversation
-    if (now - lastTriggerTimeRef.current < 2500) return; // 2.5s cooldown guard
+    if (initialNow - lastTriggerTimeRef.current < 2500) return; // 2.5s cooldown guard
+
+    const hasPermission = await requestMicPermission();
+    if (!hasPermission) {
+      Toast.show({
+        type: 'info',
+        text1: 'Microphone Permission Required',
+        text2: 'Allow microphone access when you want to talk to Sia.',
+      });
+      return;
+    }
+
+    const now = Date.now();
+    if (assistantStateRef.current !== 'idle') return;
+    if (now - lastTriggerTimeRef.current < 2500) return;
     lastTriggerTimeRef.current = now;
 
     // Reset and start new session in State Machine
@@ -1142,13 +1238,17 @@ export const VoiceWakeWordProvider: React.FC<{ children: React.ReactNode }> = ({
       setErrorMessage(null);
 
       // 4. Speak greeting with real lifecycle callbacks (Section 4, Critical)
-      await RegiusSpeechService.speakGreeting(greeting, {
+      AudioSessionCoordinator.acquire('sia', () => {
+        RegiusSpeechService.stop().catch(() => {});
+      });
+      const greeted = await RegiusSpeechService.speakGreeting(greeting, {
         onStart: () => {
           if (sessionId === currentInteractionIdRef.current) {
             transitionState('speaking', sessionId);
           }
         },
         onEnded: () => {
+          AudioSessionCoordinator.release('sia');
           if (sessionId === currentInteractionIdRef.current) {
             devLog(
               '[VoiceWakeWord] Greeting playback completed. Starting listening...',
@@ -1158,6 +1258,7 @@ export const VoiceWakeWordProvider: React.FC<{ children: React.ReactNode }> = ({
           }
         },
         onError: (playbackErr: any) => {
+          AudioSessionCoordinator.release('sia');
           console.warn(
             '[VoiceWakeWord] Greeting playback notice:',
             playbackErr,
@@ -1168,6 +1269,10 @@ export const VoiceWakeWordProvider: React.FC<{ children: React.ReactNode }> = ({
           }
         },
       });
+      if (!greeted && sessionId === currentInteractionIdRef.current) {
+        AudioSessionCoordinator.release('sia');
+        startCommandListeningSessionRef.current();
+      }
     } catch (err) {
       console.warn(
         '[VoiceWakeWord] Error during wake word greeting flow:',
@@ -1177,7 +1282,7 @@ export const VoiceWakeWordProvider: React.FC<{ children: React.ReactNode }> = ({
         startCommandListeningSessionRef.current();
       }
     }
-  }, [stopVoiceEngine, transitionState]);
+  }, [requestMicPermission, stopVoiceEngine, transitionState]);
 
   triggerWakeWordRef.current = triggerWakeWord;
   processAndExecuteCommandRef.current = processAndExecuteCommand;
@@ -1249,6 +1354,7 @@ export const VoiceWakeWordProvider: React.FC<{ children: React.ReactNode }> = ({
 
       // When Assistant is idle: check for wake word
       if (assistantStateRef.current === 'idle') {
+        if (!isWakeWordEnabledRef.current) return;
         const rawHypothesis = (candidates[0] || '').trim();
         if (rawHypothesis) {
           devLog(
@@ -1346,6 +1452,7 @@ export const VoiceWakeWordProvider: React.FC<{ children: React.ReactNode }> = ({
       }
 
       if (assistantStateRef.current === 'idle') {
+        if (!isWakeWordEnabledRef.current) return;
         const rawHypothesis = (candidates[0] || '').trim();
         if (rawHypothesis) {
           devLog(
@@ -1441,12 +1548,7 @@ export const VoiceWakeWordProvider: React.FC<{ children: React.ReactNode }> = ({
         ).trim();
         if (text && !isWakeWordOnly(text, wakeWordPhraseRef.current)) {
           finalizeUtteranceRef.current(text);
-        } else {
-          // If speech ended with no words, keep microphone warm in continuous loop
-          scheduleCommandListeningRestart(350);
         }
-      } else if (assistantStateRef.current === 'idle') {
-        scheduleWakeWordRestartRef.current(350);
       }
     };
 
@@ -1495,12 +1597,26 @@ export const VoiceWakeWordProvider: React.FC<{ children: React.ReactNode }> = ({
             lowerMsg.includes('cancel') ||
             lowerMsg.includes('silence')));
 
+      const isPermissionError =
+        code === '9' ||
+        lowerMsg.includes('insufficient permissions') ||
+        lowerMsg.includes('permission');
+
       if (!isSilenceTimeout) {
         console.warn(
           `[VoiceWakeWord] ⚠️ Voice recognition event (${code}): ${
             message || 'Unknown'
           }`,
         );
+      }
+
+      if (isPermissionError) {
+        micPermissionDeniedRef.current = true;
+        AsyncStorage.setItem(MIC_PERMISSION_DENIED_KEY, 'true').catch(() => {});
+        setMicUnavailableReason(
+          'Microphone permission is off. Type your command below.',
+        );
+        return;
       }
 
       if (assistantStateRef.current === 'listening') {
@@ -1511,12 +1627,12 @@ export const VoiceWakeWordProvider: React.FC<{ children: React.ReactNode }> = ({
         ).trim();
         if (text && !isWakeWordOnly(text, wakeWordPhraseRef.current)) {
           finalizeUtteranceRef.current(text);
-        } else {
-          // In listening mode, silence timeout is expected between commands -> keep listening!
-          scheduleCommandListeningRestart(350);
+        } else if (!isSilenceTimeout) {
+          setMicUnavailableReason(
+            message ||
+              'On-device speech recognition is unavailable. Type your command below.',
+          );
         }
-      } else if (assistantStateRef.current === 'idle') {
-        scheduleWakeWordRestartRef.current(isSilenceTimeout ? 300 : 1200);
       }
     };
 
@@ -1532,13 +1648,22 @@ export const VoiceWakeWordProvider: React.FC<{ children: React.ReactNode }> = ({
   // Load saved preference from VoiceSettingsService ONCE on mount
   useEffect(() => {
     let mounted = true;
-    VoiceSettingsService.getSettings().then(settings => {
+    Promise.all([
+      VoiceSettingsService.getSettings(),
+      AsyncStorage.getItem(MIC_PERMISSION_DENIED_KEY).catch(() => null),
+    ]).then(([settings, deniedFlag]) => {
       if (mounted) {
-        const enabled = settings.wakeWordEnabled ?? true;
+        micPermissionDeniedRef.current = deniedFlag === 'true';
+        // Force wake-word listening off in this offline release, including for prior opt-ins
+        if (settings.wakeWordEnabled) {
+          VoiceSettingsService.saveSettings({ wakeWordEnabled: false }).catch(
+            () => {},
+          );
+        }
         const phrase =
           settings.wakeWordPhrase || DEFAULT_WAKE_WORD_PRESET.phrase;
-        setIsWakeWordEnabledState(enabled);
-        isWakeWordEnabledRef.current = enabled;
+        setIsWakeWordEnabledState(false);
+        isWakeWordEnabledRef.current = false;
         setWakeWordPhraseState(phrase);
         wakeWordPhraseRef.current = phrase;
         WakeWordService.setWakePhrase(phrase);
@@ -1552,9 +1677,6 @@ export const VoiceWakeWordProvider: React.FC<{ children: React.ReactNode }> = ({
           settings.selectedVoiceId,
           activeAssistantName,
         ).catch(() => {});
-        if (enabled && assistantStateRef.current === 'idle') {
-          startWakeWordEngineRef.current();
-        }
       }
     });
 
@@ -1569,17 +1691,7 @@ export const VoiceWakeWordProvider: React.FC<{ children: React.ReactNode }> = ({
     const subscription = AppState.addEventListener(
       'change',
       (nextAppState: AppStateStatus) => {
-        if (
-          appState.current?.match(/inactive|background/) &&
-          nextAppState === 'active'
-        ) {
-          if (
-            isWakeWordEnabledRef.current &&
-            assistantStateRef.current === 'idle'
-          ) {
-            startWakeWordEngineRef.current();
-          }
-        } else if (nextAppState.match(/inactive|background/)) {
+        if (nextAppState.match(/inactive|background/)) {
           stopVoiceEngineRef.current();
           RegiusSpeechService.stop();
         }
@@ -1624,29 +1736,17 @@ export const VoiceWakeWordProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const setWakeWordEnabled = useCallback(
     async (enabled: boolean, silent: boolean = false) => {
-      setIsWakeWordEnabledState(enabled);
-      isWakeWordEnabledRef.current = enabled;
-      await VoiceSettingsService.saveSettings({ wakeWordEnabled: enabled });
-      if (enabled) {
-        if (assistantStateRef.current === 'idle') {
-          startWakeWordEngineRef.current();
-        }
-        if (!silent) {
-          Toast.show({
-            type: 'success',
-            text1: 'Wake Word Enabled',
-            text2: `Say "${wakeWordPhraseRef.current}" at any time while the app is open.`,
-          });
-        }
-      } else {
-        stopVoiceEngineRef.current();
-        if (!silent) {
-          Toast.show({
-            type: 'info',
-            text1: 'Wake Word Disabled',
-            text2: `Hands-free "${wakeWordPhraseRef.current}" listening is turned off.`,
-          });
-        }
+      setIsWakeWordEnabledState(false);
+      isWakeWordEnabledRef.current = false;
+      await VoiceSettingsService.saveSettings({ wakeWordEnabled: false });
+      await stopVoiceEngineRef.current();
+      if (!silent) {
+        Toast.show({
+          type: 'info',
+          text1: enabled ? 'Wake Word Unavailable Offline' : 'Wake Word Disabled',
+          text2:
+            'Hands-free "Hey Sia" is disabled in this release. Use tap-to-talk or typed commands.',
+        });
       }
     },
     [],
@@ -1655,10 +1755,9 @@ export const VoiceWakeWordProvider: React.FC<{ children: React.ReactNode }> = ({
   const resetToDefaults = useCallback(async () => {
     const defaults = await VoiceSettingsService.clearSettings();
     const defaultPhrase = DEFAULT_WAKE_WORD_PRESET.phrase;
-    const enabled = defaults.wakeWordEnabled ?? true;
 
-    setIsWakeWordEnabledState(enabled);
-    isWakeWordEnabledRef.current = enabled;
+    setIsWakeWordEnabledState(false);
+    isWakeWordEnabledRef.current = false;
     setWakeWordPhraseState(defaultPhrase);
     wakeWordPhraseRef.current = defaultPhrase;
     WakeWordService.setWakePhrase(defaultPhrase);
@@ -1667,10 +1766,7 @@ export const VoiceWakeWordProvider: React.FC<{ children: React.ReactNode }> = ({
     await RegiusSpeechService.warmupVoice(defaults.selectedVoiceId).catch(
       () => {},
     );
-
-    if (enabled && assistantStateRef.current === 'idle') {
-      startWakeWordEngineRef.current();
-    }
+    await stopVoiceEngineRef.current();
 
     Toast.show({
       type: 'success',
@@ -1680,27 +1776,8 @@ export const VoiceWakeWordProvider: React.FC<{ children: React.ReactNode }> = ({
   }, []);
 
   const startWakeWordListening = useCallback(async () => {
-    // If wake word engine is already active and listening in idle state, do nothing
-    if (isListeningRef.current && assistantStateRef.current === 'idle') {
-      return;
-    }
-    // Prevent overlapping startup sequences
-    if (isStartingRef.current) {
-      return;
-    }
-    if (restartTimerRef.current) {
-      clearTimeout(restartTimerRef.current);
-      restartTimerRef.current = null;
-    }
-    await startWakeWordEngineRef.current(false);
+    // Wake-word listening is disabled in this offline release
   }, []);
-
-  // When user becomes authenticated (login / signup), automatically start wake word listening
-  useEffect(() => {
-    if (isAuthenticated) {
-      startWakeWordListening();
-    }
-  }, [isAuthenticated, startWakeWordListening]);
 
   // Retry voice confirmation without re-executing original operation
   const retryConfirmationSpeech = useCallback(async () => {
@@ -1754,10 +1831,12 @@ export const VoiceWakeWordProvider: React.FC<{ children: React.ReactNode }> = ({
     const sessionId = stateMachineRef.current.startNewSession();
     currentInteractionIdRef.current = sessionId;
     pendingClarificationRef.current = null;
+    setPendingClarification(null);
     lastExecutedResultRef.current = null;
     accumulatedTranscriptRef.current = '';
     isFinalizingRef.current = false;
 
+    setIsSheetOpen(true);
     setLiveTranscript(null);
     setLastSpokenCommand(null);
     setConfirmedActionTitle(null);
@@ -1766,16 +1845,78 @@ export const VoiceWakeWordProvider: React.FC<{ children: React.ReactNode }> = ({
     setSpeechFailed(false);
     setSpokenResponseText(null);
     setErrorMessage(null);
+    setMicUnavailableReason(null);
 
     if (initialCommand) {
-      processAndExecuteCommandRef.current(initialCommand, sessionId);
+      processAndExecuteCommandRef.current(initialCommand, sessionId, 'typed');
     } else {
-      // Open into listening state directly and activate microphone
-      startCommandListeningSessionRef.current();
+      startCommandListeningSessionRef.current(true);
     }
   }, []);
 
+  const submitTypedCommand = useCallback(async (command: string) => {
+    const clean = command.trim();
+    if (!clean) return;
+    setTypedDraft('');
+    setIsSheetOpen(true);
+    if (!currentInteractionIdRef.current) {
+      currentInteractionIdRef.current = stateMachineRef.current.startNewSession();
+    }
+    await processAndExecuteCommandRef.current(
+      clean,
+      currentInteractionIdRef.current,
+      'typed',
+    );
+  }, []);
+
+  const openVoiceSettings = useCallback(() => {
+    isStartingRef.current = false;
+    clearInactivityTimers();
+    if (loopTransitionTimerRef.current) {
+      clearTimeout(loopTransitionTimerRef.current);
+      loopTransitionTimerRef.current = null;
+    }
+    if (maxUtteranceTimerRef.current) {
+      clearTimeout(maxUtteranceTimerRef.current);
+      maxUtteranceTimerRef.current = null;
+    }
+    RegiusSpeechService.stop();
+    stopVoiceEngineRef.current();
+    stateMachineRef.current.reset();
+    currentInteractionIdRef.current = '';
+    shouldReopenAfterSettingsRef.current = true;
+    setIsSheetOpen(false);
+    navigate('VoiceStudioScreen');
+  }, [clearInactivityTimers]);
+
+  const resumeAssistantFromSettings = useCallback(() => {
+    if (!shouldReopenAfterSettingsRef.current) return;
+    shouldReopenAfterSettingsRef.current = false;
+    stateMachineRef.current.reset();
+    setIsSheetOpen(true);
+  }, []);
+
+  const stopListeningForPrompts = useCallback(() => {
+    isStartingRef.current = false;
+    clearInactivityTimers();
+    if (loopTransitionTimerRef.current) {
+      clearTimeout(loopTransitionTimerRef.current);
+      loopTransitionTimerRef.current = null;
+    }
+    if (maxUtteranceTimerRef.current) {
+      clearTimeout(maxUtteranceTimerRef.current);
+      maxUtteranceTimerRef.current = null;
+    }
+    RegiusSpeechService.stop();
+    stopVoiceEngineRef.current();
+    stateMachineRef.current.reset();
+    currentInteractionIdRef.current = '';
+  }, [clearInactivityTimers]);
+
   const closeAssistant = useCallback(() => {
+    shouldReopenAfterSettingsRef.current = false;
+    setTypedDraft('');
+    setIsSheetOpen(false);
     isStartingRef.current = false;
     clearInactivityTimers();
     if (loopTransitionTimerRef.current) {
@@ -1806,12 +1947,7 @@ export const VoiceWakeWordProvider: React.FC<{ children: React.ReactNode }> = ({
     setSpeechFailed(false);
     setSpokenResponseText(null);
     setErrorMessage(null);
-
-    if (isWakeWordEnabledRef.current && appState.current === 'active') {
-      setTimeout(() => {
-        startWakeWordEngineRef.current();
-      }, 500);
-    }
+    setMicUnavailableReason(null);
   }, [clearInactivityTimers]);
   closeAssistantRef.current = closeAssistant;
 
@@ -1881,7 +2017,7 @@ export const VoiceWakeWordProvider: React.FC<{ children: React.ReactNode }> = ({
             phrase || wakeWordPhraseRef.current,
           ),
         isListening,
-        isAssistantOpen: assistantState !== 'idle',
+        isAssistantOpen: isSheetOpen || assistantState !== 'idle',
         assistantState,
         greetingText: currentGreeting,
         activeVoiceName,
@@ -1892,9 +2028,13 @@ export const VoiceWakeWordProvider: React.FC<{ children: React.ReactNode }> = ({
         resultSummary,
         spokenResponseText,
         errorMessage,
+        micUnavailableReason,
         speechFailed,
         openAssistant,
         closeAssistant,
+        openVoiceSettings,
+        resumeAssistantFromSettings,
+        submitTypedCommand,
         triggerWakeWord,
         retryConfirmationSpeech,
         resetToDefaults,
@@ -1905,8 +2045,12 @@ export const VoiceWakeWordProvider: React.FC<{ children: React.ReactNode }> = ({
 
       {/* Global Voice Assistant Sheet Accessible Everywhere */}
       <VoiceAssistantSheet
-        visible={assistantState !== 'idle'}
+        visible={isSheetOpen || assistantState !== 'idle'}
         onClose={closeAssistant}
+        onStopListening={stopListeningForPrompts}
+        onOpenSettings={openVoiceSettings}
+        typedCommand={typedDraft}
+        onChangeTypedCommand={setTypedDraft}
         assistantName={assistantName}
         wakeWordPhrase={wakeWordPhrase}
         onActionSelected={actionType => {
@@ -1915,12 +2059,8 @@ export const VoiceWakeWordProvider: React.FC<{ children: React.ReactNode }> = ({
             commandText = 'Log 20-min meditation';
           } else if (actionType === 'schedule_sprint') {
             commandText = 'Schedule sprint review at 3 PM';
-          } else if (actionType === 'play_brief') {
-            commandText = 'Play my Morning Brief';
-          } else if (actionType === 'extend_time') {
-            commandText = 'Add 15 minutes to my focus session';
           }
-          processAndExecuteCommand(commandText);
+          submitTypedCommand(commandText);
         }}
         assistantState={assistantState}
         greetingText={currentGreeting}
@@ -1933,8 +2073,10 @@ export const VoiceWakeWordProvider: React.FC<{ children: React.ReactNode }> = ({
         spokenResponseText={spokenResponseText}
         pendingClarification={pendingClarification}
         errorMessage={errorMessage}
+        micUnavailableReason={micUnavailableReason}
         speechFailed={speechFailed}
         onMicPress={toggleMicInSheet}
+        onSubmitTypedCommand={submitTypedCommand}
         onRetrySpeech={retryConfirmationSpeech}
         onInterruptSpeech={interruptSpeech}
       />

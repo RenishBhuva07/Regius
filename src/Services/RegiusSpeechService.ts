@@ -5,6 +5,7 @@ import {
 import { VoiceSettingsService } from './VoiceSettingsService';
 import { VOICES, VoiceOption } from '../Screens/Settings/Components/types';
 import { KokoroTTSService } from './Kokoro/KokoroTTSService';
+import { AudioSessionCoordinator } from './AudioSessionCoordinator';
 import {
   DEFAULT_PREDEFINED_REPLIES,
   WakeWordRepliesService,
@@ -120,12 +121,16 @@ export const RegiusSpeechService = {
       );
     } catch (error) {
       console.warn(
-        '[RegiusSpeechService] Kokoro speech playback notice:',
+        '[RegiusSpeechService] Speech playback notice:',
         error,
       );
       callbacks?.onError?.(error);
       return false;
     }
+  },
+
+  async isOnDeviceSpeechAvailable(voiceId?: string): Promise<boolean> {
+    return await KokoroTTSService.isOnDeviceVoiceAvailable(voiceId);
   },
 
   async speak(
@@ -142,6 +147,8 @@ export const RegiusSpeechService = {
       await AudioPlayerService.stop();
     } catch (e) {
       console.warn('[RegiusSpeechService] Error stopping audio:', e);
+    } finally {
+      AudioSessionCoordinator.release();
     }
   },
 };

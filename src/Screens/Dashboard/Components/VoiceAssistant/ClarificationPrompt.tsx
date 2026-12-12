@@ -1,8 +1,8 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { HelpCircle } from 'lucide-react-native';
 import { Fonts } from '../../../../Theme/fonts';
-import { Colors } from '../../../../Assets/StyleUtilities/Colors';
+import { Colors, withAlpha } from '../../../../Assets/StyleUtilities/Colors';
 import { VoiceAssistantTheme } from './types';
 import { PendingClarification } from '../../../../Services/Voice/VoiceTypes';
 import ResponsivePixels from '../../../../Assets/StyleUtilities/ResponsivePixels';
@@ -12,6 +12,7 @@ export interface ClarificationPromptProps {
   lastSpokenCommand?: string | null;
   questionText?: string | null;
   theme: VoiceAssistantTheme;
+  onSelectOption?: (option: string) => void;
 }
 
 export const ClarificationPrompt: React.FC<ClarificationPromptProps> = ({
@@ -19,6 +20,7 @@ export const ClarificationPrompt: React.FC<ClarificationPromptProps> = ({
   lastSpokenCommand,
   questionText,
   theme,
+  onSelectOption,
 }) => {
   const displayQuestion =
     questionText ||
@@ -74,8 +76,35 @@ export const ClarificationPrompt: React.FC<ClarificationPromptProps> = ({
         </Text>
       </View>
 
+      {clarification?.candidateOptions && clarification.candidateOptions.length > 0 ? (
+        <View style={styles.optionsRow}>
+          {clarification.candidateOptions.map(option => (
+            <Pressable
+              key={option}
+              onPress={() => onSelectOption?.(option)}
+              style={({ pressed }) => [
+                styles.optionChip,
+                {
+                  backgroundColor: theme.isDarkMode
+                    ? withAlpha(Colors.PureWhite, 0.08)
+                    : withAlpha(theme.accent, 0.1),
+                  borderColor: withAlpha(theme.accent, 0.35),
+                  opacity: pressed ? 0.75 : 1,
+                },
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel={`Select ${option}`}
+            >
+              <Text style={[styles.optionChipText, { color: theme.textPrimary }]}>
+                {option}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+
       <Text style={[styles.instructionHint, { color: theme.textMuted }]}>
-        Speak naturally to answer.
+        Tap an option, type your reply, or use the mic.
       </Text>
     </View>
   );
@@ -121,6 +150,23 @@ const styles = StyleSheet.create({
     borderRadius: ResponsivePixels.size14,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  optionsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: ResponsivePixels.size8,
+    marginTop: ResponsivePixels.size10,
+  },
+  optionChip: {
+    paddingHorizontal: ResponsivePixels.size12,
+    paddingVertical: ResponsivePixels.size6,
+    borderRadius: ResponsivePixels.size16,
+    borderWidth: 1,
+  },
+  optionChipText: {
+    fontFamily: Fonts.poppins.medium,
+    fontSize: ResponsivePixels.size12,
   },
   questionText: {
     fontFamily: Fonts.ranade.medium,

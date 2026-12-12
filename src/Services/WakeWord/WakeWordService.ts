@@ -1,4 +1,4 @@
-import { Platform, PermissionsAndroid } from 'react-native';
+import { Platform, PermissionsAndroid, NativeModules } from 'react-native';
 import Voice, {
   SpeechResultsEvent,
   SpeechErrorEvent,
@@ -216,8 +216,32 @@ class WakeWordServiceClass {
     }
 
     try {
-      await Voice.stop();
-      await Voice.start('en-US');
+      if (Platform.OS === 'android') {
+        const nativeVoice = NativeModules?.Voice as
+          | {
+              isOnDeviceSpeechAvailable?: (
+                loc: string,
+              ) => Promise<{ available?: boolean; reason?: string }>;
+            }
+          | undefined;
+        const availability =
+          typeof nativeVoice?.isOnDeviceSpeechAvailable === 'function'
+            ? await nativeVoice.isOnDeviceSpeechAvailable('en-US').catch(() => null)
+            : null;
+        if (!availability?.available) {
+          this.isCapturing = false;
+          this.onErrorCallback?.(
+            availability?.reason ||
+              'On-device speech recognition is unavailable on this device.',
+          );
+          return false;
+        }
+        await Voice.stop();
+        await Voice.start('en-US', { RECOGNIZER_ENGINE: 'ON_DEVICE' });
+      } else {
+        await Voice.stop();
+        await Voice.start('en-US');
+      }
       this.isCapturing = true;
       this.setState('listening');
       return true;

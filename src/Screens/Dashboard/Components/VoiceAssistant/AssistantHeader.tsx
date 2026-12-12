@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Settings, Sparkles } from 'lucide-react-native';
+import { Settings } from 'lucide-react-native';
 import { Fonts } from '../../../../Theme/fonts';
 import { Colors, withAlpha } from '../../../../Assets/StyleUtilities/Colors';
 import { VoiceAssistantTheme } from './types';
@@ -11,18 +11,14 @@ export interface AssistantHeaderProps {
   assistantName: string;
   state: VoiceAssistantState;
   theme: VoiceAssistantTheme;
-  onClose: () => void;
   onOpenSettings?: () => void;
-  onToggleSuggestions?: () => void;
 }
 
 export const AssistantHeader: React.FC<AssistantHeaderProps> = ({
   assistantName = 'Regius',
   state: _state,
   theme,
-  onClose,
   onOpenSettings,
-  onToggleSuggestions,
 }) => {
   const handleOpenSettings = () => {
     if (onOpenSettings) {
@@ -30,9 +26,8 @@ export const AssistantHeader: React.FC<AssistantHeaderProps> = ({
     } else {
       try {
         const { navigate } = require('../../../../Navigators/Navigator');
-        navigate('Settings');
+        navigate('VoiceStudioScreen');
       } catch {}
-      onClose();
     }
   };
 
@@ -48,7 +43,7 @@ export const AssistantHeader: React.FC<AssistantHeaderProps> = ({
 
   return (
     <View style={styles.header}>
-      {/* 1. Left: Settings Navigation Action (3D Tactile Button) */}
+      {/* Left: Voice Studio Settings Shortcut */}
       <Pressable
         onPress={handleOpenSettings}
         style={({ pressed }) => [
@@ -63,14 +58,23 @@ export const AssistantHeader: React.FC<AssistantHeaderProps> = ({
               : Colors.LavenderPurple,
           },
         ]}
-        hitSlop={{ top: ResponsivePixels.size10, bottom: ResponsivePixels.size10, left: ResponsivePixels.size10, right: ResponsivePixels.size10 }}
+        hitSlop={{
+          top: ResponsivePixels.size10,
+          bottom: ResponsivePixels.size10,
+          left: ResponsivePixels.size10,
+          right: ResponsivePixels.size10,
+        }}
         accessibilityRole="button"
-        accessibilityLabel="Open settings"
+        accessibilityLabel="Open Sia voice settings"
       >
-        <Settings size={ResponsivePixels.size18} color={theme.textPrimary} strokeWidth={2.2} />
+        <Settings
+          size={ResponsivePixels.size18}
+          color={theme.textPrimary}
+          strokeWidth={2.2}
+        />
       </Pressable>
 
-      {/* 2. Center: Luxury Brand Identity & Status Dot */}
+      {/* Center: Luxury Brand Identity & Status Dot */}
       <View style={styles.centerIdentity}>
         <Text style={[styles.identityTitle, { color: theme.textPrimary }]}>
           {assistantName.toUpperCase()}
@@ -83,27 +87,7 @@ export const AssistantHeader: React.FC<AssistantHeaderProps> = ({
         </View>
       </View>
 
-      {/* 3. Right: Quick Suggestions / Conversation Action (3D Tactile Button) */}
-      <Pressable
-        onPress={onToggleSuggestions}
-        style={({ pressed }) => [
-          styles.circleBtn,
-          {
-            backgroundColor: buttonBg,
-            borderColor: buttonBorder,
-            borderBottomColor: buttonBottomBorder,
-            opacity: pressed ? 0.75 : 1,
-            shadowColor: theme.isDarkMode
-              ? Colors.PureBlack
-              : Colors.LavenderPurple,
-          },
-        ]}
-        hitSlop={{ top: ResponsivePixels.size10, bottom: ResponsivePixels.size10, left: ResponsivePixels.size10, right: ResponsivePixels.size10 }}
-        accessibilityRole="button"
-        accessibilityLabel="Toggle suggestions"
-      >
-        <Sparkles size={ResponsivePixels.size18} color={theme.accent} strokeWidth={2.2} />
-      </Pressable>
+      <View style={styles.headerSpacer} />
     </View>
   );
 };
@@ -130,6 +114,10 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.12,
     shadowRadius: 4,
     elevation: 3,
+  },
+  headerSpacer: {
+    width: ResponsivePixels.size44,
+    height: ResponsivePixels.size44,
   },
   centerIdentity: {
     alignItems: 'center',

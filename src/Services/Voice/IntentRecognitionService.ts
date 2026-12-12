@@ -482,15 +482,17 @@ export const IntentRecognitionService = {
     const focusResult = this.parseFocus(raw, cleanRaw, normalized);
     if (focusResult) return focusResult;
 
-    // H: Morning Brief
+    // H: Morning Brief (not wired from Sia)
     if (morningBriefPattern(normalized)) {
       return {
         intent: 'PLAY_BRIEF',
         originalTranscript: raw,
         parameters: {},
-        displayTitle: `${assistantName}’s Morning Brief 🎧`,
-        displayBody: 'Playing personalized audio briefing for today.',
-        spokenConfirmation: 'Playing your morning brief.',
+        displayTitle: 'Morning Brief Unavailable Here',
+        displayBody:
+          'Voice-triggered Morning Brief playback is not supported here. Open Dashboard to view your Morning Brief.',
+        spokenConfirmation:
+          'Voice-triggered Morning Brief playback is not supported here.',
       };
     }
 
@@ -513,7 +515,7 @@ export const IntentRecognitionService = {
       };
     }
 
-    // J: Reshuffle
+    // J: Reshuffle (not wired)
     if (
       /\b(?:reshuffle|rebalance|resequence)\b/i.test(normalized) ||
       normalized === 'reshuffle'
@@ -522,9 +524,11 @@ export const IntentRecognitionService = {
         intent: 'RESHUFFLE',
         originalTranscript: raw,
         parameters: {},
-        displayTitle: 'Flow Resequenced ✨',
-        displayBody: 'Timeline re-balanced around your peak cognitive energy.',
-        spokenConfirmation: "I've resequenced your timeline flow.",
+        displayTitle: 'Reshuffle Unavailable',
+        displayBody:
+          'Automatic timeline reshuffling is not supported in this release.',
+        spokenConfirmation:
+          'Automatic timeline reshuffling is not supported in this release.',
       };
     }
 
@@ -740,6 +744,31 @@ export const IntentRecognitionService = {
           spokenConfirmation: `Done! I'll remind you to ${finalTitle} ${scheduleDesc}.`,
         };
       }
+    }
+
+    // COMPLETE_TASK disambiguation clarification
+    if (pending.intent === 'COMPLETE_TASK') {
+      const options = pending.candidateOptions || [];
+      let chosenQuery = cleanRaw.trim();
+      const numMatch = normalized.match(/^(?:option\s+)?([1-4])$/);
+      if (numMatch) {
+        const idx = parseInt(numMatch[1], 10) - 1;
+        if (options[idx]) chosenQuery = options[idx];
+      } else if (/\bfirst\b/i.test(normalized) && options[0]) {
+        chosenQuery = options[0];
+      } else if (/\bsecond\b/i.test(normalized) && options[1]) {
+        chosenQuery = options[1];
+      } else if (/\bthird\b/i.test(normalized) && options[2]) {
+        chosenQuery = options[2];
+      }
+      return {
+        intent: 'COMPLETE_TASK',
+        originalTranscript: raw,
+        parameters: { query: chosenQuery },
+        displayTitle: `Completing: ${chosenQuery}`,
+        displayBody: `Completing "${chosenQuery}".`,
+        spokenConfirmation: `Completing ${chosenQuery}.`,
+      };
     }
 
     // ADD_TASK clarification
@@ -1327,9 +1356,9 @@ export const IntentRecognitionService = {
         intent: 'START_FOCUS',
         originalTranscript: raw,
         parameters: { durationMinutes: minutes },
-        displayTitle: `Focus Session Active (${minutes}m) ⏱️`,
-        displayBody: `High-cognitive clarity block initialized for ${minutes} minutes.`,
-        spokenConfirmation: `Starting a ${minutes}-minute focus session. Let's make it count.`,
+        displayTitle: 'Focus Timer Unavailable',
+        displayBody: 'Focus timer sessions are not supported from Sia yet.',
+        spokenConfirmation: 'Focus timer sessions are not supported from Sia yet.',
       };
     }
 
@@ -1348,9 +1377,9 @@ export const IntentRecognitionService = {
         intent: 'EXTEND_FOCUS',
         originalTranscript: raw,
         parameters: { durationMinutes: minutes },
-        displayTitle: `Focus Block Extended (+${minutes}m) ⏱️`,
-        displayBody: `Added +${minutes} minutes to your active focus flow.`,
-        spokenConfirmation: `I've added ${minutes} minutes to your focus session.`,
+        displayTitle: 'Focus Timer Unavailable',
+        displayBody: 'Extending a focus timer is not supported from Sia yet.',
+        spokenConfirmation: 'Extending a focus timer is not supported from Sia yet.',
       };
     }
 

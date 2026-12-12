@@ -3,6 +3,7 @@ const devLog = (...args: any[]): void => {
     console.log(...args);
   }
 };
+import { NativeModules, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { splitIntoChunks } from './normalizer';
 import { tokenizeText } from './tokenizer';
@@ -21,6 +22,13 @@ const audioCache = new Map<string, any>();
 const CACHE_STORAGE_KEY = '@regius_kokoro_audio_cache_v2';
 let isCacheLoadedFromStorage = false;
 
+function isLocalAudioUri(uri: unknown): uri is string {
+  return (
+    typeof uri === 'string' &&
+    (uri.startsWith('file://') || uri.startsWith('data:audio/'))
+  );
+}
+
 async function loadPersistentCache(): Promise<void> {
   if (isCacheLoadedFromStorage) return;
   try {
@@ -28,14 +36,8 @@ async function loadPersistentCache(): Promise<void> {
     if (raw) {
       const parsed: Record<string, string> = JSON.parse(raw);
       for (const [k, v] of Object.entries(parsed)) {
-        // Discard any legacy data: or blob: URIs that were saved to cache
-        if (
-          v &&
-          typeof v === 'string' &&
-          (v.startsWith('http://') ||
-            v.startsWith('https://') ||
-            v.startsWith('file://'))
-        ) {
+        // Only load local file:// or data:audio/ URIs; discard any legacy remote URLs
+        if (isLocalAudioUri(v)) {
           if (!audioCache.has(k)) {
             audioCache.set(k, v);
           }
@@ -47,13 +49,7 @@ async function loadPersistentCache(): Promise<void> {
 }
 
 async function saveToPersistentCache(key: string, url: string): Promise<void> {
-  if (
-    !url ||
-    typeof url !== 'string' ||
-    (!url.startsWith('http://') &&
-      !url.startsWith('https://') &&
-      !url.startsWith('file://'))
-  ) {
+  if (!isLocalAudioUri(url)) {
     return;
   }
   audioCache.set(key, url);
@@ -80,132 +76,33 @@ export interface KokoroSynthesizeOptions {
   speed?: number;
 }
 
-// Consumes Gradio SSE queue and resolves when WAV URL is ready
-function streamGradioQueue(
-  sessionHash: string,
-  timeoutMs: number = 25000,
-  signal?: AbortSignal,
-): Promise<string | null> {
-  return new Promise(resolve => {
-    if (typeof XMLHttpRequest === 'undefined') {
-      resolve(null);
-      return;
-    }
-    let resolved = false;
-    const xhr = new XMLHttpRequest();
+interface NativeOnDeviceTtsModule {
+  canSynthesizeOnDevice?: (voiceId?: string) => Promise<boolean> | boolean;
+  speak?: (text: string, voiceId: string, speed: number) => Promise<boolean>;
+  stop?: () => Promise<void> | void;
+}
 
-    const finish = (url: string | null) => {
-      if (resolved) return;
-      resolved = true;
-      clearTimeout(timer);
-      if (signal) {
-        signal.removeEventListener('abort', onAbort);
-      }
-      try {
-        xhr.abort();
-      } catch {}
-      resolve(url);
-    };
-
-    const onAbort = () => {
-      finish(null);
-    };
-
-    if (signal) {
-      if (signal.aborted) {
-        resolve(null);
-        return;
-      }
-      signal.addEventListener('abort', onAbort);
-    }
-
-    const timer = setTimeout(() => {
-      console.warn(
-        '[KokoroTTSService] SSE stream timeout after',
-        timeoutMs,
-        'ms',
-      );
-      finish(null);
-    }, timeoutMs);
-
-    xhr.open(
-      'GET',
-      `https://hexgrad-kokoro-tts.hf.space/gradio_api/queue/data?session_hash=${sessionHash}`,
-    );
-    try {
-      (xhr as any).responseType = 'text';
-    } catch {}
-    xhr.setRequestHeader('Accept', 'text/event-stream');
-
-    const checkText = () => {
-      try {
-        const text = xhr.responseText || '';
-        if (text.includes('process_completed')) {
-          const lines = text.split('\n');
-          for (const line of lines) {
-            if (line.startsWith('data: ')) {
-              try {
-                const data = JSON.parse(line.substring(6));
-                if (
-                  data.msg === 'process_completed' &&
-                  data.output?.data?.[0]?.url
-                ) {
-                  let u = data.output.data[0].url;
-                  if (u.startsWith('/')) {
-                    u = `https://hexgrad-kokoro-tts.hf.space${u}`;
-                  }
-                  devLog(
-                    '[KokoroTTSService] Synthesis completed with URL:',
-                    u,
-                  );
-                  finish(u);
-                  return;
-                }
-              } catch {}
-            }
-          }
-
-          const match = text.match(/"url"\s*:\s*"([^"]+)"/);
-          if (match && match[1]) {
-            let u = match[1];
-            if (u.startsWith('/')) {
-              u = `https://hexgrad-kokoro-tts.hf.space${u}`;
-            }
-            devLog('[KokoroTTSService] Synthesis completed with URL:', u);
-            finish(u);
-            return;
-          }
-        }
-        if (text.includes('unexpected_error') || text.includes('queue_full')) {
-          console.warn(
-            '[KokoroTTSService] Gradio reported error in stream:',
-            text,
-          );
-          finish(null);
-          return;
-        }
-      } catch {
-        // Ignored if responseText is temporarily inaccessible while streaming
-      }
-    };
-
-    xhr.onprogress = checkText;
-    xhr.onreadystatechange = () => {
-      if (xhr.readyState === 3 || xhr.readyState === 4) {
-        checkText();
-        if (xhr.readyState === 4 && !resolved) {
-          finish(null);
-        }
-      }
-    };
-    xhr.onerror = () => {
-      finish(null);
-    };
-    xhr.send();
-  });
+function getNativeAndroidTts(): NativeOnDeviceTtsModule | null {
+  if (Platform.OS !== 'android') return null;
+  const mod = NativeModules?.RegiusTts as NativeOnDeviceTtsModule | undefined;
+  return mod && typeof mod.speak === 'function' ? mod : null;
 }
 
 export const KokoroTTSService = {
+  async isOnDeviceVoiceAvailable(voiceId?: string): Promise<boolean> {
+    if (ortSession) return true;
+    const androidTts = getNativeAndroidTts();
+    if (!androidTts) return false;
+    if (typeof androidTts.canSynthesizeOnDevice === 'function') {
+      try {
+        return Boolean(await androidTts.canSynthesizeOnDevice(voiceId));
+      } catch {
+        return false;
+      }
+    }
+    return true;
+  },
+
   // Initialize on-device ONNX runtime session if available
   async initialize(): Promise<boolean> {
     if (isOrtInitialized) return true;
@@ -310,90 +207,35 @@ export const KokoroTTSService = {
       }
     }
 
-    // Step 3: Run Kokoro-82M Neural Engine
-    // Synthesizes dynamic text into real 24kHz speech using Kokoro voices
-    try {
-      const sessionHash = `regius_${Date.now()}_${Math.random()
-        .toString(36)
-        .substring(2, 8)}`;
-      const payload = {
-        data: [trimmed, validVoiceId, speed, false],
-        fn_index: 4,
-        session_hash: sessionHash,
-      };
-
-      const joinRes = await fetch(
-        'https://hexgrad-kokoro-tts.hf.space/gradio_api/queue/join',
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify(payload),
-          signal,
-        },
-      );
-
-      if (!joinRes.ok) {
-        throw new Error(`Queue join failed: ${joinRes.status}`);
-      }
-
-      // Connect to SSE queue data stream ONLY AFTER join has established the session
-      const wavUrl = await streamGradioQueue(sessionHash, 25000, signal);
-      if (wavUrl) {
-        saveToPersistentCache(cacheKey, wavUrl);
-        return wavUrl;
-      }
-    } catch (apiErr: any) {
-      if (apiErr?.name !== 'AbortError') {
-        console.warn('[KokoroTTSService] Neural synthesis warning:', apiErr);
-      }
-    }
-
-    // Tokenizer verification logging
+    // Offline policy: never send text or audio to external Gradio/HuggingFace endpoints.
     const tokens = tokenizeText(trimmed);
     const phonemes = phonemize(trimmed);
     devLog(
-      `[KokoroTTSService] Phonemes: "${phonemes}", Tokens: ${tokens.length}`,
+      `[KokoroTTSService] On-device synthesis unavailable (${tokens.length} tokens, "${phonemes}")`,
     );
 
     return null;
   },
 
-  // Check if text has cached audio
+  // Check if text has local cached audio
   isCached(text: string, voiceId?: string, speed: number = 1.0): boolean {
     const trimmed = text.trim();
     const validVoiceId = KOKORO_VOICES[voiceId || 'af_bella']?.id || 'af_bella';
     const cacheKey = `${validVoiceId}_${speed}_${trimmed}`;
     const cached = audioCache.get(cacheKey);
-    return (
-      !!cached &&
-      (typeof cached !== 'string' ||
-        cached.startsWith('http://') ||
-        cached.startsWith('https://') ||
-        cached.startsWith('file://'))
-    );
+    return isLocalAudioUri(cached);
   },
 
   getCachedUrl(
     text: string,
     voiceId?: string,
     speed: number = 1.0,
-  ): any | null {
+  ): string | null {
     const trimmed = text.trim();
     const validVoiceId = KOKORO_VOICES[voiceId || 'af_bella']?.id || 'af_bella';
     const cacheKey = `${validVoiceId}_${speed}_${trimmed}`;
     const cached = audioCache.get(cacheKey);
-    if (
-      cached &&
-      (typeof cached !== 'string' ||
-        cached.startsWith('http://') ||
-        cached.startsWith('https://') ||
-        cached.startsWith('file://'))
-    ) {
-      return cached;
-    }
-    return null;
+    return isLocalAudioUri(cached) ? cached : null;
   },
 
   // Pre-synthesizes sentences in background into cache
@@ -445,27 +287,29 @@ export const KokoroTTSService = {
       KOKORO_VOICES[voiceOption.kokoroVoiceId]?.id || 'af_bella';
 
     let audioUri = await this.synthesize(text, validVoiceId, speed, false);
-    const isPlayable =
-      audioUri &&
-      (typeof audioUri !== 'string' ||
-        audioUri.startsWith('http://') ||
-        audioUri.startsWith('https://') ||
-        audioUri.startsWith('file://'));
+    if (isLocalAudioUri(audioUri)) {
+      await AudioPlayerService.play({
+        id: `kokoro_speak_${Date.now()}`,
+        url: audioUri,
+        title: text.length > 40 ? text.substring(0, 40) + '...' : text,
+        artist: `Regius (${voiceOption.name})`,
+      });
+      return true;
+    }
 
-    const targetUrl = isPlayable
-      ? audioUri
-      : voiceOption.previewUrl || VOICES[0].previewUrl;
+    const androidTts = getNativeAndroidTts();
+    if (androidTts && (await this.isOnDeviceVoiceAvailable(validVoiceId))) {
+      try {
+        return Boolean(await androidTts.speak?.(text, validVoiceId, speed));
+      } catch {
+        return false;
+      }
+    }
 
-    await AudioPlayerService.play({
-      id: `kokoro_speak_${Date.now()}`,
-      url: targetUrl,
-      title: text.length > 40 ? text.substring(0, 40) + '...' : text,
-      artist: `Kokoro Neural (${voiceOption.name})`,
-    });
-    return true;
+    return false;
   },
 
-  // Play speech and await completion
+  // Play speech and await completion (returns false instead of playing generic sample when unavailable)
   async speakAndWait(
     text: string,
     options?: KokoroSynthesizeOptions,
@@ -486,46 +330,51 @@ export const KokoroTTSService = {
       KOKORO_VOICES[voiceOption.kokoroVoiceId]?.id || 'af_bella';
 
     const cachedUrl = this.getCachedUrl(text, validVoiceId, speed);
-    let audioUri: any = cachedUrl;
+    let audioUri: string | null = isLocalAudioUri(cachedUrl) ? cachedUrl : null;
 
     if (!audioUri) {
       try {
-        audioUri = await Promise.race([
-          this.synthesize(text, validVoiceId, speed, false),
-          new Promise<null>(resolve => setTimeout(() => resolve(null), 20000)),
-        ]);
+        const synthesized = await this.synthesize(text, validVoiceId, speed, false);
+        audioUri = isLocalAudioUri(synthesized) ? synthesized : null;
       } catch {
         audioUri = null;
       }
     }
 
-    const isPlayable =
-      audioUri &&
-      (typeof audioUri !== 'string' ||
-        audioUri.startsWith('http://') ||
-        audioUri.startsWith('https://') ||
-        audioUri.startsWith('file://'));
+    if (audioUri) {
+      const timeout = maxWaitMs || Math.max(20000, text.length * 200);
+      return await AudioPlayerService.playWithCallbacks(
+        {
+          id: `kokoro_speak_${Date.now()}`,
+          url: audioUri,
+          title: text.length > 40 ? text.substring(0, 40) + '...' : text,
+          artist: `Regius (${voiceOption.name})`,
+        },
+        callbacks,
+        timeout,
+      );
+    }
 
-    const targetUrl = isPlayable
-      ? audioUri
-      : voiceOption.previewUrl || VOICES[0].previewUrl;
+    const androidTts = getNativeAndroidTts();
+    if (androidTts && (await this.isOnDeviceVoiceAvailable(validVoiceId))) {
+      try {
+        callbacks?.onStart?.();
+        const ok = Boolean(await androidTts.speak?.(text, validVoiceId, speed));
+        if (ok) {
+          callbacks?.onEnded?.();
+          return true;
+        }
+      } catch (err) {
+        callbacks?.onError?.(err);
+        return false;
+      }
+    }
 
-    const timeout = maxWaitMs || Math.max(20000, text.length * 200);
-    return await AudioPlayerService.playWithCallbacks(
-      {
-        id: `kokoro_speak_${Date.now()}`,
-        url: targetUrl,
-        title: text.length > 40 ? text.substring(0, 40) + '...' : text,
-        artist: isPlayable
-          ? `Kokoro Neural (${voiceOption.name})`
-          : `Regius (${voiceOption.name})`,
-      },
-      callbacks,
-      timeout,
-    );
+    callbacks?.onError?.(new Error('On-device voice synthesis unavailable'));
+    return false;
   },
 
-  // Play wake greeting immediately using cached or dynamic synthesis
+  // Speak short wake greeting on-device; never play generic sample when unavailable
   async speakGreetingAndWait(
     text: string,
     voice: VoiceOption,
@@ -541,54 +390,60 @@ export const KokoroTTSService = {
     const validVoiceId = KOKORO_VOICES[voice.kokoroVoiceId]?.id || 'af_bella';
     const cachedUrl = this.getCachedUrl(text, validVoiceId, speed);
 
-    if (cachedUrl) {
+    if (isLocalAudioUri(cachedUrl)) {
       return await AudioPlayerService.playWithCallbacks(
         {
           id: `kokoro_greeting_${Date.now()}`,
           url: cachedUrl,
           title: text,
-          artist: `Kokoro Neural (${voice.name})`,
+          artist: `Regius (${voice.name})`,
         },
         callbacks,
         20000,
       );
     }
 
-    // Synthesize greeting text dynamically with short race (1800ms)
     let audioUri: string | null = null;
     try {
-      audioUri = await Promise.race([
+      const synthesized = await Promise.race([
         this.synthesize(text, validVoiceId, speed, false),
         new Promise<null>(resolve => setTimeout(() => resolve(null), 1800)),
       ]);
+      audioUri = isLocalAudioUri(synthesized) ? synthesized : null;
     } catch {
       audioUri = null;
     }
 
-    const isPlayable =
-      audioUri &&
-      typeof audioUri === 'string' &&
-      (audioUri.startsWith('http://') ||
-        audioUri.startsWith('https://') ||
-        audioUri.startsWith('file://'));
+    if (audioUri) {
+      return await AudioPlayerService.playWithCallbacks(
+        {
+          id: `kokoro_greeting_${Date.now()}`,
+          url: audioUri,
+          title: text,
+          artist: `Regius (${voice.name})`,
+        },
+        callbacks,
+        20000,
+      );
+    }
 
-    // Guarantee audible playback: use synthesized online URL if ready, otherwise fallback immediately to the bundled voice asset
-    const targetUrl = isPlayable
-      ? audioUri
-      : voice.previewUrl || VOICES[0].previewUrl;
+    const androidTts = getNativeAndroidTts();
+    if (androidTts && (await this.isOnDeviceVoiceAvailable(validVoiceId))) {
+      try {
+        callbacks?.onStart?.();
+        const ok = Boolean(await androidTts.speak?.(text, validVoiceId, speed));
+        if (ok) {
+          callbacks?.onEnded?.();
+          return true;
+        }
+      } catch (err) {
+        callbacks?.onError?.(err);
+        return false;
+      }
+    }
 
-    return await AudioPlayerService.playWithCallbacks(
-      {
-        id: `kokoro_greeting_${Date.now()}`,
-        url: targetUrl,
-        title: text,
-        artist: isPlayable
-          ? `Kokoro Neural (${voice.name})`
-          : `Regius (${voice.name})`,
-      },
-      callbacks,
-      20000,
-    );
+    callbacks?.onError?.(new Error('On-device greeting synthesis unavailable'));
+    return false;
   },
 
   // Stop current speech playback and pending synthesis
@@ -602,10 +457,17 @@ export const KokoroTTSService = {
       activeSynthesisAbortController.abort();
       activeSynthesisAbortController = null;
     }
+    try {
+      await getNativeAndroidTts()?.stop?.();
+    } catch {}
     await AudioPlayerService.stop();
   },
 
-  clearCache(): void {
+  async clearCache(): Promise<void> {
     audioCache.clear();
+    isCacheLoadedFromStorage = false;
+    try {
+      await AsyncStorage.removeItem(CACHE_STORAGE_KEY);
+    } catch {}
   },
 };

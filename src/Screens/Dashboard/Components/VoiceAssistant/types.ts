@@ -60,9 +60,15 @@ export interface VoiceAssistantSheetProps {
   spokenResponseText?: string | null;
   pendingClarification?: PendingClarification | null;
   errorMessage?: string | null;
+  micUnavailableReason?: string | null;
   speechFailed?: boolean;
   audioLevel?: number;
+  typedCommand?: string;
+  onChangeTypedCommand?: (command: string) => void;
+  onStopListening?: () => void;
+  onOpenSettings?: () => void;
   onMicPress?: () => void;
+  onSubmitTypedCommand?: (command: string) => void;
   onRetrySpeech?: () => void;
   onInterruptSpeech?: () => void;
   // Backward compatibility props

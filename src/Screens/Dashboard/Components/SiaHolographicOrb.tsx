@@ -24,8 +24,7 @@ export const DEFAULT_HOLOGRAPHIC_ORB_SIZE = Math.min(
 export interface SiaHolographicOrbProps {
   state: VoiceAssistantState;
   size?: number;
-  onPress?: () => void;
-  disabled?: boolean;
+  isPaused?: boolean;
   lottieSource?: any;
   accentColor?: string;
   isDarkMode?: boolean;
@@ -34,8 +33,7 @@ export interface SiaHolographicOrbProps {
 export const SiaHolographicOrb: React.FC<SiaHolographicOrbProps> = ({
   state,
   size = DEFAULT_HOLOGRAPHIC_ORB_SIZE,
-  onPress: _onPress,
-  disabled: _disabled = false,
+  isPaused = false,
   lottieSource,
   accentColor: _accentColor = Colors.SiaOrbViolet,
   isDarkMode: _isDarkMode = true,
@@ -80,16 +78,19 @@ export const SiaHolographicOrb: React.FC<SiaHolographicOrbProps> = ({
       ? 0.6
       : 1.0;
 
-  // Play animation on mount and state change
+  // Play or pause animation based on state and prompt-browsing mode
   useEffect(() => {
-    if (lottieRef.current) {
+    if (!lottieRef.current) return;
+    if (isPaused) {
+      lottieRef.current.pause();
+    } else {
       lottieRef.current.play();
     }
-  }, [state]);
+  }, [state, isPaused]);
 
   // Organic luminous breathing and atmospheric aura
   useEffect(() => {
-    if (reduceMotion) return;
+    if (reduceMotion || isPaused) return;
 
     let targetScale = 1.04;
     let targetGlow = 0.55;
@@ -164,6 +165,7 @@ export const SiaHolographicOrb: React.FC<SiaHolographicOrbProps> = ({
     isSuccess,
     isExecuting,
     reduceMotion,
+    isPaused,
     breathAnim,
     glowAnim,
   ]);
@@ -173,7 +175,7 @@ export const SiaHolographicOrb: React.FC<SiaHolographicOrbProps> = ({
       <CustomAnimation
         ref={lottieRef}
         animationFile={lottieSource || HolographAnimation}
-        autoPlay
+        autoPlay={!isPaused}
         loop
         speed={lottieSpeed}
         animationStyle={{ width: size, height: size }}

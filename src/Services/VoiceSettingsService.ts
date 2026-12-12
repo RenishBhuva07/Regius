@@ -17,7 +17,7 @@ export const DEFAULT_VOICE_SETTINGS: VoiceSettings = {
   selectedVoiceId: 'af_bella', // Maps to Kokoro af_bella (Bella)
   speechSpeed: 1.0,
   autoSpeakReplies: true,
-  wakeWordEnabled: true,
+  wakeWordEnabled: false,
   wakeWordPhrase: DEFAULT_WAKE_WORD_PHRASE,
   voiceRemindersEnabled: true,
 };

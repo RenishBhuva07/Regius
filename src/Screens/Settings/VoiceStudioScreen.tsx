@@ -25,6 +25,7 @@ import { VoiceSettingsService } from '../../Services/VoiceSettingsService';
 import { AudioPlayerService } from '../../Services/AudioPlayerService';
 import { RegiusSpeechService } from '../../Services/RegiusSpeechService';
 import { KokoroTTSService } from '../../Services/Kokoro/KokoroTTSService';
+import { useOptionalVoiceWakeWord } from '../../Context/VoiceWakeWordContext';
 import { SettingsBackgroundSvg } from './Components/SettingsBackgroundSvg';
 import {
   VoiceWaveVisualizer,
@@ -40,6 +41,9 @@ const HEADER_HEIGHT = SUB_SCREEN_HEADER_HEIGHT;
 export const VoiceStudioScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
   const { isDarkMode, Colors: themeColors } = useTheme();
+  const voiceWakeWord = useOptionalVoiceWakeWord();
+  const voiceWakeWordRef = React.useRef(voiceWakeWord);
+  voiceWakeWordRef.current = voiceWakeWord;
 
   const [selectedVoiceId, setSelectedVoiceId] = useState('af_bella');
   const [speechSpeed, setSpeechSpeed] = useState<number>(1.0);
@@ -78,6 +82,7 @@ export const VoiceStudioScreen: React.FC = () => {
       unsub();
       AudioPlayerService.stop();
       KokoroTTSService.stop();
+      voiceWakeWordRef.current?.resumeAssistantFromSettings();
     };
   }, []);
 
@@ -142,7 +147,7 @@ export const VoiceStudioScreen: React.FC = () => {
 
       if (!audioUri) {
         setSynthesisState('error');
-        setStatusMessage('Synthesis error. Falling back to local preview.');
+        setStatusMessage('On-device synthesis unavailable — showing text only.');
         setTimeout(() => {
           setSynthesisState('idle');
           setStatusMessage(null);

@@ -120,6 +120,7 @@ export interface ExecutionResult {
   spokenResponse: string;
   resultSummary?: string;
   operationResult?: any;
+  needsClarification?: PendingClarification;
   error?: string;
   shouldEndSession?: boolean;
 }

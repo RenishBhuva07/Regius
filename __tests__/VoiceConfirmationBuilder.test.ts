@@ -125,27 +125,31 @@ describe('VoiceConfirmationBuilder & Post-Command Execution', () => {
       expect(conf.resultSummary).toBe('Task completed: finish report');
     });
 
-    it('builds confirmation for focus session: "Your focus session has started."', () => {
+    it('returns non-promising unavailable message for START_FOCUS', () => {
       const opResult: OperationExecutionResult = {
-        success: true,
+        success: false,
         intent: 'START_FOCUS',
         operationType: 'START_FOCUS',
         data: { durationMinutes: 25 },
       };
       const conf = buildConfirmationMessage(opResult);
-      expect(conf.spokenText).toBe('Your focus session has started.');
-      expect(conf.resultSummary).toBe('Focus started (25m)');
+      expect(conf.spokenText).toBe(
+        'Focus timer sessions are not supported from Sia yet.',
+      );
+      expect(conf.resultSummary).toBe('Action unavailable');
     });
 
-    it('builds confirmation for Morning Brief: "Your Morning Brief is ready."', () => {
+    it('returns non-promising unavailable message for PLAY_BRIEF', () => {
       const opResult: OperationExecutionResult = {
-        success: true,
+        success: false,
         intent: 'PLAY_BRIEF',
         operationType: 'PLAY_BRIEF',
       };
       const conf = buildConfirmationMessage(opResult);
-      expect(conf.spokenText).toBe('Your Morning Brief is ready.');
-      expect(conf.resultSummary).toBe('Morning Brief ready');
+      expect(conf.spokenText).toBe(
+        'Voice-triggered Morning Brief playback is not supported here.',
+      );
+      expect(conf.resultSummary).toBe('Action unavailable');
     });
   });
 

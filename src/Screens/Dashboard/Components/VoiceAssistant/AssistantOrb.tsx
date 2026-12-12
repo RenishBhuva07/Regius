@@ -11,25 +11,22 @@ import ResponsivePixels from '../../../../Assets/StyleUtilities/ResponsivePixels
 export interface AssistantOrbProps {
   state: VoiceAssistantState;
   size?: number;
-  onPress?: () => void;
-  disabled?: boolean;
+  isPaused?: boolean;
   theme?: VoiceAssistantTheme;
 }
 
 export const AssistantOrb: React.FC<AssistantOrbProps> = ({
   state,
   size = DEFAULT_HOLOGRAPHIC_ORB_SIZE,
-  onPress,
-  disabled = false,
+  isPaused = false,
   theme,
 }) => {
   return (
-    <View style={styles.container}>
+    <View style={styles.container} pointerEvents="none">
       <SiaHolographicOrb
         state={state}
         size={size}
-        onPress={onPress}
-        disabled={disabled}
+        isPaused={isPaused}
         accentColor={theme?.accent}
         isDarkMode={theme?.isDarkMode}
       />

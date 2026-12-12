@@ -3,6 +3,7 @@ import {
 } from '../src/Services/Voice/wakeWordReplies';
 import { RegiusSpeechService } from '../src/Services/RegiusSpeechService';
 import { KokoroTTSService } from '../src/Services/Kokoro/KokoroTTSService';
+import { AudioSessionCoordinator } from '../src/Services/AudioSessionCoordinator';
 import { AudioPlayerService } from '../src/Services/AudioPlayerService';
 import { VoiceStateMachine } from '../src/Services/Voice/VoiceStateMachine';
 import { VOICES } from '../src/Screens/Settings/Components/types';
@@ -93,7 +94,7 @@ describe('Voice Assistant Greeting Playback & Restoration Suite', () => {
 
       jest
         .spyOn(KokoroTTSService, 'getCachedUrl')
-        .mockReturnValue('https://cached_greeting.wav');
+        .mockReturnValue('file:///cached_greeting.wav');
 
       const result = await RegiusSpeechService.speakGreeting(
         'Hey! How can I help you?',
@@ -111,15 +112,20 @@ describe('Voice Assistant Greeting Playback & Restoration Suite', () => {
     });
   });
 
-  describe('3. KokoroTTSService Greeting Synthesis & Playback', () => {
-    it('plays pre-cached greeting instantly with AudioPlayerService', async () => {
+  describe('3. KokoroTTSService Offline Spoken-Output & Audio Ownership', () => {
+    afterEach(() => {
+      jest.restoreAllMocks();
+      AudioSessionCoordinator.setSiaBusy(false);
+      AudioSessionCoordinator.release();
+    });
+
+    it('plays pre-cached local file:// greeting with AudioPlayerService', async () => {
       const voice = VOICES[0];
       const greetingText = 'Hey! How can I help you?';
 
-      // Mock getCachedUrl to return a cached URL
       jest
         .spyOn(KokoroTTSService, 'getCachedUrl')
-        .mockReturnValue('https://cached.wav');
+        .mockReturnValue('file:///data/user/0/com.regius/cache/greeting.wav');
 
       const onStart = jest.fn();
       const onEnded = jest.fn();
@@ -134,7 +140,7 @@ describe('Voice Assistant Greeting Playback & Restoration Suite', () => {
       expect(res).toBe(true);
       expect(AudioPlayerService.playWithCallbacks).toHaveBeenCalledWith(
         expect.objectContaining({
-          url: 'https://cached.wav',
+          url: 'file:///data/user/0/com.regius/cache/greeting.wav',
           title: greetingText,
         }),
         expect.any(Object),
@@ -142,14 +148,14 @@ describe('Voice Assistant Greeting Playback & Restoration Suite', () => {
       );
     });
 
-    it('synthesizes greeting dynamically when not cached', async () => {
+    it('synthesizes greeting via local on-device path when available', async () => {
       const voice = VOICES[0];
       const greetingText = "I'm listening, what can I do for you?";
 
       jest.spyOn(KokoroTTSService, 'getCachedUrl').mockReturnValue(null);
       jest
         .spyOn(KokoroTTSService, 'synthesize')
-        .mockResolvedValue('https://synthesized.wav');
+        .mockResolvedValue('file:///local/synthesized.wav');
 
       const res = await KokoroTTSService.speakGreetingAndWait(
         greetingText,
@@ -166,7 +172,7 @@ describe('Voice Assistant Greeting Playback & Restoration Suite', () => {
       );
       expect(AudioPlayerService.playWithCallbacks).toHaveBeenCalledWith(
         expect.objectContaining({
-          url: 'https://synthesized.wav',
+          url: 'file:///local/synthesized.wav',
           title: greetingText,
         }),
         undefined,
@@ -174,49 +180,17 @@ describe('Voice Assistant Greeting Playback & Restoration Suite', () => {
       );
     });
 
-    it('falls back to bundled voice asset when dynamic synthesis is unavailable so Sia always speaks', async () => {
+    it('rejects remote cached URLs and returns false without playing generic previewUrl when offline', async () => {
       const voice = VOICES[0];
       const greetingText = 'Custom greeting phrase';
       const callbacks = {
         onStart: jest.fn(),
         onEnded: jest.fn(),
+        onError: jest.fn(),
       };
 
-      jest.spyOn(KokoroTTSService, 'getCachedUrl').mockReturnValue(null);
+      jest.spyOn(KokoroTTSService, 'getCachedUrl').mockReturnValue('https://remote.example/sample.wav');
       jest.spyOn(KokoroTTSService, 'synthesize').mockResolvedValue(null);
-
-      const res = await KokoroTTSService.speakGreetingAndWait(
-        greetingText,
-        voice,
-        1.0,
-        callbacks,
-      );
-
-      expect(res).toBe(true);
-      expect(AudioPlayerService.playWithCallbacks).toHaveBeenCalledWith(
-        expect.objectContaining({
-          url: voice.previewUrl,
-        }),
-        callbacks,
-        20000,
-      );
-    });
-
-    it('handles audio playback failure gracefully without throwing', async () => {
-      const voice = VOICES[0];
-      const greetingText = 'At your service.';
-      const callbacks = {
-        onEnded: jest.fn(),
-      };
-
-      jest.spyOn(KokoroTTSService, 'getCachedUrl').mockReturnValue(null);
-      jest.spyOn(KokoroTTSService, 'synthesize').mockResolvedValue(null);
-      (
-        AudioPlayerService.playWithCallbacks as jest.Mock
-      ).mockImplementationOnce((_track, cbs) => {
-        cbs?.onEnded?.();
-        return Promise.resolve(false);
-      });
 
       const res = await KokoroTTSService.speakGreetingAndWait(
         greetingText,
@@ -226,7 +200,59 @@ describe('Voice Assistant Greeting Playback & Restoration Suite', () => {
       );
 
       expect(res).toBe(false);
-      expect(callbacks.onEnded).toHaveBeenCalled();
+      expect(AudioPlayerService.playWithCallbacks).not.toHaveBeenCalled();
+      expect(callbacks.onError).toHaveBeenCalled();
+
+      const respOk = await KokoroTTSService.speakAndWait(
+        'Reminder saved for 5 PM.',
+        { voiceId: voice.kokoroVoiceId, speed: 1.0 },
+        callbacks,
+      );
+      expect(respOk).toBe(false);
+      expect(AudioPlayerService.playWithCallbacks).not.toHaveBeenCalled();
+    });
+
+    it('uses native Android on-device TTS when available and skips reminder nudges while Sia is busy', async () => {
+      const { NativeModules, Platform } = require('react-native');
+      const originalOS = Platform.OS;
+      Platform.OS = 'android';
+      NativeModules.RegiusTts = {
+        canSynthesizeOnDevice: jest.fn().mockResolvedValue(true),
+        speak: jest.fn().mockResolvedValue(true),
+        stop: jest.fn().mockResolvedValue(undefined),
+      };
+
+      try {
+        jest.spyOn(KokoroTTSService, 'getCachedUrl').mockReturnValue(null);
+        jest.spyOn(KokoroTTSService, 'synthesize').mockResolvedValue(null);
+
+        const callbacks = { onStart: jest.fn(), onEnded: jest.fn() };
+        const spokeLocal = await KokoroTTSService.speakAndWait(
+          'Task added to Today.',
+          { voiceId: 'af_bella', speed: 1.0 },
+          callbacks,
+        );
+        expect(spokeLocal).toBe(true);
+        expect(NativeModules.RegiusTts.speak).toHaveBeenCalledWith(
+          'Task added to Today.',
+          'af_bella',
+          1.0,
+        );
+        expect(callbacks.onStart).toHaveBeenCalled();
+        expect(callbacks.onEnded).toHaveBeenCalled();
+
+        // Audio ownership: optional reminder speech is skipped while Sia is busy
+        AudioSessionCoordinator.setSiaBusy(true);
+        expect(AudioSessionCoordinator.acquire('reminder')).toBe(false);
+
+        AudioSessionCoordinator.setSiaBusy(false);
+        expect(AudioSessionCoordinator.acquire('reminder')).toBe(true);
+        AudioSessionCoordinator.release('reminder');
+        expect(AudioSessionCoordinator.getOwner()).toBeNull();
+      } finally {
+        delete NativeModules.RegiusTts;
+        Platform.OS = originalOS;
+      }
     });
   });
 

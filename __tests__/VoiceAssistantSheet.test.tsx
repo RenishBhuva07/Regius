@@ -1,5 +1,9 @@
 jest.mock('lucide-react-native', () => ({
   Mic: 'Mic',
+  MicOff: 'MicOff',
+  Send: 'Send',
+  MessageSquare: 'MessageSquare',
+  Settings: 'Settings',
   X: 'X',
   Sparkles: 'Sparkles',
   Volume2: 'Volume2',
@@ -9,6 +13,9 @@ jest.mock('lucide-react-native', () => ({
   HelpCircle: 'HelpCircle',
   AlertTriangle: 'AlertTriangle',
   Square: 'Square',
+  ClipboardList: 'ClipboardList',
+  BellRing: 'BellRing',
+  Flame: 'Flame',
 }));
 
 jest.mock('react-native-safe-area-context', () => ({
@@ -18,11 +25,76 @@ jest.mock('react-native-safe-area-context', () => ({
 jest.mock('lottie-react-native', () => {
   const React = require('react');
   const View = require('react-native').View;
+  const MockLottie = React.forwardRef((props: any, ref: any) => {
+    React.useImperativeHandle(ref, () => ({
+      play: jest.fn(),
+      pause: jest.fn(),
+      reset: jest.fn(),
+    }));
+    return React.createElement(View, props);
+  });
   return {
     __esModule: true,
-    default: (props: any) => React.createElement(View, props),
+    default: MockLottie,
   };
 });
+
+jest.mock('@react-native-voice/voice', () => ({
+  __esModule: true,
+  default: {
+    start: jest.fn().mockResolvedValue(undefined),
+    stop: jest.fn().mockResolvedValue(undefined),
+    destroy: jest.fn().mockResolvedValue(undefined),
+    removeAllListeners: jest.fn(),
+  },
+}));
+
+jest.mock('react-native-track-player', () => ({
+  __esModule: true,
+  default: {
+    setupPlayer: jest.fn().mockResolvedValue(undefined),
+    updateOptions: jest.fn().mockResolvedValue(undefined),
+    add: jest.fn().mockResolvedValue(undefined),
+    play: jest.fn().mockResolvedValue(undefined),
+    pause: jest.fn().mockResolvedValue(undefined),
+    stop: jest.fn().mockResolvedValue(undefined),
+    reset: jest.fn().mockResolvedValue(undefined),
+    seekTo: jest.fn().mockResolvedValue(undefined),
+    addEventListener: jest.fn(() => ({ remove: jest.fn() })),
+  },
+  Capability: {},
+  Event: {},
+  State: {},
+  RepeatMode: {},
+}));
+
+jest.mock('react-native-toast-message', () => ({
+  show: jest.fn(),
+}));
+
+const mockAddTask = jest.fn((data: any) => ({
+  id: 'task-typed-1',
+  label: data.title,
+  iconType: 'mail',
+  done: false,
+  date: data.date || 'Today',
+  time: data.time || '10:00 AM',
+}));
+
+jest.mock('../src/Context/TaskReminderContext', () => ({
+  useTaskReminder: () => ({
+    tasks: [],
+    addTask: mockAddTask,
+    toggleTask: jest.fn(),
+    reminders: [],
+    addReminder: jest.fn(),
+    toggleReminder: jest.fn(),
+    habits: [],
+    addHabit: jest.fn(),
+    toggleHabit: jest.fn(),
+    completeHabit: jest.fn(),
+  }),
+}));
 
 jest.mock('react-native-svg', () => {
   const React = require('react');
@@ -38,6 +110,8 @@ jest.mock('react-native-svg', () => {
     Circle: (props: any) => React.createElement(View, props),
     Path: (props: any) => React.createElement(View, props),
     G: (props: any) => React.createElement(View, props),
+    Line: (props: any) => React.createElement(View, props),
+    Polygon: (props: any) => React.createElement(View, props),
   };
 });
 
@@ -101,6 +175,390 @@ describe('VoiceAssistantSheet & SiaHolographicOrb State Machine Unit Tests', () 
       } = require('../src/Screens/Dashboard/Components/VoiceAssistant');
       expect(VoiceAcousticDoodleSvg).toBeDefined();
       expect(VoiceWaveVisualizer).toBeDefined();
+    });
+  });
+
+  describe('Offline Typed Input & On-Device Mic Gating', () => {
+    it('submits typed commands in VoiceAssistantSheet when mic is unavailable', () => {
+      const React = require('react');
+      const ReactTestRenderer = require('react-test-renderer');
+      const { act } = ReactTestRenderer;
+      const onSubmitTypedCommand = jest.fn();
+
+      let tree: any;
+      act(() => {
+        tree = ReactTestRenderer.create(
+          <VoiceAssistantSheet
+            visible={true}
+            assistantState="idle"
+            micUnavailableReason="Microphone permission is off. Type your command below."
+            onClose={jest.fn()}
+            onSubmitTypedCommand={onSubmitTypedCommand}
+          />,
+        );
+      });
+
+      const input = tree.root.findByProps({
+        accessibilityLabel: 'Type a command for Sia',
+      });
+      const sendBtn = tree.root.findByProps({
+        accessibilityLabel: 'Send typed command',
+      });
+
+      act(() => {
+        input.props.onChangeText('Add task to buy groceries');
+      });
+      act(() => {
+        sendBtn.props.onPress();
+      });
+
+      expect(onSubmitTypedCommand).toHaveBeenCalledWith(
+        'Add task to buy groceries',
+      );
+      const renderedText = JSON.stringify(tree.toJSON());
+      expect(renderedText).toContain(
+        'Microphone permission is off. Type your command below.',
+      );
+    });
+
+    it('keeps Sia open for typed commands when mic permission is denied or local recognition is unavailable, and forces wake word off', async () => {
+      const React = require('react');
+      const ReactTestRenderer = require('react-test-renderer');
+      const { act } = ReactTestRenderer;
+      const {
+        NativeModules,
+        PermissionsAndroid,
+        Platform,
+      } = require('react-native');
+      const AsyncStorage =
+        require('@react-native-async-storage/async-storage').default;
+      const Voice = require('@react-native-voice/voice').default;
+      const {
+        VoiceWakeWordProvider,
+        useVoiceWakeWord,
+      } = require('../src/Context/VoiceWakeWordContext');
+
+      jest
+        .spyOn(AsyncStorage, 'getItem')
+        .mockImplementation((key: unknown) =>
+          Promise.resolve(
+            String(key).includes('voice_settings')
+              ? JSON.stringify({ wakeWordEnabled: true, wakeWordPhrase: 'Hey Sia' })
+              : null,
+          ),
+        );
+
+      const originalPlatform = Platform.OS;
+      Object.defineProperty(Platform, 'OS', {
+        configurable: true,
+        value: 'android',
+      });
+
+      const checkSpy = jest
+        .spyOn(PermissionsAndroid, 'check')
+        .mockResolvedValue(false);
+      const requestSpy = jest
+        .spyOn(PermissionsAndroid, 'request')
+        .mockResolvedValue(PermissionsAndroid.RESULTS.DENIED);
+
+      NativeModules.Voice = {
+        ...(NativeModules.Voice || {}),
+        isOnDeviceSpeechAvailable: jest.fn().mockResolvedValue({
+          available: false,
+          reason: 'Offline speech pack for en-US is not installed on this device.',
+        }),
+      };
+
+      const startSpy = jest.spyOn(Voice, 'start');
+      let capturedCtx: any = null;
+      const Probe = () => {
+        capturedCtx = useVoiceWakeWord();
+        return null;
+      };
+
+      await act(async () => {
+        ReactTestRenderer.create(
+          <VoiceWakeWordProvider>
+            <Probe />
+          </VoiceWakeWordProvider>,
+        );
+        await Promise.resolve();
+      });
+
+      // Previously saved wakeWordEnabled: true must be coerced off
+      expect(capturedCtx.isWakeWordEnabled).toBe(false);
+      await act(async () => {
+        await capturedCtx.setWakeWordEnabled(true, true);
+      });
+      expect(capturedCtx.isWakeWordEnabled).toBe(false);
+
+      // 1. Mic permission denied -> sheet opens, Voice.start not called, typed command works
+      await act(async () => {
+        capturedCtx.openAssistant();
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      expect(capturedCtx.isAssistantOpen).toBe(true);
+      expect(capturedCtx.micUnavailableReason).toContain(
+        'Microphone permission is off',
+      );
+      expect(startSpy).not.toHaveBeenCalled();
+
+      await act(async () => {
+        await capturedCtx.submitTypedCommand('Add task to buy milk');
+        await new Promise<void>(resolve => setTimeout(() => resolve(), 150));
+      });
+      expect(capturedCtx.lastSpokenCommand).toBe('Add task to buy milk');
+      expect(mockAddTask).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'buy milk' }),
+      );
+
+      // 2. Mic permission granted, local speech unavailable -> Voice.start not called, explains why
+      checkSpy.mockResolvedValue(true);
+      requestSpy.mockResolvedValue(PermissionsAndroid.RESULTS.GRANTED);
+      await act(async () => {
+        capturedCtx.openAssistant();
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      expect(capturedCtx.isAssistantOpen).toBe(true);
+      expect(capturedCtx.micUnavailableReason).toContain(
+        'Offline speech pack for en-US is not installed',
+      );
+      expect(startSpy).not.toHaveBeenCalled();
+
+      Object.defineProperty(Platform, 'OS', {
+        configurable: true,
+        value: originalPlatform,
+      });
+      checkSpy.mockRestore();
+      requestSpy.mockRestore();
+      startSpy.mockRestore();
+    });
+  });
+
+  describe('Sia Controls, Example Chips, Clarification & Settings Flow', () => {
+    it('toggles horizontal prompt strip via Magic button, stops listening, hides listening box, and restores on Mic press', () => {
+      const React = require('react');
+      const ReactTestRenderer = require('react-test-renderer');
+      const { act } = ReactTestRenderer;
+      const onActionSelected = jest.fn();
+      const onSubmitTypedCommand = jest.fn();
+      const onStopListening = jest.fn();
+      const onMicPress = jest.fn();
+
+      let tree: any;
+      act(() => {
+        tree = ReactTestRenderer.create(
+          <VoiceAssistantSheet
+            visible={true}
+            assistantState="listening"
+            onClose={jest.fn()}
+            onStopListening={onStopListening}
+            onMicPress={onMicPress}
+            onActionSelected={onActionSelected}
+            onSubmitTypedCommand={onSubmitTypedCommand}
+          />,
+        );
+      });
+
+      // Duplicate header sparkle button is removed; listening box is visible initially
+      expect(
+        tree.root.findAllByProps({ accessibilityLabel: 'Toggle suggestions' })
+          .length,
+      ).toBe(0);
+      expect(JSON.stringify(tree.toJSON())).toContain("I'm listening.");
+
+      // Tap bottom-left Magic button -> stops listening, hides listening box, shows horizontal prompts
+      const magicBtn = tree.root.findByProps({
+        accessibilityLabel: 'Show voice prompts',
+      });
+      act(() => {
+        magicBtn.props.onPress();
+      });
+
+      expect(onStopListening).toHaveBeenCalledTimes(1);
+      expect(JSON.stringify(tree.toJSON())).not.toContain("I'm listening.");
+      expect(
+        tree.root.findByProps({ accessibilityLabel: 'Hide voice prompts' }),
+      ).toBeTruthy();
+      expect(
+        tree.root.findByProps({
+          accessibilityLabel: 'Suggestion: Add task to play badminton at 5 PM',
+        }),
+      ).toBeTruthy();
+
+      // Tap Mic button -> exits prompt mode and restores listening box
+      const micBtn = tree.root.findByProps({
+        accessibilityLabel: 'Recording active. Tap to finish',
+      });
+      act(() => {
+        micBtn.props.onPress();
+      });
+      expect(onMicPress).toHaveBeenCalledTimes(1);
+      expect(JSON.stringify(tree.toJSON())).toContain("I'm listening.");
+
+      // Clarification chip still selects answer immediately
+      act(() => {
+        tree.update(
+          <VoiceAssistantSheet
+            visible={true}
+            assistantState="awaitingClarification"
+            pendingClarification={{
+              intent: 'ADD_TASK',
+              missingSlot: 'time',
+              question: 'What time?',
+              candidateOptions: ['5:00 PM', '7:00 PM'],
+              collectedData: { title: 'Play badminton' },
+            }}
+            onClose={jest.fn()}
+            onActionSelected={onActionSelected}
+            onSubmitTypedCommand={onSubmitTypedCommand}
+          />,
+        );
+      });
+
+      const clarificationChip = tree.root.findByProps({
+        accessibilityLabel: 'Select 5:00 PM',
+      });
+      act(() => {
+        clarificationChip.props.onPress();
+      });
+      expect(onActionSelected).toHaveBeenCalledWith('5:00 PM');
+    });
+
+    it('opens VoiceStudioScreen from gear, preserves draft, and restores sheet with mic off on return', async () => {
+      const React = require('react');
+      const ReactTestRenderer = require('react-test-renderer');
+      const { act } = ReactTestRenderer;
+      const Navigator = require('../src/Navigators/Navigator');
+      const navSpy = jest
+        .spyOn(Navigator, 'navigate')
+        .mockImplementation(() => {});
+      const {
+        VoiceWakeWordProvider,
+        useVoiceWakeWord,
+      } = require('../src/Context/VoiceWakeWordContext');
+
+      let capturedCtx: any = null;
+      const Probe = () => {
+        capturedCtx = useVoiceWakeWord();
+        return null;
+      };
+
+      let tree: any;
+      await act(async () => {
+        tree = ReactTestRenderer.create(
+          <VoiceWakeWordProvider>
+            <Probe />
+          </VoiceWakeWordProvider>,
+        );
+        await Promise.resolve();
+      });
+
+      await act(async () => {
+        capturedCtx.openAssistant();
+        await Promise.resolve();
+      });
+
+      const gearBtn = tree.root.findByProps({
+        accessibilityLabel: 'Open Sia voice settings',
+      });
+      act(() => {
+        gearBtn.props.onPress();
+      });
+
+      expect(navSpy).toHaveBeenCalledWith('VoiceStudioScreen');
+      expect(capturedCtx.isAssistantOpen).toBe(false);
+
+      act(() => {
+        capturedCtx.resumeAssistantFromSettings();
+      });
+
+      expect(capturedCtx.isAssistantOpen).toBe(true);
+      expect(capturedCtx.assistantState).toBe('idle');
+      expect(capturedCtx.isListening).toBe(false);
+
+      navSpy.mockRestore();
+    });
+
+    it('fills draft when tapping a suggestion capsule, executes once on Send, and passes exact clarification chip option', async () => {
+      const React = require('react');
+      const ReactTestRenderer = require('react-test-renderer');
+      const { act } = ReactTestRenderer;
+      const onSubmitTypedCommand = jest.fn();
+
+      let tree: any;
+      act(() => {
+        tree = ReactTestRenderer.create(
+          <VoiceAssistantSheet
+            visible={true}
+            assistantState="idle"
+            onClose={jest.fn()}
+            onSubmitTypedCommand={onSubmitTypedCommand}
+          />,
+        );
+      });
+
+      const promptsBtn = tree.root.findByProps({
+        accessibilityLabel: 'Show voice prompts',
+      });
+      act(() => {
+        promptsBtn.props.onPress();
+      });
+
+      const exampleChip = tree.root.findByProps({
+        accessibilityLabel: 'Suggestion: Add task to play badminton at 5 PM',
+      });
+      act(() => {
+        exampleChip.props.onPress();
+      });
+
+      const input = tree.root.findByProps({
+        accessibilityLabel: 'Type a command for Sia',
+      });
+      expect(input.props.value).toBe('Add task to play badminton at 5 PM');
+      expect(onSubmitTypedCommand).not.toHaveBeenCalled();
+
+      const sendBtn = tree.root.findByProps({
+        accessibilityLabel: 'Send typed command',
+      });
+      act(() => {
+        sendBtn.props.onPress();
+      });
+
+      expect(onSubmitTypedCommand).toHaveBeenCalledTimes(1);
+      expect(onSubmitTypedCommand).toHaveBeenCalledWith(
+        'Add task to play badminton at 5 PM',
+      );
+
+      act(() => {
+        tree.update(
+          <VoiceAssistantSheet
+            visible={true}
+            assistantState="awaitingClarification"
+            pendingClarification={{
+              intent: 'ADD_TASK',
+              missingSlot: 'time',
+              question: 'What time?',
+              candidateOptions: ['5:00 PM', '7:00 PM'],
+              collectedData: { title: 'Review Q3 budget' },
+            }}
+            onClose={jest.fn()}
+            onSubmitTypedCommand={onSubmitTypedCommand}
+          />,
+        );
+      });
+
+      const chip = tree.root.findByProps({
+        accessibilityLabel: 'Select 7:00 PM',
+      });
+      act(() => {
+        chip.props.onPress();
+      });
+
+      expect(onSubmitTypedCommand).toHaveBeenCalledTimes(2);
+      expect(onSubmitTypedCommand).toHaveBeenLastCalledWith('7:00 PM');
     });
   });
 });
