@@ -14,7 +14,8 @@ import { Fonts } from '../Theme/fonts';
 import { Typography } from '../Theme/Typographys';
 import { Colors, withAlpha } from '../Assets/StyleUtilities/Colors';
 import { useTheme } from '../Theme/ThemeContext';
-import { SVGS } from '../Assets/Images';
+import { ProfileAvatar, useProfilePhoto } from './ProfileAvatar';
+import { useProfileCoinAnchor } from './useProfileCoinAnchor';
 import { CustomAnimation } from './CustomAnimation';
 import HolographAnimation from '../Assets/JsonAnimations/Holograph.json';
 import { useVoiceWakeWord } from '../Context/VoiceWakeWordContext';
@@ -110,6 +111,9 @@ export const ScreenHeader: React.FC<ScreenHeaderProps> = ({
       navigation.navigate('ProfileScreen');
     }
   };
+  const profilePhotoUri = useProfilePhoto();
+  const { anchorRef: profileAnchorRef, pulseScale: profilePulseScale } =
+    useProfileCoinAnchor('screen-header-profile', showProfile);
 
   return (
     <Animated.View
@@ -205,18 +209,28 @@ export const ScreenHeader: React.FC<ScreenHeaderProps> = ({
           )}
 
           {showProfile && (
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={handleProfilePress}
-              style={[
-                styles.avatarRing,
-                isScrolled && styles.avatarRingScrolled,
-              ]}
-              accessibilityRole="button"
-              accessibilityLabel="User Profile"
+            <Animated.View
+              style={{ transform: [{ scale: profilePulseScale }] }}
             >
-              <SVGS.RegiusAvatar width={ResponsivePixels.size36} height={ResponsivePixels.size36} style={styles.avatar} />
-            </TouchableOpacity>
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={handleProfilePress}
+                style={[
+                  styles.avatarRing,
+                  isScrolled && styles.avatarRingScrolled,
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel="User Profile"
+              >
+                <View ref={profileAnchorRef} collapsable={false}>
+                  <ProfileAvatar
+                    photoUri={profilePhotoUri}
+                    size={ResponsivePixels.size36}
+                    style={styles.avatar}
+                  />
+                </View>
+              </TouchableOpacity>
+            </Animated.View>
           )}
         </View>
       </View>

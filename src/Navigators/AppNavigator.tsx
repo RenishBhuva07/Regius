@@ -12,7 +12,7 @@ import { DashboardScreen } from '../Screens/Dashboard';
 import SettingsScreen from '../Screens/Settings/SettingsScreen';
 import { VoiceStudioScreen } from '../Screens/Settings/VoiceStudioScreen';
 import { WakeWordStudioScreen } from '../Screens/Settings/WakeWordStudioScreen';
-import { ProfileScreen } from '../Screens/Profile';
+import { EditProfileScreen, ProfileScreen } from '../Screens/Profile';
 import { LanguageScreen } from '../Screens/Language';
 import { HelpFaqScreen } from '../Screens/HelpFaq';
 import { PrivacySecurityScreen } from '../Screens/PrivacySecurity';
@@ -112,6 +112,11 @@ export default function AppNavigator() {
           <Stack.Screen
             name="ProfileScreen"
             component={ProfileScreen}
+            options={{ animation: 'slide_from_right' }}
+          />
+          <Stack.Screen
+            name="EditProfileScreen"
+            component={EditProfileScreen}
             options={{ animation: 'slide_from_right' }}
           />
           <Stack.Screen

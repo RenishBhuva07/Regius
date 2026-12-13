@@ -18,7 +18,6 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import Toast from 'react-native-toast-message';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Colors } from '../../Assets/StyleUtilities/Colors';
 import ResponsivePixels from '../../Assets/StyleUtilities/ResponsivePixels';
 import {
@@ -54,17 +53,20 @@ import {
 export type { VoiceOption };
 export { VOICES };
 
-const PROFILE_STORAGE_KEY = '@regius_profile_data';
+import { loadProfileData } from '../../Utils/profileStorage';
 
 const SettingsScreen: React.FC = () => {
   const { bgMain, isDarkMode, accentDeep } = useSettingsTheme();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
 
-  const [profileName, setProfileName] = useState('Alex Mercer');
-  const [profileEmail, setProfileEmail] = useState('alex.mercer@regius.ai');
-  const [profileBio, setProfileBio] = useState('Architect & Product Designer');
-  const [profileRole, setProfileRole] = useState('Regius Pro Member');
+  const [profileName, setProfileName] = useState('Your Profile');
+  const [profileEmail, setProfileEmail] = useState('');
+  const [profileBio, setProfileBio] = useState('');
+  const [profileRole, setProfileRole] = useState('');
+  const [profilePhotoUri, setProfilePhotoUri] = useState<string | undefined>(
+    undefined,
+  );
 
   const {
     totalCoins,
@@ -102,19 +104,13 @@ const SettingsScreen: React.FC = () => {
   // Sync profile data and voice settings whenever screen regains focus
   useFocusEffect(
     useCallback(() => {
-      AsyncStorage.getItem(PROFILE_STORAGE_KEY)
-        .then(stored => {
-          if (stored) {
-            try {
-              const data = JSON.parse(stored);
-              if (data.name) setProfileName(data.name);
-              if (data.email) setProfileEmail(data.email);
-              if (data.bio) setProfileBio(data.bio);
-              if (data.role) setProfileRole(data.role);
-            } catch {
-              // Ignore
-            }
-          }
+      loadProfileData()
+        .then(data => {
+          setProfileName(data.name || 'Your Profile');
+          setProfileEmail(data.email || '');
+          setProfileBio(data.bio || '');
+          setProfileRole(data.role || '');
+          setProfilePhotoUri(data.photoUri);
         })
         .catch(() => {});
 
@@ -375,6 +371,7 @@ const SettingsScreen: React.FC = () => {
           email={profileEmail}
           bio={profileBio}
           role={profileRole}
+          photoUri={profilePhotoUri}
           selectedVoiceName={selectedVoice.name}
           onEditPress={() => navigation.navigate('ProfileScreen')}
           milestoneTier={currentTier}

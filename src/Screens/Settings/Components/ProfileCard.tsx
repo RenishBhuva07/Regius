@@ -7,7 +7,7 @@ import Colors, {
   withAlpha,
 } from '../../../Assets/StyleUtilities/Colors';
 import { Badge } from '../../../Common/Badge';
-import { SVGS } from '../../../Assets/Images';
+import { ProfileAvatar } from '../../../Common/ProfileAvatar';
 import { RegiusCoinIcon } from '../../../Common/RegiusCoinIcon';
 import ResponsivePixels from '../../../Assets/StyleUtilities/ResponsivePixels';
 import ProfileCardBackgroundSvg from './ProfileCardBackgroundSvg';
@@ -19,6 +19,7 @@ interface ProfileCardProps {
   email: string;
   bio: string;
   role: string;
+  photoUri?: string;
   selectedVoiceName: string;
   onEditPress: () => void;
   milestoneTier?: MilestoneTier;
@@ -36,6 +37,7 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
   email,
   bio,
   role: _role,
+  photoUri,
   selectedVoiceName,
   onEditPress,
   milestoneTier,
@@ -61,9 +63,9 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
           <View style={styles.profileCardTop}>
             <View style={styles.avatarWrapper}>
               <View style={styles.avatarRing}>
-                <SVGS.RegiusAvatar
-                  width={ResponsivePixels.size52}
-                  height={ResponsivePixels.size52}
+                <ProfileAvatar
+                  photoUri={photoUri}
+                  size={ResponsivePixels.size52}
                 />
               </View>
             </View>

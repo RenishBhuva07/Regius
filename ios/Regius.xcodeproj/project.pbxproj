@@ -15,6 +15,8 @@
 		5C3D18570C484A338030079B /* Ranade-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 8AE226D2E5F44FC4BBBFE304 /* Ranade-Regular.ttf */; };
 		6710E163D8AA44EB8D5CD095 /* Poppins-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 914C6A3D65864C59A55F94B5 /* Poppins-Medium.ttf */; };
 		761780ED2CA45674006654EE /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 761780EC2CA45674006654EE /* AppDelegate.swift */; };
+		A1B2C3D4E5F6000100000001 /* RegiusProfilePhoto.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000100000002 /* RegiusProfilePhoto.swift */; };
+		A1B2C3D4E5F6000100000003 /* RegiusProfilePhotoBridge.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000100000004 /* RegiusProfilePhotoBridge.m */; };
 		7CED523C721F43349273A2C0 /* Transcity Demo.otf in Resources */ = {isa = PBXBuildFile; fileRef = 4956E4E73F794D29AE98BD32 /* Transcity Demo.otf */; };
 		910E14EDC7FE4CBE9407EF83 /* Poppins-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 4989F5C288814C73AEA00599 /* Poppins-SemiBold.ttf */; };
 		C0C152DBDF584257A6B8DA21 /* Ranade-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = B2683D65AB334731A58FCBA8 /* Ranade-SemiBold.ttf */; };
@@ -36,6 +38,8 @@
 		5709B34CF0A7D63546082F79 /* Pods-Regius.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Regius.release.xcconfig"; path = "Target Support Files/Pods-Regius/Pods-Regius.release.xcconfig"; sourceTree = "<group>"; };
 		5DCACB8F33CDC322A6C60F78 /* libPods-Regius.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-Regius.a"; sourceTree = BUILT_PRODUCTS_DIR; };
 		761780EC2CA45674006654EE /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppDelegate.swift; path = Regius/AppDelegate.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F6000100000002 /* RegiusProfilePhoto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RegiusProfilePhoto.swift; path = Regius/RegiusProfilePhoto.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F6000100000004 /* RegiusProfilePhotoBridge.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = RegiusProfilePhotoBridge.m; path = Regius/RegiusProfilePhotoBridge.m; sourceTree = "<group>"; };
 		88D83C921CAC41FABB5DB1BA /* Ranade-Medium.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = undefined; includeInIndex = 0; lastKnownFileType = unknown; name = "Ranade-Medium.ttf"; path = "../src/Assets/Fonts/Ranade-Medium.ttf"; sourceTree = "<group>"; };
 		8AE226D2E5F44FC4BBBFE304 /* Ranade-Regular.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = undefined; includeInIndex = 0; lastKnownFileType = unknown; name = "Ranade-Regular.ttf"; path = "../src/Assets/Fonts/Ranade-Regular.ttf"; sourceTree = "<group>"; };
 		914C6A3D65864C59A55F94B5 /* Poppins-Medium.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = undefined; includeInIndex = 0; lastKnownFileType = unknown; name = "Poppins-Medium.ttf"; path = "../src/Assets/Fonts/Poppins-Medium.ttf"; sourceTree = "<group>"; };
@@ -62,6 +66,8 @@
 			children = (
 				13B07FB51A68108700A75B9A /* Images.xcassets */,
 				761780EC2CA45674006654EE /* AppDelegate.swift */,
+				A1B2C3D4E5F6000100000002 /* RegiusProfilePhoto.swift */,
+				A1B2C3D4E5F6000100000004 /* RegiusProfilePhotoBridge.m */,
 				13B07FB61A68108700A75B9A /* Info.plist */,
 				13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */,
 			);
@@ -292,6 +298,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				761780ED2CA45674006654EE /* AppDelegate.swift in Sources */,
+				A1B2C3D4E5F6000100000001 /* RegiusProfilePhoto.swift in Sources */,
+				A1B2C3D4E5F6000100000003 /* RegiusProfilePhotoBridge.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

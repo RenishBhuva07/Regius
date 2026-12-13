@@ -2,7 +2,8 @@ import React from 'react';
 import { View, StyleSheet, TouchableOpacity, Animated } from 'react-native';
 
 import { Colors } from '../../../Assets/StyleUtilities/Colors';
-import { SVGS } from '../../../Assets/Images';
+import { ProfileAvatar, useProfilePhoto } from '../../../Common/ProfileAvatar';
+import { useProfileCoinAnchor } from '../../../Common/useProfileCoinAnchor';
 import { RegiusLogo } from '../../../Common/RegiusLogo';
 import { CustomAnimation } from '../../../Common/CustomAnimation';
 import HolographAnimation from '../../../Assets/JsonAnimations/Holograph.json';
@@ -46,6 +47,9 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = React.memo(
     onPressProfile,
   }) => {
     const { isDarkMode } = useTheme();
+    const profilePhotoUri = useProfilePhoto();
+    const { anchorRef: profileAnchorRef, pulseScale: profilePulseScale } =
+      useProfileCoinAnchor('dashboard-header-profile', true);
     return (
       <Animated.View
         style={[
@@ -109,22 +113,28 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = React.memo(
 
             <SettingsButton isScrolled={isScrolled} onPress={onPressSettings} />
 
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={onPressProfile ?? onPressSettings}
-              style={[
-                styles.avatarRing,
-                isScrolled && styles.avatarRingScrolled,
-              ]}
-              accessibilityRole="button"
-              accessibilityLabel="User Profile"
+            <Animated.View
+              style={{ transform: [{ scale: profilePulseScale }] }}
             >
-              <SVGS.RegiusAvatar
-                width={ResponsivePixels.size36}
-                height={ResponsivePixels.size36}
-                style={styles.avatar}
-              />
-            </TouchableOpacity>
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={onPressProfile ?? onPressSettings}
+                style={[
+                  styles.avatarRing,
+                  isScrolled && styles.avatarRingScrolled,
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel="User Profile"
+              >
+                <View ref={profileAnchorRef} collapsable={false}>
+                  <ProfileAvatar
+                    photoUri={profilePhotoUri}
+                    size={ResponsivePixels.size36}
+                    style={styles.avatar}
+                  />
+                </View>
+              </TouchableOpacity>
+            </Animated.View>
           </View>
         </View>
       </Animated.View>

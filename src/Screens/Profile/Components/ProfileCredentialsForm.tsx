@@ -150,7 +150,7 @@ export const ProfileCredentialsForm: React.FC<ProfileCredentialsFormProps> =
                   style={[styles.input, { color: textPrimary }]}
                   value={email}
                   onChangeText={onChangeEmail}
-                  placeholder="alex@domain.com"
+                  placeholder="you@example.com"
                   placeholderTextColor={textSecondary}
                   keyboardType="email-address"
                   autoCapitalize="none"
@@ -239,7 +239,7 @@ export const ProfileCredentialsForm: React.FC<ProfileCredentialsFormProps> =
                   style={[styles.input, { color: textPrimary }]}
                   value={role}
                   onChangeText={onChangeRole}
-                  placeholder="Regius Pro Member"
+                  placeholder="Optional title or role"
                   placeholderTextColor={textSecondary}
                   onFocus={() => setFocusedInput('role')}
                   onBlur={() => setFocusedInput(null)}
