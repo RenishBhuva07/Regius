@@ -417,29 +417,26 @@ export const VoiceAssistantSheet: React.FC<VoiceAssistantSheetProps> = ({
                 </View>
               ) : null}
 
-              {!showPromptStrip ? (
-                <View style={styles.conversationWrapper}>
-                  <ConversationSurface
-                    state={currentState}
-                    assistantName={resolvedAssistantName}
-                    liveTranscript={liveTranscript}
-                    lastSpokenCommand={lastSpokenCommand}
-                    confirmedActionTitle={confirmedActionTitle}
-                    confirmedActionBody={confirmedActionBody}
-                    resultSummary={resultSummary}
-                    spokenResponseText={spokenResponseText}
-                    greetingText={greetingText}
-                    activeVoiceName={activeVoiceName}
-                    pendingClarification={pendingClarification}
-                    errorMessage={errorMessage}
-                    micUnavailableReason={micUnavailableReason}
-                    theme={theme}
-                    showSuggestions={false}
-                    onSelectSuggestion={handleSelectExample}
-                    onSelectClarificationOption={handleSelectClarification}
-                  />
-                </View>
-              ) : null}
+              <View style={styles.conversationWrapper}>
+                <ConversationSurface
+                  state={currentState}
+                  assistantName={resolvedAssistantName}
+                  liveTranscript={liveTranscript}
+                  lastSpokenCommand={lastSpokenCommand}
+                  confirmedActionTitle={confirmedActionTitle}
+                  confirmedActionBody={confirmedActionBody}
+                  resultSummary={resultSummary}
+                  spokenResponseText={spokenResponseText}
+                  greetingText={greetingText}
+                  activeVoiceName={activeVoiceName}
+                  pendingClarification={pendingClarification}
+                  errorMessage={errorMessage}
+                  micUnavailableReason={micUnavailableReason}
+                  theme={theme}
+                  showSuggestions={false}
+                  onSelectClarificationOption={handleSelectClarification}
+                />
+              </View>
             </ScrollView>
 
             {/* Horizontal single-line cloud-inspired voice prompts above the bottom dock */}
@@ -455,6 +452,7 @@ export const VoiceAssistantSheet: React.FC<VoiceAssistantSheetProps> = ({
               >
                 <ScrollView
                   horizontal
+                  style={styles.promptsScroll}
                   showsHorizontalScrollIndicator={false}
                   keyboardShouldPersistTaps="handled"
                   contentContainerStyle={styles.promptsStripContent}
@@ -463,49 +461,56 @@ export const VoiceAssistantSheet: React.FC<VoiceAssistantSheetProps> = ({
                     const pill = getSuggestionStyle(item.category);
                     const IconComponent = pill.Icon;
                     return (
-                      <Pressable
+                      <View
                         key={idx}
-                        onPress={() => handleSelectExample(item.label)}
-                        style={({ pressed }) => [
-                          styles.promptChip,
+                        style={[
+                          styles.promptChipShadow,
                           {
-                            borderColor: withAlpha(
-                              Colors.LavenderPurple,
-                              theme.isDarkMode ? 0.26 : 0.14,
-                            ),
-                            shadowOpacity: theme.isDarkMode ? 0.34 : 0.22,
-                            opacity: pressed ? 0.82 : 1,
+                            shadowOpacity: theme.isDarkMode ? 0.26 : 0.14,
                           },
                         ]}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Suggestion: ${item.label}`}
+                        accessible
+                        accessibilityLabel={`Example prompt: ${item.label}`}
                       >
                         <View
-                          pointerEvents="none"
-                          style={styles.capsuleTopHighlight}
-                        />
-                        <View
                           style={[
-                            styles.promptIconHalo,
-                            { backgroundColor: pill.iconBg },
+                            styles.promptChip,
+                            {
+                              borderColor: withAlpha(
+                                Colors.LavenderPurple,
+                                theme.isDarkMode ? 0.26 : 0.14,
+                              ),
+                            },
                           ]}
                         >
-                          <IconComponent
-                            size={ResponsivePixels.size13}
-                            color={pill.iconColor}
-                            strokeWidth={2.2}
+                          <View
+                            pointerEvents="none"
+                            style={styles.capsuleTopHighlight}
                           />
+                          <View
+                            style={[
+                              styles.promptIconHalo,
+                              { backgroundColor: pill.iconBg },
+                            ]}
+                          >
+                            <IconComponent
+                              size={ResponsivePixels.size13}
+                              color={pill.iconColor}
+                              strokeWidth={2.2}
+                            />
+                          </View>
+                          <Text style={styles.promptText} numberOfLines={1}>
+                            {item.label}
+                          </Text>
                         </View>
-                        <Text style={styles.promptText} numberOfLines={1}>
-                          {item.label}
-                        </Text>
-                      </Pressable>
+                      </View>
                     );
                   })}
                 </ScrollView>
               </Animated.View>
             ) : null}
 
+            {/* Typed command composer hidden; underlying typed-command state & handlers preserved for later use
             <View style={styles.typedInputWrapper}>
               <View
                 style={[
@@ -554,6 +559,7 @@ export const VoiceAssistantSheet: React.FC<VoiceAssistantSheetProps> = ({
                 </Pressable>
               </View>
             </View>
+            */}
 
             {/* Controls */}
             <View style={styles.dockContainer}>
@@ -644,13 +650,35 @@ const styles = StyleSheet.create({
   promptsStripWrapper: {
     width: '100%',
     zIndex: 20,
+    overflow: 'visible',
+    backgroundColor: Colors.Transparent,
+  },
+  promptsScroll: {
+    overflow: 'visible',
+    backgroundColor: Colors.Transparent,
   },
   promptsStripContent: {
-    paddingHorizontal: ResponsivePixels.size16,
-    paddingTop: ResponsivePixels.size4,
-    paddingBottom: ResponsivePixels.size14,
-    gap: ResponsivePixels.size10,
+    paddingHorizontal: ResponsivePixels.size18,
+    paddingTop: ResponsivePixels.size10,
+    paddingBottom: ResponsivePixels.size20,
+    gap: ResponsivePixels.size16,
     alignItems: 'center',
+  },
+  promptChipShadow: {
+    borderRadius: ResponsivePixels.size24,
+    backgroundColor: Colors.PickerTimeSheenMid,
+    overflow: 'visible',
+    ...Platform.select({
+      ios: {
+        shadowColor: Colors.PerkLavenderDarkBorder,
+        shadowOffset: { width: 0, height: ResponsivePixels.size4 },
+        shadowRadius: ResponsivePixels.size14,
+      },
+      android: {
+        shadowColor: Colors.PerkLavenderDarkBorder,
+        elevation: 4,
+      },
+    }),
   },
   promptChip: {
     flexDirection: 'row',
@@ -662,10 +690,7 @@ const styles = StyleSheet.create({
     borderRadius: ResponsivePixels.size24,
     borderWidth: StyleSheet.hairlineWidth,
     gap: ResponsivePixels.size7,
-    shadowColor: Colors.LavenderPurple,
-    shadowOffset: { width: 0, height: ResponsivePixels.size6 },
-    shadowRadius: ResponsivePixels.size12,
-    elevation: 5,
+    overflow: 'hidden',
   },
   capsuleTopHighlight: {
     position: 'absolute',

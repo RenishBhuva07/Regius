@@ -464,8 +464,7 @@ const MIC_PERMISSION_DENIED_KEY = '@regius_mic_permission_denied_v1';
       if (typeof nativeVoice?.isOnDeviceSpeechAvailable !== 'function') {
         return {
           available: false,
-          reason:
-            'On-device speech recognition is unavailable in this build. Type your command below.',
+          reason: 'On-device speech recognition is unavailable in this build.',
         };
       }
       try {
@@ -477,13 +476,12 @@ const MIC_PERMISSION_DENIED_KEY = '@regius_mic_permission_denied_v1';
           available: false,
           reason:
             res?.reason ||
-            'On-device speech recognition is unavailable on this device. Type your command below.',
+            'On-device speech recognition is unavailable on this device.',
         };
       } catch {
         return {
           available: false,
-          reason:
-            'Could not verify on-device speech recognition. Type your command below.',
+          reason: 'Could not verify on-device speech recognition.',
         };
       }
     },
@@ -589,13 +587,13 @@ const MIC_PERMISSION_DENIED_KEY = '@regius_mic_permission_denied_v1';
           stateMachineRef.current.reset();
           currentInteractionIdRef.current = '';
           setMicUnavailableReason(
-            'Microphone permission is off. Type your command below.',
+            'Microphone permission is off. Enable it in Settings to use voice commands.',
           );
           if (promptIfNeeded) {
             Toast.show({
               type: 'info',
               text1: 'Microphone Permission Required',
-              text2: 'You can still type commands to Sia below.',
+              text2: 'Enable microphone access in Settings to speak with Sia.',
             });
           }
           return;
@@ -608,8 +606,7 @@ const MIC_PERMISSION_DENIED_KEY = '@regius_mic_permission_denied_v1';
           stateMachineRef.current.reset();
           currentInteractionIdRef.current = '';
           setMicUnavailableReason(
-            localAvail.reason ||
-              'On-device speech recognition is unavailable. Type your command below.',
+            localAvail.reason || 'On-device speech recognition is unavailable.',
           );
           return;
         }
@@ -678,7 +675,7 @@ const MIC_PERMISSION_DENIED_KEY = '@regius_mic_permission_denied_v1';
         isListeningRef.current = false;
         setIsListening(false);
         setMicUnavailableReason(
-          'On-device speech recognition could not start. Type your command below.',
+          'On-device speech recognition could not start.',
         );
       } finally {
         isStartingRef.current = false;
@@ -1614,7 +1611,7 @@ const MIC_PERMISSION_DENIED_KEY = '@regius_mic_permission_denied_v1';
         micPermissionDeniedRef.current = true;
         AsyncStorage.setItem(MIC_PERMISSION_DENIED_KEY, 'true').catch(() => {});
         setMicUnavailableReason(
-          'Microphone permission is off. Type your command below.',
+          'Microphone permission is off. Enable it in Settings to use voice commands.',
         );
         return;
       }
@@ -1629,8 +1626,7 @@ const MIC_PERMISSION_DENIED_KEY = '@regius_mic_permission_denied_v1';
           finalizeUtteranceRef.current(text);
         } else if (!isSilenceTimeout) {
           setMicUnavailableReason(
-            message ||
-              'On-device speech recognition is unavailable. Type your command below.',
+            message || 'On-device speech recognition is unavailable.',
           );
         }
       }

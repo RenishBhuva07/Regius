@@ -187,7 +187,7 @@ export const VoiceInputControls: React.FC<VoiceInputControlsProps> = ({
       <Mic size={ResponsivePixels.size26} color={Colors.PureWhite} strokeWidth={2.4} />
     );
     micLabel = micUnavailable
-      ? 'Microphone unavailable. Type a command or tap for details'
+      ? 'Microphone unavailable. Tap for details'
       : 'Speak another command';
   } else if (micUnavailable) {
     micBg = theme.isDarkMode
@@ -196,42 +196,46 @@ export const VoiceInputControls: React.FC<VoiceInputControlsProps> = ({
     micIcon = (
       <MicOff size={ResponsivePixels.size24} color={theme.textMuted} strokeWidth={2.2} />
     );
-    micLabel = 'Microphone unavailable. Type a command or tap for details';
+    micLabel = 'Microphone unavailable. Tap for details';
   }
 
   return (
     <View style={styles.dockContainer}>
-      {/* 1. Left Secondary Action: Magic Voice Prompts Button */}
-      <Pressable
-        onPress={onToggleSuggestions}
-        style={({ pressed }) => [
-          styles.secondaryBtn,
-          {
-            backgroundColor: isPromptsActive
-              ? withAlpha(theme.accent, theme.isDarkMode ? 0.24 : 0.14)
-              : secondaryBtnBg,
-            borderColor: isPromptsActive ? theme.accent : secondaryBorder,
-            borderBottomColor: isPromptsActive
-              ? theme.accent
-              : secondaryBottomBorder,
-            opacity: pressed ? 0.75 : 1,
-            shadowColor: theme.isDarkMode
-              ? Colors.PureBlack
-              : Colors.LavenderPurple,
-          },
-        ]}
-        hitSlop={{ top: ResponsivePixels.size12, bottom: ResponsivePixels.size12, left: ResponsivePixels.size12, right: ResponsivePixels.size12 }}
-        accessibilityRole="button"
-        accessibilityLabel={
-          isPromptsActive ? 'Hide voice prompts' : 'Show voice prompts'
-        }
-      >
-        <Sparkles
-          size={ResponsivePixels.size21}
-          color={isPromptsActive ? theme.accent : theme.textPrimary}
-          strokeWidth={2.2}
-        />
-      </Pressable>
+      {/* 1. Left Secondary Action: Magic Voice Prompts Button (hidden when composer-backed suggestions are disabled) */}
+      {onToggleSuggestions ? (
+        <Pressable
+          onPress={onToggleSuggestions}
+          style={({ pressed }) => [
+            styles.secondaryBtn,
+            {
+              backgroundColor: isPromptsActive
+                ? withAlpha(theme.accent, theme.isDarkMode ? 0.24 : 0.14)
+                : secondaryBtnBg,
+              borderColor: isPromptsActive ? theme.accent : secondaryBorder,
+              borderBottomColor: isPromptsActive
+                ? theme.accent
+                : secondaryBottomBorder,
+              opacity: pressed ? 0.75 : 1,
+              shadowColor: theme.isDarkMode
+                ? Colors.PureBlack
+                : Colors.LavenderPurple,
+            },
+          ]}
+          hitSlop={{ top: ResponsivePixels.size12, bottom: ResponsivePixels.size12, left: ResponsivePixels.size12, right: ResponsivePixels.size12 }}
+          accessibilityRole="button"
+          accessibilityLabel={
+            isPromptsActive ? 'Hide example prompts' : 'Show example prompts'
+          }
+        >
+          <Sparkles
+            size={ResponsivePixels.size21}
+            color={isPromptsActive ? theme.accent : theme.textPrimary}
+            strokeWidth={2.2}
+          />
+        </Pressable>
+      ) : (
+        <View style={styles.secondaryPlaceholder} />
+      )}
 
       {/* 2. Center Primary Action: Futuristic 3D Microphone Button */}
       <View style={styles.micWrapper}>
@@ -328,6 +332,10 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.14,
     shadowRadius: 5,
     elevation: 3.5,
+  },
+  secondaryPlaceholder: {
+    width: ResponsivePixels.size52,
+    height: ResponsivePixels.size52,
   },
   micWrapper: {
     alignItems: 'center',

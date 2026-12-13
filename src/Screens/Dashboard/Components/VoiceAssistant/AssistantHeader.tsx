@@ -1,8 +1,7 @@
 import React from 'react';
-import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Settings } from 'lucide-react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { Fonts } from '../../../../Theme/fonts';
-import { Colors, withAlpha } from '../../../../Assets/StyleUtilities/Colors';
+import { Colors } from '../../../../Assets/StyleUtilities/Colors';
 import { VoiceAssistantTheme } from './types';
 import { VoiceAssistantState } from '../../../../Services/Voice/VoiceStateMachine';
 import ResponsivePixels from '../../../../Assets/StyleUtilities/ResponsivePixels';
@@ -18,62 +17,10 @@ export const AssistantHeader: React.FC<AssistantHeaderProps> = ({
   assistantName = 'Regius',
   state: _state,
   theme,
-  onOpenSettings,
+  onOpenSettings: _onOpenSettings,
 }) => {
-  const handleOpenSettings = () => {
-    if (onOpenSettings) {
-      onOpenSettings();
-    } else {
-      try {
-        const { navigate } = require('../../../../Navigators/Navigator');
-        navigate('VoiceStudioScreen');
-      } catch {}
-    }
-  };
-
-  const buttonBg = theme.isDarkMode
-    ? withAlpha(Colors.PureWhite, 0.08)
-    : Colors.PureWhite;
-  const buttonBorder = theme.isDarkMode
-    ? withAlpha(Colors.PureWhite, 0.16)
-    : Colors.PureWhite;
-  const buttonBottomBorder = theme.isDarkMode
-    ? withAlpha(Colors.PureBlack, 0.5)
-    : Colors.HomeIndicator;
-
   return (
     <View style={styles.header}>
-      {/* Left: Voice Studio Settings Shortcut */}
-      <Pressable
-        onPress={handleOpenSettings}
-        style={({ pressed }) => [
-          styles.circleBtn,
-          {
-            backgroundColor: buttonBg,
-            borderColor: buttonBorder,
-            borderBottomColor: buttonBottomBorder,
-            opacity: pressed ? 0.75 : 1,
-            shadowColor: theme.isDarkMode
-              ? Colors.PureBlack
-              : Colors.LavenderPurple,
-          },
-        ]}
-        hitSlop={{
-          top: ResponsivePixels.size10,
-          bottom: ResponsivePixels.size10,
-          left: ResponsivePixels.size10,
-          right: ResponsivePixels.size10,
-        }}
-        accessibilityRole="button"
-        accessibilityLabel="Open Sia voice settings"
-      >
-        <Settings
-          size={ResponsivePixels.size18}
-          color={theme.textPrimary}
-          strokeWidth={2.2}
-        />
-      </Pressable>
-
       {/* Center: Luxury Brand Identity & Status Dot */}
       <View style={styles.centerIdentity}>
         <Text style={[styles.identityTitle, { color: theme.textPrimary }]}>
@@ -82,12 +29,10 @@ export const AssistantHeader: React.FC<AssistantHeaderProps> = ({
         <View style={styles.statusPill}>
           <View style={styles.statusDot} />
           <Text style={[styles.statusText, { color: theme.textSecondary }]}>
-            NEURAL ASSISTANT
+            PERSONAL ASSISTANT
           </Text>
         </View>
       </View>
-
-      <View style={styles.headerSpacer} />
     </View>
   );
 };
@@ -96,28 +41,11 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'center',
     paddingHorizontal: ResponsivePixels.size22,
     paddingVertical: ResponsivePixels.size10,
     width: '100%',
     zIndex: 10,
-  },
-  circleBtn: {
-    width: ResponsivePixels.size44,
-    height: ResponsivePixels.size44,
-    borderRadius: ResponsivePixels.size22,
-    borderWidth: 1.2,
-    borderBottomWidth: 2.2,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.12,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  headerSpacer: {
-    width: ResponsivePixels.size44,
-    height: ResponsivePixels.size44,
   },
   centerIdentity: {
     alignItems: 'center',

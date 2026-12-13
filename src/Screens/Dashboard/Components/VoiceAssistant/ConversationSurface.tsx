@@ -188,13 +188,13 @@ export const ConversationSurface: React.FC<ConversationSurfaceProps> = ({
     headlineText = "I didn't quite catch that.";
     supportingText = lastSpokenCommand
       ? `Heard: “${lastSpokenCommand}”`
-      : 'Try again by typing below or tapping the mic.';
+      : 'Try again by tapping the mic.';
   } else if (isError) {
     headlineText = confirmedActionTitle || 'Could not complete that.';
     supportingText =
-      errorMessage || confirmedActionBody || 'Try another command below.';
+      errorMessage || confirmedActionBody || 'Tap the mic to try again.';
   } else if (micUnavailableReason) {
-    headlineText = "Type a command for Sia.";
+    headlineText = 'Microphone unavailable.';
     supportingText = micUnavailableReason;
   }
 

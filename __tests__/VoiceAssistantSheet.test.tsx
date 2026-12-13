@@ -179,11 +179,10 @@ describe('VoiceAssistantSheet & SiaHolographicOrb State Machine Unit Tests', () 
   });
 
   describe('Offline Typed Input & On-Device Mic Gating', () => {
-    it('submits typed commands in VoiceAssistantSheet when mic is unavailable', () => {
+    it('renders mic-unavailable state without the hidden typed composer or typing prompts', () => {
       const React = require('react');
       const ReactTestRenderer = require('react-test-renderer');
       const { act } = ReactTestRenderer;
-      const onSubmitTypedCommand = jest.fn();
 
       let tree: any;
       act(() => {
@@ -191,34 +190,31 @@ describe('VoiceAssistantSheet & SiaHolographicOrb State Machine Unit Tests', () 
           <VoiceAssistantSheet
             visible={true}
             assistantState="idle"
-            micUnavailableReason="Microphone permission is off. Type your command below."
+            micUnavailableReason="Microphone permission is off. Enable it in Settings to use voice commands."
             onClose={jest.fn()}
-            onSubmitTypedCommand={onSubmitTypedCommand}
+            onSubmitTypedCommand={jest.fn()}
           />,
         );
       });
 
-      const input = tree.root.findByProps({
-        accessibilityLabel: 'Type a command for Sia',
-      });
-      const sendBtn = tree.root.findByProps({
-        accessibilityLabel: 'Send typed command',
-      });
+      expect(
+        tree.root.findAllByProps({ accessibilityLabel: 'Type a command for Sia' })
+          .length,
+      ).toBe(0);
+      expect(
+        tree.root.findAllByProps({ accessibilityLabel: 'Send typed command' })
+          .length,
+      ).toBe(0);
 
-      act(() => {
-        input.props.onChangeText('Add task to buy groceries');
-      });
-      act(() => {
-        sendBtn.props.onPress();
-      });
-
-      expect(onSubmitTypedCommand).toHaveBeenCalledWith(
-        'Add task to buy groceries',
-      );
       const renderedText = JSON.stringify(tree.toJSON());
+      expect(renderedText).toContain('Microphone unavailable.');
       expect(renderedText).toContain(
-        'Microphone permission is off. Type your command below.',
+        'Microphone permission is off. Enable it in Settings to use voice commands.',
       );
+      expect(renderedText).not.toContain('Type a command for Sia');
+      act(() => {
+        tree.unmount();
+      });
     });
 
     it('keeps Sia open for typed commands when mic permission is denied or local recognition is unavailable, and forces wake word off', async () => {
@@ -276,8 +272,9 @@ describe('VoiceAssistantSheet & SiaHolographicOrb State Machine Unit Tests', () 
         return null;
       };
 
+      let providerTree: any;
       await act(async () => {
-        ReactTestRenderer.create(
+        providerTree = ReactTestRenderer.create(
           <VoiceWakeWordProvider>
             <Probe />
           </VoiceWakeWordProvider>,
@@ -327,6 +324,9 @@ describe('VoiceAssistantSheet & SiaHolographicOrb State Machine Unit Tests', () 
       );
       expect(startSpy).not.toHaveBeenCalled();
 
+      act(() => {
+        providerTree.unmount();
+      });
       Object.defineProperty(Platform, 'OS', {
         configurable: true,
         value: originalPlatform,
@@ -337,8 +337,8 @@ describe('VoiceAssistantSheet & SiaHolographicOrb State Machine Unit Tests', () 
     });
   });
 
-  describe('Sia Controls, Example Chips, Clarification & Settings Flow', () => {
-    it('toggles horizontal prompt strip via Magic button, stops listening, hides listening box, and restores on Mic press', () => {
+  describe('Sia Header, Controls & Clarification Flow', () => {
+    it('renders centered SIA PERSONAL ASSISTANT header without gear, toggles read-only example prompts via Sparkles without hiding conversation or starting mic, and handles clarification chips', () => {
       const React = require('react');
       const ReactTestRenderer = require('react-test-renderer');
       const { act } = ReactTestRenderer;
@@ -362,33 +362,69 @@ describe('VoiceAssistantSheet & SiaHolographicOrb State Machine Unit Tests', () 
         );
       });
 
-      // Duplicate header sparkle button is removed; listening box is visible initially
       expect(
-        tree.root.findAllByProps({ accessibilityLabel: 'Toggle suggestions' })
+        tree.root.findAllByProps({ accessibilityLabel: 'Open Sia voice settings' })
           .length,
       ).toBe(0);
+      expect(
+        tree.root.findAllByProps({ accessibilityLabel: 'Type a command for Sia' })
+          .length,
+      ).toBe(0);
+
+      // Example prompts hidden by default; Sparkles shows "Show example prompts"
+      const sparklesBtn = tree.root.findByProps({
+        accessibilityLabel: 'Show example prompts',
+      });
+      expect(
+        tree.root.findAllByProps({
+          accessibilityLabel:
+            'Example prompt: Add task to play badminton at 5 PM',
+        }).length,
+      ).toBe(0);
+
+      const renderedText = JSON.stringify(tree.toJSON());
+      expect(renderedText).toContain('PERSONAL ASSISTANT');
+      expect(renderedText).not.toContain('NEURAL ASSISTANT');
+      expect(renderedText).toContain("I'm listening.");
+      expect(renderedText).toContain(
+        'Speak naturally, then pause when you’re done.',
+      );
+
+      // Tapping Sparkles shows read-only example capsules without hiding conversation or starting mic
+      act(() => {
+        sparklesBtn.props.onPress();
+      });
+
+      expect(onMicPress).not.toHaveBeenCalled();
+      expect(onSubmitTypedCommand).not.toHaveBeenCalled();
+      expect(onActionSelected).not.toHaveBeenCalled();
+      expect(
+        tree.root.findByProps({ accessibilityLabel: 'Hide example prompts' }),
+      ).toBeTruthy();
       expect(JSON.stringify(tree.toJSON())).toContain("I'm listening.");
 
-      // Tap bottom-left Magic button -> stops listening, hides listening box, shows horizontal prompts
-      const magicBtn = tree.root.findByProps({
-        accessibilityLabel: 'Show voice prompts',
+      const exampleCapsule = tree.root.findByProps({
+        accessibilityLabel:
+          'Example prompt: Add task to play badminton at 5 PM',
       });
+      expect(exampleCapsule.props.onPress).toBeUndefined();
+
+      // Tapping Sparkles again hides the example prompts
       act(() => {
-        magicBtn.props.onPress();
+        tree.root
+          .findByProps({ accessibilityLabel: 'Hide example prompts' })
+          .props.onPress();
       });
-
-      expect(onStopListening).toHaveBeenCalledTimes(1);
-      expect(JSON.stringify(tree.toJSON())).not.toContain("I'm listening.");
       expect(
-        tree.root.findByProps({ accessibilityLabel: 'Hide voice prompts' }),
+        tree.root.findByProps({ accessibilityLabel: 'Show example prompts' }),
       ).toBeTruthy();
       expect(
-        tree.root.findByProps({
-          accessibilityLabel: 'Suggestion: Add task to play badminton at 5 PM',
-        }),
-      ).toBeTruthy();
+        tree.root.findAllByProps({
+          accessibilityLabel:
+            'Example prompt: Add task to play badminton at 5 PM',
+        }).length,
+      ).toBe(0);
 
-      // Tap Mic button -> exits prompt mode and restores listening box
       const micBtn = tree.root.findByProps({
         accessibilityLabel: 'Recording active. Tap to finish',
       });
@@ -396,9 +432,8 @@ describe('VoiceAssistantSheet & SiaHolographicOrb State Machine Unit Tests', () 
         micBtn.props.onPress();
       });
       expect(onMicPress).toHaveBeenCalledTimes(1);
-      expect(JSON.stringify(tree.toJSON())).toContain("I'm listening.");
 
-      // Clarification chip still selects answer immediately
+      // Clarification chip selects answer immediately
       act(() => {
         tree.update(
           <VoiceAssistantSheet
@@ -425,9 +460,12 @@ describe('VoiceAssistantSheet & SiaHolographicOrb State Machine Unit Tests', () 
         clarificationChip.props.onPress();
       });
       expect(onActionSelected).toHaveBeenCalledWith('5:00 PM');
+      act(() => {
+        tree.unmount();
+      });
     });
 
-    it('opens VoiceStudioScreen from gear, preserves draft, and restores sheet with mic off on return', async () => {
+    it('restores sheet with mic off via resumeAssistantFromSettings without header gear', async () => {
       const React = require('react');
       const ReactTestRenderer = require('react-test-renderer');
       const { act } = ReactTestRenderer;
@@ -461,11 +499,13 @@ describe('VoiceAssistantSheet & SiaHolographicOrb State Machine Unit Tests', () 
         await Promise.resolve();
       });
 
-      const gearBtn = tree.root.findByProps({
-        accessibilityLabel: 'Open Sia voice settings',
-      });
+      expect(
+        tree.root.findAllByProps({ accessibilityLabel: 'Open Sia voice settings' })
+          .length,
+      ).toBe(0);
+
       act(() => {
-        gearBtn.props.onPress();
+        capturedCtx.openVoiceSettings();
       });
 
       expect(navSpy).toHaveBeenCalledWith('VoiceStudioScreen');
@@ -479,10 +519,13 @@ describe('VoiceAssistantSheet & SiaHolographicOrb State Machine Unit Tests', () 
       expect(capturedCtx.assistantState).toBe('idle');
       expect(capturedCtx.isListening).toBe(false);
 
+      act(() => {
+        tree.unmount();
+      });
       navSpy.mockRestore();
     });
 
-    it('fills draft when tapping a suggestion capsule, executes once on Send, and passes exact clarification chip option', async () => {
+    it('passes exact clarification chip option via onSubmitTypedCommand when onActionSelected is omitted', async () => {
       const React = require('react');
       const ReactTestRenderer = require('react-test-renderer');
       const { act } = ReactTestRenderer;
@@ -491,49 +534,6 @@ describe('VoiceAssistantSheet & SiaHolographicOrb State Machine Unit Tests', () 
       let tree: any;
       act(() => {
         tree = ReactTestRenderer.create(
-          <VoiceAssistantSheet
-            visible={true}
-            assistantState="idle"
-            onClose={jest.fn()}
-            onSubmitTypedCommand={onSubmitTypedCommand}
-          />,
-        );
-      });
-
-      const promptsBtn = tree.root.findByProps({
-        accessibilityLabel: 'Show voice prompts',
-      });
-      act(() => {
-        promptsBtn.props.onPress();
-      });
-
-      const exampleChip = tree.root.findByProps({
-        accessibilityLabel: 'Suggestion: Add task to play badminton at 5 PM',
-      });
-      act(() => {
-        exampleChip.props.onPress();
-      });
-
-      const input = tree.root.findByProps({
-        accessibilityLabel: 'Type a command for Sia',
-      });
-      expect(input.props.value).toBe('Add task to play badminton at 5 PM');
-      expect(onSubmitTypedCommand).not.toHaveBeenCalled();
-
-      const sendBtn = tree.root.findByProps({
-        accessibilityLabel: 'Send typed command',
-      });
-      act(() => {
-        sendBtn.props.onPress();
-      });
-
-      expect(onSubmitTypedCommand).toHaveBeenCalledTimes(1);
-      expect(onSubmitTypedCommand).toHaveBeenCalledWith(
-        'Add task to play badminton at 5 PM',
-      );
-
-      act(() => {
-        tree.update(
           <VoiceAssistantSheet
             visible={true}
             assistantState="awaitingClarification"
@@ -557,8 +557,11 @@ describe('VoiceAssistantSheet & SiaHolographicOrb State Machine Unit Tests', () 
         chip.props.onPress();
       });
 
-      expect(onSubmitTypedCommand).toHaveBeenCalledTimes(2);
+      expect(onSubmitTypedCommand).toHaveBeenCalledTimes(1);
       expect(onSubmitTypedCommand).toHaveBeenLastCalledWith('7:00 PM');
+      act(() => {
+        tree.unmount();
+      });
     });
   });
 });
