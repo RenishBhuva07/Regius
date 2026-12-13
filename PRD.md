@@ -188,7 +188,7 @@ stateDiagram-v2
 | **P1**   | **OS-Level Scheduled Notifications**           | Native alarm/notification scheduling using local notification library.                                                | **Planned** (No notification lib installed yet)                                 |
 | **P1**   | **On-Device ONNX Kokoro TTS**                  | Truly offline neural TTS using bundled `.onnx` model via `onnxruntime-react-native`.                                  | **Partial** (JSI bridge patched, requires model bundle)                         |
 | **P2**   | **Remote Backend Cloud Sync**                  | User authentication, cloud sync for tasks/reminders/habits via REST API.                                              | **Planned** (`src/api` folders created as scaffolding)                          |
-| **P2**   | **Subscription & In-App Purchases**            | Regius Royal membership (Unlimited AI Voice, Custom Wake Words, All 8 Luxury Themes, 2x XP boost, Cloud Sync).        | **Implemented** (`PremiumContext`, `SubscriptionScreen`, `SubscriptionSection`) |
+| **P2**   | **Subscription & In-App Purchases**            | Regius Royal membership (Unlimited AI Voice, Custom Wake Words, All 8 Luxury Themes, 2x Coins boost, Cloud Sync).        | **Implemented** (`PremiumContext`, `SubscriptionScreen`, `SubscriptionSection`) |
 
 ---
 

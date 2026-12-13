@@ -276,7 +276,7 @@ graph LR
    - `PremiumContext`: Manages Regius Royal subscription state (`isPremium`, `currentPlan`, `subscribedAt`, `expiresAt`, `isTrialActive`, `trialDaysRemaining`), persists to `@regius_subscription_data`, provides `purchasePlan`, `restorePurchases`, and `cancelSubscription` APIs, and powers `SubscriptionScreen` and `SubscriptionSection`.
 5. **`MilestoneContext` & `MilestoneService`**:
    - Manages gamification progression and Pro feature entitlements earned via daily task completion, reminder clearance, and habit streaks.
-   - Calculates total XP (+15 Task, +10 Reminder, +20 Habit, +2/day Habit Streak) and evaluates current rank across 5 Royalty Prestige Tiers.
+   - Calculates total Regius Coins (+15 Task, +10 Reminder, +20 Habit, +2/day Habit Streak) and evaluates current rank across 7 Milestone Tiers (plus Start).
    - Manages dual-gate Pro access: users unlock bespoke luxury themes (_Cyprus Sand_, _Emerald Velvet_, _Celestial Azure_, _Obsidian Sovereign_) and Pro privileges (Haptic intensity, Wake word studio, Priority TTS) either by leveling up through discipline or via `isPremium: true`.
    - Persists historical metrics to `AsyncStorage` (`@regius_milestone_progression`).
 6. **`ThemeContext` & `useAppTheme`**:

@@ -890,7 +890,7 @@ The Regius Royal subscription flow embodies mindful luxury:
    - Signature 2-layer wrapper (`cardShadowWrapper` with volumetric shadow + inner ceramic rim `card`).
    - Radial golden light orb, editorial Ranade title, and 3 high-contrast micro-pills for core perks.
 3. **Value Proposition Grid**:
-   - 6 category-themed benefit cards featuring Lavender Purple (Unlimited TTS), 24K Gold (8 Artisan Themes), Tangerine Amber (Custom Wake Words), Indigo Violet (2x XP Boost), Emerald Mint (Encrypted Cloud Backup), and Coral Rose (Executive Daily Briefing).
+   - 6 category-themed benefit cards featuring Lavender Purple (Unlimited TTS), 24K Gold (8 Artisan Themes), Tangerine Amber (Custom Wake Words), Indigo Violet (2x Coins Boost), Emerald Mint (Encrypted Cloud Backup), and Coral Rose (Executive Daily Briefing).
 4. **Interactive Plan Selector**:
    - High-contrast tactile plan cards: Annual (Best Value / Save 50%), Monthly (Flexible), and Monarch Lifetime (One-time).
    - Dynamic selection ring and haptic vibration feedback (`Vibration.vibrate(20)`).
