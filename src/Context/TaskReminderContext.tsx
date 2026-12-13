@@ -38,8 +38,10 @@ import {
 } from '../Utils/taskDateUtils';
 import {
   deriveHabitState,
+  HabitScheduleEntry,
   hydrateStoredHabit,
   markHabitCheckedIn,
+  normalizeScheduleHistory,
   toggleHabitCheckIn,
 } from '../Utils/habitUtils';
 import {
@@ -179,6 +181,7 @@ export interface HabitItem {
   completedDates?: string[];
   notes?: string;
   createdAt?: string;
+  scheduleHistory?: HabitScheduleEntry[];
 }
 
 export const INITIAL_HABITS: HabitItem[] = [
@@ -1017,18 +1020,22 @@ export const TaskReminderProvider: React.FC<{ children: ReactNode }> = ({
     notes?: string;
   }): HabitItem | null => {
     if (!data.title.trim()) return null;
+    const now = new Date();
+    const todayISO = toLocalISODate(now);
+    const frequency = data.frequency || 'Daily';
     const newHabit: HabitItem = {
       id: `habit-${Date.now()}`,
       title: data.title.trim(),
       category: data.category || 'morning',
       streak: 0,
-      frequency: data.frequency || 'Daily',
+      frequency,
       completed: false,
       completedDates: [],
       timeOfDay: data.timeOfDay || '08:00 AM',
       accentColor: data.accentColor || Colors.HabitForestSage,
       notes: data.notes?.trim() || undefined,
-      createdAt: new Date().toISOString(),
+      createdAt: now.toISOString(),
+      scheduleHistory: [{ effectiveFrom: todayISO, frequency }],
     };
     const nextList = [newHabit, ...habitsRef.current];
     habitsRef.current = nextList;
@@ -1104,11 +1111,27 @@ export const TaskReminderProvider: React.FC<{ children: ReactNode }> = ({
     let updated: HabitItem | null = null;
     const nextList = habitsRef.current.map(h => {
       if (h.id === id) {
+        let nextScheduleHistory = normalizeScheduleHistory(
+          updates.scheduleHistory ?? h.scheduleHistory,
+        );
+        if (
+          updates.frequency &&
+          updates.frequency.trim() !== h.frequency.trim()
+        ) {
+          nextScheduleHistory = normalizeScheduleHistory([
+            ...nextScheduleHistory,
+            { effectiveFrom: todayISO, frequency: updates.frequency },
+          ]);
+        }
+
         updated = deriveHabitState(
           {
             ...h,
             ...updates,
             completedDates: updates.completedDates ?? h.completedDates ?? [],
+            ...(nextScheduleHistory.length > 0
+              ? { scheduleHistory: nextScheduleHistory }
+              : {}),
           },
           todayISO,
         );

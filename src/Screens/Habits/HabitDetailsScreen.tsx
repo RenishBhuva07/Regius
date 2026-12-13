@@ -32,6 +32,7 @@ import {
   Quote,
   Zap,
   RotateCw,
+  BarChart3,
 } from 'lucide-react-native';
 import Svg, {
   Rect,
@@ -676,9 +677,19 @@ export const HabitDetailsScreen: React.FC = () => {
                 Consistency Matrix
               </Text>
             </View>
-            <View style={styles.sectionHeaderCapsule}>
-              <Text style={styles.sectionHeaderCapsuleText}>LAST 7 DAYS</Text>
-            </View>
+            <HeaderActionButton
+              label="View insights"
+              icon={BarChart3}
+              iconPosition="right"
+              onPress={() =>
+                navigation.navigate('RegiusInsightsScreen', {
+                  initialTab: 'habits',
+                  initialRange: '30d',
+                  initialHabitId: habit.id,
+                })
+              }
+              accessibilityLabel={`View insights for ${habit.title}`}
+            />
           </View>
 
           {/* 2-Layer Cupboard Cabinet Outer Architecture */}

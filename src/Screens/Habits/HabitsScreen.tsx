@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
-import { Plus } from 'lucide-react-native';
+import { BarChart3, Plus } from 'lucide-react-native';
 import Toast from 'react-native-toast-message';
 
 import { Fonts } from '../../Theme/fonts';
@@ -30,6 +30,7 @@ import HabitSectionBackgroundSvg from './Components/HabitSectionBackgroundSvg';
 import AddHabitModal from '../../Components/AddHabitModal';
 import { ScreenHeader, SCREEN_HEADER_HEIGHT } from '../../Common/ScreenHeader';
 import { FlowSectionSheet } from '../../Common/FlowSectionSheet';
+import { HeaderActionButton } from '../../Common/HeaderActionButton';
 import { DailyQuoteFooter } from '../../Common/DailyQuoteFooter';
 import { EmptyStateView } from '../../Common/EmptyStateView';
 import HabitNotesDoodleSvg from './Components/HabitNotesDoodleSvg';
@@ -165,6 +166,23 @@ export const HabitsScreen: React.FC = () => {
         {/* Habit Streak & Consistency Bento Card matching DailyBriefingCard */}
         <View style={styles.bentoCardWrapper}>
           <HabitConsistencyBento habits={habits} />
+          <View style={styles.insightsActionRow}>
+            <Text style={[styles.insightsRowLabel, { color: textSecondary }]}>
+              Consistency & History
+            </Text>
+            <HeaderActionButton
+              label="Insights"
+              icon={BarChart3}
+              iconPosition="right"
+              onPress={() =>
+                navigation.navigate('RegiusInsightsScreen', {
+                  initialTab: 'habits',
+                  initialRange: '30d',
+                })
+              }
+              accessibilityLabel="Open Habit Insights"
+            />
+          </View>
         </View>
 
         {/* 3D Tactile Filter Capsules scrolling left to right edge */}
@@ -275,6 +293,17 @@ const styles = StyleSheet.create({
   bentoCardWrapper: {
     paddingTop: ResponsivePixels.size5,
     paddingHorizontal: ResponsivePixels.size10,
+  },
+  insightsActionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: ResponsivePixels.size6,
+    paddingTop: ResponsivePixels.size12,
+  },
+  insightsRowLabel: {
+    fontFamily: Fonts.poppins.semiBold,
+    fontSize: ResponsivePixels.size12_5,
   },
   habitsSection: {
     backgroundColor: Colors.SoftCream,

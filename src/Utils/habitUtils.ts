@@ -1,5 +1,10 @@
 import { addDaysToISO, parseLocalISODate, toLocalISODate } from './taskDateUtils';
 
+export interface HabitScheduleEntry {
+  effectiveFrom: string; // local YYYY-MM-DD
+  frequency: string;
+}
+
 export interface HabitRecordShape {
   id: string;
   title: string;
@@ -12,6 +17,7 @@ export interface HabitRecordShape {
   completedDates?: string[];
   notes?: string;
   createdAt?: string;
+  scheduleHistory?: HabitScheduleEntry[];
 }
 
 export interface HabitDayStatus {
@@ -73,14 +79,57 @@ export function isHabitScheduledOnDate(
   return true;
 }
 
+export function normalizeScheduleHistory(
+  history?: unknown,
+): HabitScheduleEntry[] {
+  if (!Array.isArray(history)) return [];
+  const byDate = new Map<string, string>();
+  for (const entry of history) {
+    if (
+      entry &&
+      typeof entry === 'object' &&
+      typeof (entry as HabitScheduleEntry).effectiveFrom === 'string' &&
+      ISO_DATE_RE.test((entry as HabitScheduleEntry).effectiveFrom) &&
+      typeof (entry as HabitScheduleEntry).frequency === 'string' &&
+      (entry as HabitScheduleEntry).frequency.trim().length > 0
+    ) {
+      byDate.set(
+        (entry as HabitScheduleEntry).effectiveFrom,
+        (entry as HabitScheduleEntry).frequency.trim(),
+      );
+    }
+  }
+  return Array.from(byDate.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([effectiveFrom, frequency]) => ({ effectiveFrom, frequency }));
+}
+
+export function getFrequencyForDateFromHistory(
+  scheduleHistory: HabitScheduleEntry[] | undefined,
+  dateISO: string,
+): string | undefined {
+  if (!scheduleHistory || scheduleHistory.length === 0) return undefined;
+  let active: string | undefined;
+  for (const entry of scheduleHistory) {
+    if (entry.effectiveFrom <= dateISO) {
+      active = entry.frequency;
+    } else {
+      break;
+    }
+  }
+  return active;
+}
+
 export function computeHabitStreak(
   completedDates: string[] | undefined,
   frequency: string | undefined,
   todayISO: string = toLocalISODate(),
+  scheduleHistory?: HabitScheduleEntry[],
 ): number {
   const completedSet = new Set(normalizeCompletedDates(completedDates));
   if (completedSet.size === 0) return 0;
 
+  const normalizedHistory = normalizeScheduleHistory(scheduleHistory);
   let streak = 0;
   let cursorISO = todayISO;
 
@@ -94,7 +143,9 @@ export function computeHabitStreak(
       continue;
     }
 
-    const scheduled = isHabitScheduledOnDate(frequency, cursorISO);
+    const effectiveFrequency =
+      getFrequencyForDateFromHistory(normalizedHistory, cursorISO) ?? frequency;
+    const scheduled = isHabitScheduledOnDate(effectiveFrequency, cursorISO);
     if (doneOnDay) {
       streak += 1;
     } else if (scheduled) {
@@ -113,10 +164,17 @@ export function deriveHabitState<T extends HabitRecordShape>(
 ): T {
   const completedDates = normalizeCompletedDates(habit.completedDates);
   const completed = completedDates.includes(todayISO);
-  const streak = computeHabitStreak(completedDates, habit.frequency, todayISO);
+  const scheduleHistory = normalizeScheduleHistory(habit.scheduleHistory);
+  const streak = computeHabitStreak(
+    completedDates,
+    habit.frequency,
+    todayISO,
+    scheduleHistory,
+  );
   return {
     ...habit,
     completedDates,
+    ...(scheduleHistory.length > 0 ? { scheduleHistory } : {}),
     completed,
     streak,
   };
@@ -137,6 +195,7 @@ export function hydrateStoredHabit<T extends HabitRecordShape>(
       : 'morning';
 
   const completedDates = normalizeCompletedDates(raw.completedDates);
+  const scheduleHistory = normalizeScheduleHistory(raw.scheduleHistory);
 
   const hydrated = {
     ...raw,
@@ -147,6 +206,7 @@ export function hydrateStoredHabit<T extends HabitRecordShape>(
     timeOfDay: raw.timeOfDay || '08:00 AM',
     accentColor: raw.accentColor || '#4A7C59',
     completedDates,
+    ...(scheduleHistory.length > 0 ? { scheduleHistory } : {}),
     completed: false,
     streak: 0,
   } as T;

@@ -22,7 +22,7 @@ import {
   DeviceEventEmitter,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Sun, Calendar, Plus } from 'lucide-react-native';
+import { Sun, Calendar, Plus, BarChart3 } from 'lucide-react-native';
 import {
   useNavigation,
   useFocusEffect,
@@ -38,6 +38,7 @@ import DailyBriefingCard from './Components/DailyBriefingCard';
 import DailyBalanceGrid from './Components/DailyBalanceGrid';
 import TimelineItemCard, { TimelineItem } from './Components/TimelineItemCard';
 import { FlowSectionSheet } from '../../Common/FlowSectionSheet';
+import { HeaderActionButton } from '../../Common/HeaderActionButton';
 import FlowSectionBackgroundSvg from './Components/FlowSectionBackgroundSvg';
 import LegendaryDoodleSvg from './Components/LegendaryDoodleSvg';
 import ResponsivePixels from '../../Assets/StyleUtilities/ResponsivePixels';
@@ -317,13 +318,13 @@ export const DashboardScreen: React.FC = () => {
         toggleReminder(item.originalId);
       }
 
-      Toast.show({
-        type: 'success',
-        text1: `${item.category} updated`,
-        text2: item.completed
-          ? 'Marked as incomplete.'
-          : 'Added to your completed focus items.',
-      });
+      if (item.completed) {
+        Toast.show({
+          type: 'success',
+          text1: `${item.category} updated`,
+          text2: 'Marked as incomplete.',
+        });
+      }
     },
     [toggleTask, toggleHabit, toggleReminder],
   );
@@ -664,6 +665,17 @@ const styles = StyleSheet.create({
     fontSize: ResponsivePixels.size27,
     color: Colors.RegiusInk,
     letterSpacing: -0.5,
+  },
+  insightsActionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: ResponsivePixels.size16,
+    paddingTop: ResponsivePixels.size12,
+  },
+  insightsRowLabel: {
+    fontFamily: Fonts.poppins.semiBold,
+    fontSize: ResponsivePixels.size12_5,
   },
   flowSection: {
     backgroundColor: Colors.SoftCream,

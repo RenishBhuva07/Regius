@@ -29,6 +29,7 @@ import {
   Sparkles,
   CalendarClock,
   ArrowUpDown,
+  BarChart3,
 } from 'lucide-react-native';
 import Toast from 'react-native-toast-message';
 
@@ -330,15 +331,11 @@ export const TasksScreen: React.FC<any> = ({ route }) => {
   const handleToggleTask = useCallback(
     (id: string) => {
       const updated = toggleTask(id);
-      if (updated) {
+      if (updated && !updated.done) {
         Toast.show({
           type: 'success',
-          text1: updated.done ? 'Task completed' : 'Task active',
-          text2: updated.done
-            ? updated.recurrence && updated.recurrence !== 'none'
-              ? 'Completed & next occurrence scheduled.'
-              : 'Marked as completed.'
-            : 'Returned to your active task list.',
+          text1: 'Task active',
+          text2: 'Returned to your active task list.',
         });
       }
     },
@@ -977,6 +974,17 @@ const styles = StyleSheet.create({
     paddingTop: ResponsivePixels.size5,
     paddingHorizontal: ResponsivePixels.size10,
     marginBottom: ResponsivePixels.size4,
+  },
+  insightsActionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: ResponsivePixels.size6,
+    paddingTop: ResponsivePixels.size12,
+  },
+  insightsRowLabel: {
+    fontFamily: Fonts.poppins.semiBold,
+    fontSize: ResponsivePixels.size12_5,
   },
   taskSection: {
     backgroundColor: Colors.SoftCream,

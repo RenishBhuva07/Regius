@@ -21,7 +21,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
-import { Plus, Bell, CheckCircle2, BellOff } from 'lucide-react-native';
+import { Plus, Bell, CheckCircle2, BellOff, BarChart3 } from 'lucide-react-native';
 import Toast from 'react-native-toast-message';
 
 import { Fonts } from '../../Theme/fonts';
@@ -41,6 +41,7 @@ import {
   FlowSectionSheet,
   DailyQuoteFooter,
   EmptyStateView,
+  HeaderActionButton,
 } from '../../Common';
 
 import ReminderScheduleBento from './Components/ReminderScheduleBento';
@@ -396,6 +397,23 @@ export const RemindersScreen: React.FC<any> = ({ route }) => {
             reminders={reminders}
             onAddReminder={openReminderModal}
           />
+          <View style={styles.insightsActionRow}>
+            <Text style={[styles.insightsRowLabel, { color: textSecondary }]}>
+              Schedule & History
+            </Text>
+            <HeaderActionButton
+              label="Insights"
+              icon={BarChart3}
+              iconPosition="right"
+              onPress={() =>
+                navigation.navigate('RegiusInsightsScreen', {
+                  initialTab: 'reminders',
+                  initialRange: '30d',
+                })
+              }
+              accessibilityLabel="Open Reminder Insights"
+            />
+          </View>
         </View>
 
         {/* Signature Regius Tactile Segmented Tabs */}
@@ -661,6 +679,17 @@ const styles = StyleSheet.create({
     paddingTop: ResponsivePixels.size5,
     paddingHorizontal: ResponsivePixels.size10,
     marginBottom: ResponsivePixels.size4,
+  },
+  insightsActionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: ResponsivePixels.size6,
+    paddingTop: ResponsivePixels.size12,
+  },
+  insightsRowLabel: {
+    fontFamily: Fonts.poppins.semiBold,
+    fontSize: ResponsivePixels.size12_5,
   },
 
   // Reminders Section Container matching TasksScreen & HabitsScreen

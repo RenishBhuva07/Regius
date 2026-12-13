@@ -22,7 +22,8 @@ import {
   MilestoneDetailsScreen,
 } from '../Screens/Milestones';
 import { SubscriptionScreen } from '../Screens/Subscription';
-import { HabitDetailsScreen } from '../Screens/Habits';
+import { HabitDetailsScreen, HabitInsightsScreen } from '../Screens/Habits';
+import { RegiusInsightsScreen } from '../Screens/Insights';
 import { TaskDetailsScreen } from '../Screens/Tasks';
 import { ReminderDetailsScreen } from '../Screens/Reminders';
 import { AuthContext } from '../Context/AuthContext';
@@ -167,6 +168,16 @@ export default function AppNavigator() {
           <Stack.Screen
             name="HabitDetailsScreen"
             component={HabitDetailsScreen}
+            options={{ animation: 'slide_from_right' }}
+          />
+          <Stack.Screen
+            name="HabitInsightsScreen"
+            component={HabitInsightsScreen}
+            options={{ animation: 'slide_from_right' }}
+          />
+          <Stack.Screen
+            name="RegiusInsightsScreen"
+            component={RegiusInsightsScreen}
             options={{ animation: 'slide_from_right' }}
           />
           <Stack.Screen
