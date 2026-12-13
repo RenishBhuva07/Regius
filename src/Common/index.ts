@@ -27,4 +27,6 @@ export * from './CustomCategoryModal';
 export * from './HeaderActionButton';
 export * from './MiniAcousticBars';
 export * from './SettingsButton';
+export * from './RecessedText';
 export * from './DailyQuoteFooter';
+export * from './OrnateAddButton';

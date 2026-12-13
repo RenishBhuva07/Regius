@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
-import { Plus, Flame } from 'lucide-react-native';
+import { Plus } from 'lucide-react-native';
 import Toast from 'react-native-toast-message';
 
 import { Fonts } from '../../Theme/fonts';
@@ -31,7 +31,9 @@ import AddHabitModal from '../../Components/AddHabitModal';
 import { ScreenHeader, SCREEN_HEADER_HEIGHT } from '../../Common/ScreenHeader';
 import { FlowSectionSheet } from '../../Common/FlowSectionSheet';
 import { DailyQuoteFooter } from '../../Common/DailyQuoteFooter';
+import { EmptyStateView } from '../../Common/EmptyStateView';
 import HabitNotesDoodleSvg from './Components/HabitNotesDoodleSvg';
+import HabitEmptyDoodleSvg from './Components/HabitEmptyDoodleSvg';
 import ResponsivePixels from '../../Assets/StyleUtilities/ResponsivePixels';
 
 const HabitListSeparator = () => <View style={styles.listSeparator} />;
@@ -200,43 +202,34 @@ export const HabitsScreen: React.FC = () => {
             )}
             ItemSeparatorComponent={HabitListSeparator}
             ListEmptyComponent={
-              <View
-                style={[
-                  styles.emptyCard,
-                  isDarkMode && {
-                    backgroundColor: Colors.DarkCardBackground,
-                    borderColor: Colors.DarkBorderSubtle,
-                  },
-                ]}
-              >
-                <Flame
-                  size={ResponsivePixels.size32}
-                  color={
-                    isDarkMode
-                      ? Colors.DarkTitleCompleted
-                      : Colors.EmptyFlameWarmGray
-                  }
-                  strokeWidth={1.5}
+              filter !== 'all' && habits.length > 0 ? (
+                <EmptyStateView
+                  illustration={<HabitEmptyDoodleSvg />}
+                  title="No matching habits"
+                  subtitle="No habits match this ritual window."
+                  action={{
+                    label: 'View all',
+                    onPress: () => setFilter('all'),
+                  }}
                 />
-                <Text style={[styles.emptyTitle, { color: textPrimary }]}>
-                  No Rituals In This Flow
-                </Text>
-                <Text style={[styles.emptySubtitle, { color: textSecondary }]}>
-                  Tap below to establish your next healthy daily habit.
-                </Text>
-                <TouchableOpacity
-                  activeOpacity={0.8}
-                  onPress={openHabitModal}
-                  style={styles.emptyCreateBtn}
-                >
-                  <Plus
-                    size={ResponsivePixels.size14}
-                    color={Colors.PureWhite}
-                    strokeWidth={2.4}
-                  />
-                  <Text style={styles.emptyCreateText}>Add Habit</Text>
-                </TouchableOpacity>
-              </View>
+              ) : (
+                <EmptyStateView
+                  illustration={<HabitEmptyDoodleSvg />}
+                  title="Every streak starts with one"
+                  subtitle="Add a habit you’d like to come back to."
+                  action={{
+                    label: 'Add Habit',
+                    onPress: openHabitModal,
+                    icon: (
+                      <Plus
+                        size={ResponsivePixels.size15}
+                        color={Colors.PureWhite}
+                        strokeWidth={2.5}
+                      />
+                    ),
+                  }}
+                />
+              )
             }
           />
 
@@ -384,45 +377,6 @@ const styles = StyleSheet.create({
   },
   listSeparator: {
     height: ResponsivePixels.size12,
-  },
-  emptyCard: {
-    backgroundColor: Colors.PureWhite,
-    borderRadius: ResponsivePixels.size22,
-    padding: ResponsivePixels.size30,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1.5,
-    borderColor: Colors.DetailWarmBorder,
-    gap: ResponsivePixels.size8,
-    marginHorizontal: 0,
-  },
-  emptyTitle: {
-    fontFamily: Fonts.poppins.semiBold,
-    fontSize: ResponsivePixels.size15,
-    color: Colors.RegiusInk,
-    marginTop: ResponsivePixels.size4,
-  },
-  emptySubtitle: {
-    fontFamily: Fonts.poppins.regular,
-    fontSize: ResponsivePixels.size12,
-    color: Colors.DisabledGrayText,
-    textAlign: 'center',
-    paddingHorizontal: ResponsivePixels.size20,
-  },
-  emptyCreateBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: ResponsivePixels.size6,
-    backgroundColor: Colors.MidnightCharcoal,
-    paddingHorizontal: ResponsivePixels.size16,
-    paddingVertical: ResponsivePixels.size9,
-    borderRadius: ResponsivePixels.size18,
-    marginTop: ResponsivePixels.size8,
-  },
-  emptyCreateText: {
-    fontFamily: Fonts.poppins.semiBold,
-    fontSize: ResponsivePixels.size12,
-    color: Colors.PureWhite,
   },
 });
 

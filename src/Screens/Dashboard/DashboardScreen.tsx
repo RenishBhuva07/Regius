@@ -19,9 +19,10 @@ import {
   NativeSyntheticEvent,
   NativeScrollEvent,
   Dimensions,
+  DeviceEventEmitter,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Sun, Calendar } from 'lucide-react-native';
+import { Sun, Calendar, Plus } from 'lucide-react-native';
 import {
   useNavigation,
   useFocusEffect,
@@ -41,6 +42,8 @@ import FlowSectionBackgroundSvg from './Components/FlowSectionBackgroundSvg';
 import LegendaryDoodleSvg from './Components/LegendaryDoodleSvg';
 import ResponsivePixels from '../../Assets/StyleUtilities/ResponsivePixels';
 import { DailyQuoteFooter } from '../../Common/DailyQuoteFooter';
+import { EmptyStateView } from '../../Common/EmptyStateView';
+import DashboardEmptyDoodleSvg from './Components/DashboardEmptyDoodleSvg';
 import { useAppTheme } from '../../Theme/useAppTheme';
 import DashboardHeader, { HEADER_HEIGHT } from './Components/DashboardHeader';
 import FlowFilterTabs, { FlowFilter } from './Components/FlowFilterTabs';
@@ -63,8 +66,9 @@ export const DashboardScreen: React.FC = () => {
     canvasTextSecondary,
     accentDeep,
   } = useAppTheme();
-  const { tasks, toggleTask, habits, toggleHabit } = useTaskReminder();
-  const { reminders, toggleReminder } = useReminders();
+  const { tasks, toggleTask, habits, toggleHabit, openTaskModal, openHabitModal } =
+    useTaskReminder();
+  const { reminders, toggleReminder, openReminderModal } = useReminders();
 
   const {
     assistantName,
@@ -514,13 +518,77 @@ export const DashboardScreen: React.FC = () => {
               </View>
             )}
 
-            {scheduledItems.length === 0 && unscheduledItems.length === 0 && (
-              <View style={styles.emptyFlowState}>
-                <Text style={styles.emptyFlowText}>
-                  No {activeFilter === 'all' ? 'items' : activeFilter} for today
-                </Text>
-              </View>
-            )}
+            {scheduledItems.length === 0 &&
+              unscheduledItems.length === 0 &&
+              (() => {
+                const plusIcon = (
+                  <Plus
+                    size={ResponsivePixels.size15}
+                    color={Colors.PureWhite}
+                    strokeWidth={2.5}
+                  />
+                );
+
+                if (activeFilter === 'tasks') {
+                  return (
+                    <EmptyStateView
+                      illustration={<DashboardEmptyDoodleSvg />}
+                      title="No tasks for today"
+                      subtitle="Your task list for today is clear."
+                      action={{
+                        label: 'Add Task',
+                        onPress: () => openTaskModal({ dueDate: todayISO }),
+                        icon: plusIcon,
+                      }}
+                    />
+                  );
+                }
+
+                if (activeFilter === 'reminders') {
+                  return (
+                    <EmptyStateView
+                      illustration={<DashboardEmptyDoodleSvg />}
+                      title="No reminders for today"
+                      subtitle="No alerts scheduled for today."
+                      action={{
+                        label: 'Add Reminder',
+                        onPress: () =>
+                          openReminderModal({ scheduledDate: todayISO }),
+                        icon: plusIcon,
+                      }}
+                    />
+                  );
+                }
+
+                if (activeFilter === 'habits') {
+                  return (
+                    <EmptyStateView
+                      illustration={<DashboardEmptyDoodleSvg />}
+                      title="No habits for today"
+                      subtitle="No daily rituals scheduled for today."
+                      action={{
+                        label: 'Add Habit',
+                        onPress: openHabitModal,
+                        icon: plusIcon,
+                      }}
+                    />
+                  );
+                }
+
+                return (
+                  <EmptyStateView
+                    illustration={<DashboardEmptyDoodleSvg />}
+                    title="A little room to breathe"
+                    subtitle="Nothing on your list today. Add something if you’d like."
+                    action={{
+                      label: 'Quick Add',
+                      onPress: () =>
+                        DeviceEventEmitter.emit('OPEN_QUICK_ADD_SHEET'),
+                      icon: plusIcon,
+                    }}
+                  />
+                );
+              })()}
           </View>
 
           {/* Footer brand watermark */}
@@ -673,16 +741,6 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.poppins.medium,
     fontSize: ResponsivePixels.size12,
     color: Colors.Grey,
-  },
-  emptyFlowState: {
-    paddingVertical: ResponsivePixels.size24,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  emptyFlowText: {
-    fontFamily: Fonts.poppins.medium,
-    fontSize: ResponsivePixels.size13,
-    color: Colors.TimelineMutedGray,
   },
 });
 

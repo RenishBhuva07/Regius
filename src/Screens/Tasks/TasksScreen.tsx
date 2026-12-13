@@ -46,6 +46,7 @@ import {
   HeaderActionButton,
   Badge,
   UnifiedSchedulePickerModal,
+  EmptyStateView,
 } from '../../Common';
 
 import TaskSectionBackgroundSvg from './Components/TaskSectionBackgroundSvg';
@@ -53,6 +54,7 @@ import TaskProductivityBento from './Components/TaskProductivityBento';
 import TaskCategoryCarousel from './Components/TaskCategoryCarousel';
 import TaskCardItem from './Components/TaskCardItem';
 import TaskCompleteDoodleSvg from './Components/TaskCompleteDoodleSvg';
+import TaskEmptyDoodleSvg from './Components/TaskEmptyDoodleSvg';
 import UpcomingAgendaStrip from './Components/UpcomingAgendaStrip';
 import AddTaskModal from '../../Components/AddTaskModal';
 import { useAppTheme } from '../../Theme/useAppTheme';
@@ -484,75 +486,101 @@ export const TasksScreen: React.FC<any> = ({ route }) => {
   };
 
   const renderEmptyState = () => {
-    let emptyTitle = 'No Tasks Yet';
-    let emptySubtitle = 'Tap below to craft your next objective.';
-    let ctaLabel = 'Add Task';
+    const hasSearch = searchQuery.trim().length > 0;
+    const hasPriority = priorityFilter !== 'all';
+    const hasCategory = selectedCategory !== null;
 
-    if (searchQuery.trim() || priorityFilter !== 'all') {
-      emptyTitle = 'No Matching Tasks';
-      emptySubtitle = 'Try clearing your search or priority filter.';
-    } else if (activeHorizon === 'completed') {
-      emptyTitle = 'No Completed Tasks Yet';
+    let emptyTitle =
+      tasks.length === 0 ? 'Make the first move' : 'Nothing due today';
+    let emptySubtitle =
+      tasks.length === 0
+        ? 'Add a task you’d like to get done.'
+        : 'You’re clear for today. Add a task or check upcoming horizons.';
+    let action:
+      | { label: string; onPress: () => void; icon?: React.ReactNode }
+      | undefined = {
+      label: 'Add Task',
+      onPress: () => handleOpenAddForContext(),
+      icon: (
+        <Plus
+          size={ResponsivePixels.size15}
+          color={Colors.PureWhite}
+          strokeWidth={2.5}
+        />
+      ),
+    };
+
+    if (hasSearch || hasPriority) {
+      emptyTitle = 'No matching tasks';
+      if (hasSearch && hasPriority) {
+        emptySubtitle = 'No tasks match your search and priority filter.';
+        action = {
+          label: 'Reset filters',
+          onPress: () => {
+            setSearchQuery('');
+            setPriorityFilter('all');
+          },
+        };
+      } else if (hasSearch) {
+        emptySubtitle = 'No tasks match your current search.';
+        action = {
+          label: 'Clear search',
+          onPress: () => setSearchQuery(''),
+        };
+      } else {
+        emptySubtitle = 'No tasks match this priority filter.';
+        action = {
+          label: 'Reset filters',
+          onPress: () => setPriorityFilter('all'),
+        };
+      }
+    } else if (hasCategory && tasks.length > 0) {
+      emptyTitle = 'No matching tasks';
       emptySubtitle =
-        'Completed tasks will appear here as you conquer your daily focus.';
+        activeHorizon === 'completed'
+          ? 'No completed tasks match this category.'
+          : 'No tasks in this horizon match the selected category.';
+      action = {
+        label: 'View all',
+        onPress: () => setSelectedCategory(null),
+      };
+    } else if (activeHorizon === 'completed') {
+      emptyTitle = 'No completed tasks yet';
+      emptySubtitle =
+        'Completed tasks will appear here as you finish your daily focus.';
+      action = undefined;
     } else if (activeHorizon === 'upcoming') {
       emptyTitle = selectedUpcomingDate
         ? `Nothing on ${formatShortDateBadge(selectedUpcomingDate, todayISO)}`
-        : 'No Upcoming Tasks';
+        : 'No upcoming tasks';
       emptySubtitle =
         'Plan ahead by scheduling an objective for any future date.';
-      ctaLabel = selectedUpcomingDate
-        ? `Add for ${formatShortDateBadge(selectedUpcomingDate, todayISO)}`
-        : 'Schedule Future Task';
+      action = {
+        label: selectedUpcomingDate
+          ? `Add for ${formatShortDateBadge(selectedUpcomingDate, todayISO)}`
+          : 'Add Task',
+        onPress: () => handleOpenAddForContext(),
+        icon: (
+          <Plus
+            size={ResponsivePixels.size15}
+            color={Colors.PureWhite}
+            strokeWidth={2.5}
+          />
+        ),
+      };
     } else if (activeHorizon === 'anytime') {
-      emptyTitle = 'Anytime Backlog Clear';
+      emptyTitle = 'Anytime backlog clear';
       emptySubtitle =
         'Capture flexible tasks without a fixed due date for when inspiration strikes.';
-      ctaLabel = 'Add Anytime Task';
     }
 
     return (
-      <View style={styles.emptyContainer}>
-        {activeHorizon === 'completed' ? (
-          <CheckCircle2
-            size={ResponsivePixels.size38}
-            color={Colors.ToastSuccessAccent}
-            strokeWidth={1.6}
-          />
-        ) : activeHorizon === 'upcoming' ? (
-          <CalendarDays
-            size={ResponsivePixels.size38}
-            color={Colors.LavenderPurple}
-            strokeWidth={1.5}
-          />
-        ) : (
-          <CheckSquare
-            size={ResponsivePixels.size38}
-            color={Colors.Gray300}
-            strokeWidth={1.5}
-          />
-        )}
-        <Text style={[styles.emptyTitle, { color: textPrimary }]}>
-          {emptyTitle}
-        </Text>
-        <Text style={[styles.emptySubtitle, { color: textSecondary }]}>
-          {emptySubtitle}
-        </Text>
-        {activeHorizon !== 'completed' && (
-          <TouchableOpacity
-            activeOpacity={0.85}
-            style={styles.addEmptyBtn}
-            onPress={() => handleOpenAddForContext()}
-          >
-            <Plus
-              size={ResponsivePixels.size14}
-              color={Colors.PureWhite}
-              strokeWidth={2.4}
-            />
-            <Text style={styles.addEmptyBtnText}>{ctaLabel}</Text>
-          </TouchableOpacity>
-        )}
-      </View>
+      <EmptyStateView
+        illustration={<TaskEmptyDoodleSvg />}
+        title={emptyTitle}
+        subtitle={emptySubtitle}
+        action={action}
+      />
     );
   };
 
@@ -1103,41 +1131,6 @@ const styles = StyleSheet.create({
     ...Typography.bodyMediumPoppinsSemiBold,
     color: Colors.PureWhite,
     fontSize: ResponsivePixels.size13_5,
-  },
-  emptyContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: ResponsivePixels.size40,
-    paddingHorizontal: ResponsivePixels.size20,
-    gap: ResponsivePixels.size8,
-  },
-  emptyTitle: {
-    ...Typography.bodyMediumPoppinsSemiBold,
-    color: Colors.Gray700,
-    fontSize: ResponsivePixels.size15,
-    marginTop: ResponsivePixels.size6,
-  },
-  emptySubtitle: {
-    ...Typography.bodySmallPoppinsRegular,
-    color: Colors.Gray400,
-    textAlign: 'center',
-    paddingHorizontal: ResponsivePixels.size20,
-    lineHeight: ResponsivePixels.size18,
-  },
-  addEmptyBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: ResponsivePixels.size6,
-    backgroundColor: Colors.MidnightCharcoal,
-    paddingHorizontal: ResponsivePixels.size20,
-    paddingVertical: ResponsivePixels.size10,
-    borderRadius: ResponsivePixels.size50,
-    marginTop: ResponsivePixels.size12,
-  },
-  addEmptyBtnText: {
-    ...Typography.bodySmallPoppinsSemiBold,
-    color: Colors.PureWhite,
-    fontSize: ResponsivePixels.size12_5,
   },
 });
 

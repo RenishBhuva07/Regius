@@ -2,21 +2,20 @@ import React from 'react';
 import {
   View,
   Text,
-  TouchableOpacity,
   StyleSheet,
   StyleProp,
   ViewStyle,
-  Platform,
 } from 'react-native';
-import { Fonts } from '../Theme/fonts';
-import { Colors } from '../Assets/StyleUtilities/Colors';
-import { useTheme } from '../Theme/ThemeContext';
+import { Typography } from '../Theme/Typographys';
+import { useAppTheme } from '../Theme/useAppTheme';
 import ResponsivePixels from '../Assets/StyleUtilities/ResponsivePixels';
+import { OrnateAddButton } from './OrnateAddButton';
 
 export interface EmptyStateAction {
   label: string;
   onPress: () => void;
   icon?: React.ReactNode;
+  accessibilityLabel?: string;
 }
 
 export interface EmptyStateViewProps {
@@ -29,38 +28,39 @@ export interface EmptyStateViewProps {
 
 export const EmptyStateView: React.FC<EmptyStateViewProps> = React.memo(
   ({ illustration, title, subtitle, action, containerStyle }) => {
-    const { isDarkMode } = useTheme();
-
-    const titleColor = isDarkMode ? Colors.PureWhite : Colors.PureBlack;
-    const subtitleColor = isDarkMode ? Colors.SteelMist : Colors.SubtitleGray;
+    const { textPrimary, textSecondary } = useAppTheme();
 
     return (
       <View style={[styles.emptyContainer, containerStyle]}>
         {illustration && (
-          <View style={styles.illustrationWrapper}>{illustration}</View>
+          <View
+            style={styles.illustrationWrapper}
+            pointerEvents="none"
+            accessible={false}
+            accessibilityElementsHidden={true}
+            importantForAccessibility="no-hide-descendants"
+          >
+            {illustration}
+          </View>
         )}
 
-        <Text style={[styles.emptyTitle, { color: titleColor }]}>{title}</Text>
+        <Text style={[styles.emptyTitle, { color: textPrimary }]}>{title}</Text>
 
         {subtitle && (
-          <Text style={[styles.emptySubtitle, { color: subtitleColor }]}>
+          <Text style={[styles.emptySubtitle, { color: textSecondary }]}>
             {subtitle}
           </Text>
         )}
 
         {action && (
-          <TouchableOpacity
-            activeOpacity={0.85}
-            style={styles.actionBtn}
+          <OrnateAddButton
+            shape="pill"
+            label={action.label}
+            icon={action.icon}
             onPress={action.onPress}
-            accessibilityRole="button"
-            accessibilityLabel={action.label}
-          >
-            {action.icon && (
-              <View style={styles.actionBtnIcon}>{action.icon}</View>
-            )}
-            <Text style={styles.actionBtnText}>{action.label}</Text>
-          </TouchableOpacity>
+            accessibilityLabel={action.accessibilityLabel || action.label}
+            containerStyle={styles.actionBtn}
+          />
         )}
       </View>
     );
@@ -71,62 +71,29 @@ const styles = StyleSheet.create({
   emptyContainer: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: ResponsivePixels.size36,
-    paddingHorizontal: ResponsivePixels.size24,
+    paddingVertical: ResponsivePixels.size40,
+    paddingHorizontal: ResponsivePixels.size20,
+    gap: ResponsivePixels.size8,
   },
   illustrationWrapper: {
-    marginBottom: ResponsivePixels.size14,
     alignItems: 'center',
     justifyContent: 'center',
   },
   emptyTitle: {
-    fontFamily: Fonts.ranade.bold,
-    fontSize: ResponsivePixels.size18,
+    ...Typography.bodyMediumPoppinsSemiBold,
+    fontSize: ResponsivePixels.size15,
     textAlign: 'center',
-    letterSpacing: -0.2,
-    marginBottom: ResponsivePixels.size6,
+    marginTop: ResponsivePixels.size6,
   },
   emptySubtitle: {
-    fontFamily: Fonts.poppins.regular,
-    fontSize: ResponsivePixels.size13,
+    ...Typography.bodySmallPoppinsRegular,
     textAlign: 'center',
-    lineHeight: ResponsivePixels.size19,
-    maxWidth: ResponsivePixels.size280,
+    paddingHorizontal: ResponsivePixels.size20,
+    lineHeight: ResponsivePixels.size18,
+    maxWidth: ResponsivePixels.size300,
   },
   actionBtn: {
-    marginTop: ResponsivePixels.size18,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Colors.MidnightCharcoal,
-    paddingHorizontal: ResponsivePixels.size18,
-    paddingVertical: ResponsivePixels.size9,
-    borderRadius: ResponsivePixels.size24,
-    borderWidth: 1,
-    borderColor: Colors.DarkButtonBorder,
-    borderBottomWidth: 2.5,
-    borderBottomColor: Colors.DarkButtonBottom,
-    gap: ResponsivePixels.size6,
-    ...Platform.select({
-      ios: {
-        shadowColor: Colors.PureBlack,
-        shadowOffset: { width: 0, height: 3 },
-        shadowOpacity: 0.18,
-        shadowRadius: 5,
-      },
-      android: {
-        elevation: 3,
-      },
-    }),
-  },
-  actionBtnIcon: {
-    marginRight: ResponsivePixels.size2,
-  },
-  actionBtnText: {
-    fontFamily: Fonts.poppins.semiBold,
-    fontSize: ResponsivePixels.size13,
-    color: Colors.PureWhite,
-    letterSpacing: 0.1,
+    marginTop: ResponsivePixels.size12,
   },
 });
 

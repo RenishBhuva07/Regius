@@ -7,6 +7,7 @@ import {
   Animated,
   Dimensions,
   Platform,
+  DeviceEventEmitter,
 } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
@@ -18,7 +19,7 @@ import { DashboardScreen } from '../Screens/Dashboard';
 import TasksScreen from '../Screens/Tasks/TasksScreen';
 import RemindersScreen from '../Screens/Reminders/RemindersScreen';
 import { HabitsScreen } from '../Screens/Habits';
-import { Colors, withAlpha } from '../Assets/StyleUtilities/Colors';
+import { Colors } from '../Assets/StyleUtilities/Colors';
 import ResponsivePixels from '../Assets/StyleUtilities/ResponsivePixels';
 import { useTheme } from '../Theme/ThemeContext';
 import { Typography } from '../Theme/Typographys';
@@ -76,7 +77,7 @@ const CurvedBar: React.FC = () => {
 // Tab definitions
 
 const LEFT_TABS = [
-  { name: 'Dashboard', label: 'Dashboard', Icon: House },
+  { name: 'Dashboard', label: "Today's", Icon: House },
   { name: 'Tasks', label: 'Tasks', Icon: CheckSquare },
 ];
 const RIGHT_TABS = [
@@ -184,6 +185,13 @@ const CustomTabBar: React.FC<BottomTabBarProps> = ({ state, navigation }) => {
     ]).start();
   };
 
+  React.useEffect(() => {
+    const sub = DeviceEventEmitter.addListener('OPEN_QUICK_ADD_SHEET', () => {
+      openSheet();
+    });
+    return () => sub.remove();
+  }, []);
+
   const closeSheet = () => {
     setIsSheetOpen(false);
     Animated.parallel([
@@ -246,6 +254,10 @@ const CustomTabBar: React.FC<BottomTabBarProps> = ({ state, navigation }) => {
     outputRange: ['0deg', '135deg'],
   });
 
+  const inactiveForeground = isDarkMode
+    ? Colors.NavTabInactiveDark
+    : Colors.NavTabInactiveLight;
+
   const renderTab = (
     tab: { name: string; label: string; Icon: React.ComponentType<any> },
     tabIdx: number,
@@ -259,6 +271,9 @@ const CustomTabBar: React.FC<BottomTabBarProps> = ({ state, navigation }) => {
         activeOpacity={0.8}
         onPress={() => pressTab(tab.name, focused, tabIdx)}
         style={styles.tabItem}
+        accessibilityRole="tab"
+        accessibilityState={{ selected: focused }}
+        accessibilityLabel={tab.label}
       >
         <Animated.View
           style={[
@@ -268,16 +283,19 @@ const CustomTabBar: React.FC<BottomTabBarProps> = ({ state, navigation }) => {
         >
           <tab.Icon
             size={ResponsivePixels.size22}
-            color={
-              focused
-                ? Colors.PureWhite
-                : withAlpha(Colors.PureWhite, 0.65)
-            }
-            strokeWidth={focused ? 2.4 : 1.7}
+            color={focused ? Colors.PureWhite : inactiveForeground}
+            strokeWidth={focused ? 2.4 : 1.9}
           />
           <Text
             numberOfLines={1}
-            style={[styles.label, focused && styles.labelActive]}
+            adjustsFontSizeToFit
+            minimumFontScale={0.85}
+            maxFontSizeMultiplier={1.15}
+            style={[
+              styles.label,
+              { color: inactiveForeground },
+              focused && styles.labelActive,
+            ]}
           >
             {tab.label}
           </Text>
@@ -587,18 +605,20 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   label: {
-    ...Typography.bodySuperSmallPoppinsRegularLoose,
-    fontFamily: Fonts.poppins.medium,
-    fontSize: ResponsivePixels.size9_5,
-    lineHeight: ResponsivePixels.size12,
+    ...Typography.bodySuperSmallPoppinsSemiBoldLoose,
+    fontFamily: Fonts.poppins.semiBold,
+    fontSize: ResponsivePixels.size10,
+    lineHeight: ResponsivePixels.size13,
+    includeFontPadding: false,
     textAlign: 'center',
-    color: withAlpha(Colors.PureWhite, 0.7),
+    color: Colors.NavTabInactiveLight,
   },
   labelActive: {
     ...Typography.bodySuperSmallPoppinsSemiBoldLoose,
     fontFamily: Fonts.poppins.bold,
-    fontSize: ResponsivePixels.size9_5,
-    lineHeight: ResponsivePixels.size12,
+    fontSize: ResponsivePixels.size10,
+    lineHeight: ResponsivePixels.size13,
+    includeFontPadding: false,
     textAlign: 'center',
     color: Colors.PureWhite,
   },
@@ -624,12 +644,12 @@ const styles = StyleSheet.create({
   btnShadow: {
     ...Platform.select({
       ios: {
-        shadowColor: Colors.PureBlack,
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.22,
-        shadowRadius: 8,
+        shadowColor: Colors.LavenderPurple,
+        shadowOffset: { width: 0, height: 5 },
+        shadowOpacity: 0.45,
+        shadowRadius: 12,
       },
-      android: { elevation: 12 },
+      android: { elevation: 16 },
     }),
   },
   btnCircle: {

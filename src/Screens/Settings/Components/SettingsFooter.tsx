@@ -1,43 +1,79 @@
-import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import React, { useMemo } from 'react';
+import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
 import { Fonts } from '../../../Theme/fonts';
-import Colors from '../../../Assets/StyleUtilities/Colors';
+import Colors, { withAlpha } from '../../../Assets/StyleUtilities/Colors';
 import ResponsivePixels from '../../../Assets/StyleUtilities/ResponsivePixels';
 import { useAppTheme } from '../../../Theme/useAppTheme';
+import { RecessedText, RecessedTextSegment } from '../../../Common/RecessedText';
 import { useSettingsTheme } from './types';
 import SettingsWatermarkDoodleSvg from './SettingsWatermarkDoodleSvg';
 
 export const SettingsFooter: React.FC = () => {
   const { isDarkMode } = useSettingsTheme();
-  const { canvasWatermarkText, canvasWatermarkSubtext } = useAppTheme();
+  const { canvasWatermarkSubtext } = useAppTheme();
+  const { width, fontScale } = useWindowDimensions();
 
-  const watermarkColor = canvasWatermarkText;
+  const isCompactLayout = width < 360 || fontScale >= 1.25;
+  const isVeryNarrow = width < 320;
+
   const subtextColor = canvasWatermarkSubtext;
   const regiusHighlightColor = isDarkMode
-    ? Colors.PeriwinkleSoft
-    : Colors.LavenderPurple;
+    ? withAlpha(Colors.PeriwinkleSoft, 0.72)
+    : withAlpha(Colors.LavenderPurple, 0.78);
+
+  const sloganSegments = useMemo<RecessedTextSegment[]>(
+    () => [
+      {
+        text: 'Regius',
+        style: [
+          isVeryNarrow ? styles.regiusHighlightCompact : styles.regiusHighlight,
+          { color: regiusHighlightColor },
+        ],
+      },
+      {
+        text: ' •\nCrafted\nwith AI & Precision',
+      },
+    ],
+    [isVeryNarrow, regiusHighlightColor],
+  );
+
+  const crownSize = isVeryNarrow
+    ? ResponsivePixels.size100
+    : ResponsivePixels.size130;
 
   return (
-    <View style={styles.footerWatermarkWrapper} pointerEvents="none">
-      <View style={styles.watermarkContainer}>
-        {/* Doodle illustration */}
-        <View style={styles.footerDoodleWrapper}>
-          <SettingsWatermarkDoodleSvg
-            width={ResponsivePixels.size130}
-            height={ResponsivePixels.size130}
-          />
+    <View style={styles.footerWatermarkWrapper} pointerEvents="box-none">
+      <View
+        style={[
+          styles.watermarkContainer,
+          isCompactLayout && styles.watermarkContainerCompact,
+        ]}
+      >
+        {/* Crown doodle positioned around the slogan without covering it */}
+        <View
+          style={[
+            styles.footerDoodleWrapper,
+            isCompactLayout && styles.footerDoodleCompact,
+          ]}
+          pointerEvents="none"
+          accessible={false}
+          accessibilityElementsHidden={true}
+          importantForAccessibility="no-hide-descendants"
+        >
+          <SettingsWatermarkDoodleSvg width={crownSize} height={crownSize} />
         </View>
 
-        {/* Watermark text */}
+        {/* Recessed decorative slogan */}
         <View style={styles.footerTextBlock}>
-          <Text style={[styles.footerWatermarkText, { color: watermarkColor }]}>
-            <Text
-              style={[styles.regiusHighlight, { color: regiusHighlightColor }]}
-            >
-              Regius
-            </Text>
-            {' •\nCrafted\nwith AI & Precision'}
-          </Text>
+          <RecessedText
+            surface="canvas"
+            segments={sloganSegments}
+            style={[
+              styles.footerWatermarkText,
+              isVeryNarrow && styles.footerWatermarkTextCompact,
+            ]}
+            accessibilityLabel="Regius • Crafted with AI & Precision"
+          />
         </View>
       </View>
 
@@ -74,25 +110,45 @@ const styles = StyleSheet.create({
     position: 'relative',
     minHeight: ResponsivePixels.size140,
   },
+  watermarkContainerCompact: {
+    minHeight: undefined,
+  },
   footerDoodleWrapper: {
     position: 'absolute',
     top: -ResponsivePixels.size42,
     right: 0,
-    zIndex: 1,
+    zIndex: 0,
+  },
+  footerDoodleCompact: {
+    position: 'relative',
+    top: 0,
+    alignSelf: 'flex-end',
+    marginBottom: ResponsivePixels.size6,
   },
   footerTextBlock: {
     width: '100%',
+    zIndex: 1,
   },
   footerWatermarkText: {
-    fontFamily: Fonts.poppins.bold,
+    fontFamily: Fonts.ranade.bold,
     fontSize: ResponsivePixels.size34,
     lineHeight: ResponsivePixels.size42,
-    letterSpacing: -1.2,
+    letterSpacing: -0.8,
+  },
+  footerWatermarkTextCompact: {
+    fontSize: ResponsivePixels.size28,
+    lineHeight: ResponsivePixels.size36,
+    letterSpacing: -0.6,
   },
   regiusHighlight: {
-    fontFamily: Fonts.poppins.bold,
+    fontFamily: Fonts.ranade.bold,
     fontSize: ResponsivePixels.size44,
     lineHeight: ResponsivePixels.size50,
+  },
+  regiusHighlightCompact: {
+    fontFamily: Fonts.ranade.bold,
+    fontSize: ResponsivePixels.size36,
+    lineHeight: ResponsivePixels.size42,
   },
   craftedWithRow: {
     flexDirection: 'row',

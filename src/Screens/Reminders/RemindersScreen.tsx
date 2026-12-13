@@ -40,6 +40,7 @@ import {
   TactileSegmentedTabs,
   FlowSectionSheet,
   DailyQuoteFooter,
+  EmptyStateView,
 } from '../../Common';
 
 import ReminderScheduleBento from './Components/ReminderScheduleBento';
@@ -491,39 +492,63 @@ export const RemindersScreen: React.FC<any> = ({ route }) => {
 
           {/* Reminders List or Empty State */}
           {filteredReminders.length === 0 ? (
-            <View style={styles.emptyContainer}>
-              <ReminderEmptyDoodleSvg />
-              <Text style={[styles.emptyTitle, { color: textPrimary }]}>
-                {activeTab === 'completed'
-                  ? 'Nothing completed yet'
-                  : 'Your schedule is clear'}
-              </Text>
-              <Text style={[styles.emptySubtitle, { color: textSecondary }]}>
-                {activeTab === 'completed'
-                  ? 'Completed alerts will appear here.'
-                  : 'Tap “+” or the button below to schedule an alert.'}
-              </Text>
-              <TouchableOpacity
-                activeOpacity={0.85}
-                style={styles.addEmptyBtn}
-                onPress={() =>
-                  activeTab === 'completed'
-                    ? setActiveTab('upcoming')
-                    : openReminderModal()
+            (() => {
+              const hasCategoryFilter =
+                Boolean(selectedCategory) && selectedCategory !== 'all';
+              const hasUpcomingAlerts = reminders.some(r => !r.done);
+
+              let title = 'All quiet for now';
+              let subtitle =
+                'Nothing coming up. Set a reminder for something you want to remember.';
+              let actionLabel = 'Add Reminder';
+              let showPlusIcon = true;
+              let onActionPress = () =>
+                openReminderModal(
+                  hasCategoryFilter && selectedCategory
+                    ? { category: selectedCategory }
+                    : undefined,
+                );
+
+              if (activeTab === 'completed') {
+                showPlusIcon = false;
+                if (hasCategoryFilter) {
+                  title = 'No matching alerts';
+                  subtitle = 'No completed alerts match this category filter.';
+                  actionLabel = 'View all';
+                  onActionPress = () => setSelectedCategory(null);
+                } else {
+                  title = 'Nothing completed yet';
+                  subtitle = 'Completed alerts will appear here.';
+                  actionLabel = 'View Upcoming';
+                  onActionPress = () => setActiveTab('upcoming');
                 }
-              >
-                {activeTab !== 'completed' && (
-                  <Plus
-                    size={ResponsivePixels.size15}
-                    color={Colors.PureWhite}
-                    strokeWidth={2.5}
-                  />
-                )}
-                <Text style={styles.addEmptyBtnText}>
-                  {activeTab === 'completed' ? 'View Upcoming' : 'Add Reminder'}
-                </Text>
-              </TouchableOpacity>
-            </View>
+              } else if (hasCategoryFilter && hasUpcomingAlerts) {
+                showPlusIcon = false;
+                title = 'No matching alerts';
+                subtitle = 'No upcoming alerts match this category filter.';
+                actionLabel = 'View all';
+                onActionPress = () => setSelectedCategory(null);
+              }
+
+              return (
+                <EmptyStateView
+                  illustration={<ReminderEmptyDoodleSvg />}
+                  title={title}
+                  subtitle={subtitle}
+                  action={{
+                    label: actionLabel,
+                    onPress: onActionPress,
+                    icon: showPlusIcon ? (
+                      <Plus
+                        size={ResponsivePixels.size15}
+                        color={Colors.PureWhite}
+                        strokeWidth={2.5}
+                      />
+                    ) : undefined,
+                  }}
+                />
+              );
+            })()
           ) : (
             <View style={styles.reminderListWrapper}>
               {activeTab === 'upcoming' && overdueReminders.length > 0 && (
@@ -784,42 +809,6 @@ const styles = StyleSheet.create({
     fontSize: ResponsivePixels.size13_5,
   },
 
-  // Empty State
-  emptyContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: ResponsivePixels.size40,
-    paddingHorizontal: ResponsivePixels.size20,
-    gap: ResponsivePixels.size8,
-  },
-  emptyTitle: {
-    ...Typography.bodyMediumPoppinsSemiBold,
-    color: Colors.Gray700,
-    fontSize: ResponsivePixels.size15,
-    marginTop: ResponsivePixels.size6,
-  },
-  emptySubtitle: {
-    ...Typography.bodySmallPoppinsRegular,
-    color: Colors.Gray400,
-    textAlign: 'center',
-    paddingHorizontal: ResponsivePixels.size20,
-    lineHeight: ResponsivePixels.size18,
-  },
-  addEmptyBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: ResponsivePixels.size6,
-    backgroundColor: Colors.MidnightCharcoal,
-    paddingHorizontal: ResponsivePixels.size20,
-    paddingVertical: ResponsivePixels.size10,
-    borderRadius: ResponsivePixels.size50,
-    marginTop: ResponsivePixels.size12,
-  },
-  addEmptyBtnText: {
-    ...Typography.bodySmallPoppinsSemiBold,
-    color: Colors.PureWhite,
-    fontSize: ResponsivePixels.size12_5,
-  },
   permissionBanner: {
     flexDirection: 'row',
     alignItems: 'center',

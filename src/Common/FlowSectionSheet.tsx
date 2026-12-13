@@ -3,17 +3,16 @@ import {
   View,
   Text,
   StyleSheet,
-  TouchableOpacity,
   StyleProp,
   ViewStyle,
   Platform,
 } from 'react-native';
-import { Plus } from 'lucide-react-native';
 import { Fonts } from '../Theme/fonts';
 import { Colors } from '../Assets/StyleUtilities/Colors';
 import ResponsivePixels from '../Assets/StyleUtilities/ResponsivePixels';
 import FlowBadgePatternSvg from '../Screens/Dashboard/Components/FlowBadgePatternSvg';
 import { useAppTheme } from '../Theme/useAppTheme';
+import { OrnateAddButton } from './OrnateAddButton';
 
 export interface FlowSectionSheetProps {
   title: string | React.ReactNode;
@@ -90,20 +89,18 @@ export const FlowSectionSheet: React.FC<FlowSectionSheetProps> = React.memo(
 
         {/* Floating '+' action button straddling top-right edge in symmetry with header crest */}
         {onPressAdd && (
-          <TouchableOpacity
-            activeOpacity={0.85}
+          <OrnateAddButton
+            shape="circle"
             onPress={onPressAdd}
-            style={styles.floatingAddBtn}
-            accessibilityRole="button"
             accessibilityLabel={addAccessibilityLabel}
-            hitSlop={{ top: ResponsivePixels.size8, bottom: ResponsivePixels.size8, left: ResponsivePixels.size8, right: ResponsivePixels.size8 }}
-          >
-            <Plus
-              size={ResponsivePixels.size18}
-              color={Colors.PureWhite}
-              strokeWidth={2.6}
-            />
-          </TouchableOpacity>
+            hitSlop={{
+              top: ResponsivePixels.size8,
+              bottom: ResponsivePixels.size8,
+              left: ResponsivePixels.size8,
+              right: ResponsivePixels.size8,
+            }}
+            containerStyle={styles.floatingAddBtn}
+          />
         )}
 
         {/* Inner Content */}
@@ -187,29 +184,6 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: -ResponsivePixels.size21,
     right: ResponsivePixels.size18,
-    width: ResponsivePixels.size42,
-    height: ResponsivePixels.size42,
-    borderRadius: ResponsivePixels.size21,
-    backgroundColor: Colors.NeroBlack,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1.5,
-    borderTopColor: Colors.DarkBevelTop,
-    borderLeftColor: Colors.DarkBorder,
-    borderRightColor: Colors.DarkBorder,
-    borderBottomWidth: 3.5,
-    borderBottomColor: Colors.DarkBevelAbyss,
-    ...Platform.select({
-      ios: {
-        shadowColor: Colors.DarkShadowAnchor,
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.32,
-        shadowRadius: 6,
-      },
-      android: {
-        elevation: 6,
-      },
-    }),
     zIndex: 20,
   },
 });

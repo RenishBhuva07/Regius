@@ -22,6 +22,69 @@ export function withAlpha(hex: string, alpha: number): string {
   return `rgba(${r}, ${g}, ${b}, ${clamped})`;
 }
 
+function parseRgbChannels(
+  color: string,
+): { r: number; g: number; b: number; a: number } | null {
+  const trimmed = color.trim();
+  if (trimmed.startsWith('#')) {
+    const clean = trimmed.slice(1);
+    const normalized =
+      clean.length === 3
+        ? clean
+            .split('')
+            .map(ch => ch + ch)
+            .join('')
+        : clean;
+    if (normalized.length !== 6) {
+      return null;
+    }
+    return {
+      r: parseInt(normalized.slice(0, 2), 16),
+      g: parseInt(normalized.slice(2, 4), 16),
+      b: parseInt(normalized.slice(4, 6), 16),
+      a: 1,
+    };
+  }
+
+  const rgbaMatch = trimmed.match(
+    /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)$/i,
+  );
+  if (rgbaMatch) {
+    return {
+      r: Number(rgbaMatch[1]),
+      g: Number(rgbaMatch[2]),
+      b: Number(rgbaMatch[3]),
+      a: rgbaMatch[4] !== undefined ? Number(rgbaMatch[4]) : 1,
+    };
+  }
+
+  return null;
+}
+
+/**
+ * Alpha-composites a hex or rgba() foreground color over an opaque hex background
+ * so layered text surfaces remain solid without bleed-through.
+ */
+export function compositeColorOver(
+  foreground: string,
+  backgroundHex: string,
+): string {
+  const fg = parseRgbChannels(foreground);
+  const bg = parseRgbChannels(backgroundHex);
+  if (!fg || !bg) {
+    return foreground;
+  }
+
+  const a = Math.max(0, Math.min(1, fg.a));
+  const r = Math.round(fg.r * a + bg.r * (1 - a));
+  const g = Math.round(fg.g * a + bg.g * (1 - a));
+  const b = Math.round(fg.b * a + bg.b * (1 - a));
+
+  const toHex = (n: number) =>
+    Math.max(0, Math.min(255, n)).toString(16).padStart(2, '0');
+  return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+}
+
 export const Colors = {
   // 1. Core Brand & Neutrals
   PureWhite: '#FFFFFF',
@@ -687,6 +750,9 @@ export const Colors = {
   SvgLoginIceTint: '#EFF3FE',
   SvgPillLavenderTint: '#E0E0FF',
   SvgNavLavenderAura: '#B2B2FF',
+  SvgNavLavenderScrim: '#3A3685',
+  NavTabInactiveLight: '#F5F4FF',
+  NavTabInactiveDark: '#F2F4F8',
   SvgOrbLavenderLight: '#A2A2F8',
   SvgOrbVioletMid: '#8A8AE6',
   SvgOrbIndigoMid: '#7171CE',

@@ -50,6 +50,9 @@ export const BottomTabPatternSvg: React.FC<BottomTabPatternSvgProps> =
             aura: withAlpha(Colors.CyprusTeal, 0.4),
             leftAura: Colors.SvgCyprusTealGlow,
             haloGold: Colors.CyprusSandPaper,
+            scrim: Colors.SvgSurfaceVoid,
+            scrimMidOpacity: 0.16,
+            scrimBotOpacity: 0.28,
           };
         }
         if (activeThemeId === 'emerald_velvet') {
@@ -60,6 +63,9 @@ export const BottomTabPatternSvg: React.FC<BottomTabPatternSvgProps> =
             aura: withAlpha(Colors.EmeraldVibrant, 0.35),
             leftAura: Colors.EmeraldVibrant,
             haloGold: Colors.EmeraldTextLight,
+            scrim: Colors.SvgSurfaceVoid,
+            scrimMidOpacity: 0.16,
+            scrimBotOpacity: 0.28,
           };
         }
         if (activeThemeId === 'celestial_azure') {
@@ -70,6 +76,9 @@ export const BottomTabPatternSvg: React.FC<BottomTabPatternSvgProps> =
             aura: withAlpha(Colors.AzureSkyAccent, 0.35),
             leftAura: Colors.AzureSkyAccent,
             haloGold: Colors.AzureTextLight,
+            scrim: Colors.SvgSurfaceVoid,
+            scrimMidOpacity: 0.16,
+            scrimBotOpacity: 0.28,
           };
         }
         if (activeThemeId === 'classic_dark' || activeThemeId === 'obsidian_gold') {
@@ -80,6 +89,9 @@ export const BottomTabPatternSvg: React.FC<BottomTabPatternSvgProps> =
             aura: withAlpha(Colors.AccentYellow, 0.25),
             leftAura: Colors.SvgNavTopSlate,
             haloGold: Colors.AccentYellow,
+            scrim: Colors.SvgSurfaceVoid,
+            scrimMidOpacity: 0.14,
+            scrimBotOpacity: 0.26,
           };
         }
         // Default: Warm Cream (classic_light)
@@ -90,6 +102,9 @@ export const BottomTabPatternSvg: React.FC<BottomTabPatternSvgProps> =
           aura: Colors.LavenderPurple,
           leftAura: Colors.SvgNavLavenderAura,
           haloGold: Colors.CreamBackground,
+          scrim: Colors.SvgNavLavenderScrim,
+          scrimMidOpacity: 0.4,
+          scrimBotOpacity: 0.64,
         };
       };
 
@@ -204,6 +219,26 @@ export const BottomTabPatternSvg: React.FC<BottomTabPatternSvgProps> =
                 <Stop offset="0%" stopColor={Colors.CreamBackground} stopOpacity={0.95} />
                 <Stop offset="100%" stopColor={Colors.AccentYellow} stopOpacity={0.8} />
               </LinearGradient>
+              {/* Soft bottom scrim deepens the label row so unselected labels hit >=4.5:1 */}
+              <LinearGradient
+                id="barLabelScrim"
+                x1="0%"
+                y1="38%"
+                x2="0%"
+                y2="100%"
+              >
+                <Stop offset="0%" stopColor={barGrad.scrim} stopOpacity={0} />
+                <Stop
+                  offset="48%"
+                  stopColor={barGrad.scrim}
+                  stopOpacity={barGrad.scrimMidOpacity}
+                />
+                <Stop
+                  offset="100%"
+                  stopColor={barGrad.scrim}
+                  stopOpacity={barGrad.scrimBotOpacity}
+                />
+              </LinearGradient>
             </Defs>
             <G clipPath="url(#curvedBarClip)">
               <Rect
@@ -310,7 +345,7 @@ export const BottomTabPatternSvg: React.FC<BottomTabPatternSvgProps> =
                 d={`M -10 ${H * 0.64} Q ${W * 0.26} ${H * 0.8}, ${cx} ${
                   H * 0.58
                 } Q ${W * 0.74} ${H * 0.8}, ${W + 10} ${H * 0.64}`}
-                stroke={withAlpha(Colors.PureWhite, 0.08)}
+                stroke={withAlpha(Colors.PureWhite, 0.04)}
                 strokeWidth={1}
                 strokeDasharray="4 5"
                 fill="none"
@@ -334,10 +369,12 @@ export const BottomTabPatternSvg: React.FC<BottomTabPatternSvgProps> =
               <Path
                 d={starPath(W * 0.35, H * 0.72, 3.2)}
                 fill="url(#barGoldStar)"
+                opacity={0.28}
               />
               <Path
                 d={starPath(W * 0.65, H * 0.72, 3.2)}
                 fill="url(#barGoldStar)"
+                opacity={0.28}
               />
               <Path
                 d={starPath(W * 0.84, H * 0.3, 4.2)}
@@ -355,7 +392,7 @@ export const BottomTabPatternSvg: React.FC<BottomTabPatternSvgProps> =
                 cy={H * 0.68}
                 r={1.0}
                 fill={Colors.CreamBackground}
-                opacity={0.5}
+                opacity={0.28}
               />
               <Circle
                 cx={W * 0.41}
@@ -376,7 +413,7 @@ export const BottomTabPatternSvg: React.FC<BottomTabPatternSvgProps> =
                 cy={H * 0.68}
                 r={1.0}
                 fill={Colors.CreamBackground}
-                opacity={0.5}
+                opacity={0.28}
               />
               <Circle
                 cx={W * 0.92}
@@ -384,6 +421,13 @@ export const BottomTabPatternSvg: React.FC<BottomTabPatternSvgProps> =
                 r={1.2}
                 fill={Colors.CreamBackground}
                 opacity={0.65}
+              />
+              <Rect
+                x={0}
+                y={0}
+                width={W}
+                height={H}
+                fill="url(#barLabelScrim)"
               />
             </G>
             <Path
