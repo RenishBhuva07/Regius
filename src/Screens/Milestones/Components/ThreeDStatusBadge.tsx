@@ -1,16 +1,21 @@
 import React from 'react';
 import { View, Text, StyleSheet, Platform } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { Lock, Crown, Sparkles } from 'lucide-react-native';
+import { Lock, Crown, Sparkles, Compass } from 'lucide-react-native';
 import { Colors, withAlpha } from '../../../Assets/StyleUtilities/Colors';
 import { Fonts } from '../../../Theme/fonts';
 import ResponsivePixels from '../../../Assets/StyleUtilities/ResponsivePixels';
 
-export type MilestoneBadgeState = 'unlocked' | 'current' | 'next_goal' | 'locked';
+export type MilestoneBadgeState =
+  | 'start'
+  | 'unlocked'
+  | 'current'
+  | 'next_goal'
+  | 'locked';
 
 interface ThreeDStatusBadgeProps {
   state: MilestoneBadgeState;
-  requiredXp?: number;
+  requiredCoins?: number;
 }
 
 // Embossed checkmark icon for completed status.
@@ -46,8 +51,26 @@ const ThreeDRightSignSvg: React.FC<{ size?: number }> = ({
 
 export const ThreeDStatusBadge: React.FC<ThreeDStatusBadgeProps> = ({
   state,
-  requiredXp,
+  requiredCoins,
 }) => {
+  if (state === 'start') {
+    return (
+      <View style={styles.startShadowWrap}>
+        <View style={styles.startBadge}>
+          <View style={styles.glossHighlightDim} />
+          <View style={styles.contentRow}>
+            <Compass
+              size={ResponsivePixels.size12}
+              color={Colors.HabitBurnishedAmber}
+              strokeWidth={2.4}
+            />
+            <Text style={styles.startText}>START</Text>
+          </View>
+        </View>
+      </View>
+    );
+  }
+
   if (state === 'unlocked') {
     return (
       <View style={styles.unlockedShadowWrap}>
@@ -106,7 +129,7 @@ export const ThreeDStatusBadge: React.FC<ThreeDStatusBadgeProps> = ({
         <View style={styles.contentRow}>
           <Lock size={ResponsivePixels.size12} color={Colors.Slate400} strokeWidth={2.4} />
           <Text style={styles.lockedText}>
-            {requiredXp ? `LOCKED` : 'LOCKED'}
+            {requiredCoins ? 'LOCKED' : 'LOCKED'}
           </Text>
         </View>
       </View>
@@ -115,6 +138,42 @@ export const ThreeDStatusBadge: React.FC<ThreeDStatusBadgeProps> = ({
 };
 
 const styles = StyleSheet.create({
+  // --- 3D START TRAILHEAD BADGE ---
+  startShadowWrap: {
+    borderRadius: ResponsivePixels.size14,
+    ...Platform.select({
+      ios: {
+        shadowColor: Colors.PureBlack,
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.1,
+        shadowRadius: 3,
+      },
+      android: {
+        elevation: 2,
+      },
+    }),
+  },
+  startBadge: {
+    backgroundColor: Colors.KeepsakeAmberPillLight,
+    borderRadius: ResponsivePixels.size12,
+    borderWidth: 1.2,
+    borderTopColor: Colors.PureWhite,
+    borderLeftColor: Colors.KeepsakeAmberBorderLight,
+    borderRightColor: Colors.KeepsakeAmberBorderLight,
+    borderBottomWidth: 2.8,
+    borderBottomColor: Colors.SovereignWarmGold,
+    paddingHorizontal: ResponsivePixels.size8,
+    paddingVertical: ResponsivePixels.size3,
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  startText: {
+    fontFamily: Fonts.poppins.bold,
+    fontSize: ResponsivePixels.size9_5,
+    letterSpacing: 0.8,
+    color: Colors.Amber800,
+  },
+
   // --- 3D UNLOCKED RIGHT SIGN BADGE ---
   unlockedShadowWrap: {
     borderRadius: ResponsivePixels.size16,

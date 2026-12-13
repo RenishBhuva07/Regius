@@ -276,13 +276,11 @@ export const ReminderDetailsScreen: React.FC = () => {
     ]).start();
 
     const updated = toggleReminder(reminder.id);
-    if (updated) {
+    if (updated && !updated.done) {
       Toast.show({
         type: 'success',
-        text1: updated.done ? 'Reminder acknowledged' : 'Reminder restored',
-        text2: updated.done
-          ? 'Alert marked as completed.'
-          : 'Alert returned to upcoming queue.',
+        text1: 'Reminder restored',
+        text2: 'Alert returned to upcoming queue.',
       });
     }
   }, [reminder, toggleReminder, scaleAnim]);

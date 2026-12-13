@@ -14,10 +14,10 @@ import {
 } from './src/Context/ReminderContext';
 import { TaskReminderProvider } from './src/Context/TaskReminderContext';
 import { MilestoneProvider } from './src/Context/MilestoneContext';
-import { MilestoneFullScreenSheet } from './src/Screens/Milestones';
 import NotificationPermissionSheet from './src/Screens/Reminders/Components/NotificationPermissionSheet';
 import Toast from 'react-native-toast-message';
 import { toastConfig } from './src/Common/ToastConfig';
+import { CoinRewardOverlay } from './src/Common/CoinRewardOverlay';
 import { Colors } from './src/Assets/StyleUtilities/Colors';
 import ResponsivePixels from './src/Assets/StyleUtilities/ResponsivePixels';
 
@@ -91,8 +91,8 @@ function App() {
                 <SafeAreaProvider>
                   <ThemedStatusBar />
                   <AppNavigator />
-                  <MilestoneFullScreenSheet />
                   <ReminderPermissionOverlay />
+                  <CoinRewardOverlay />
                   <ThemedToast />
                 </SafeAreaProvider>
               </MilestoneProvider>

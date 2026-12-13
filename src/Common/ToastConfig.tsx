@@ -22,6 +22,11 @@ import {
   ToastAestheticPatternSvg,
   ToastAestheticVariant,
 } from './ToastAestheticPatternSvg';
+import {
+  AnimatedRegiusCoin,
+  RegiusCoinIcon,
+} from './RegiusCoinIcon';
+import { formatCoins } from '../Services/Milestone/MilestoneService';
 import ResponsivePixels from '../Assets/StyleUtilities/ResponsivePixels';
 
 export type ToastVariant = ToastAestheticVariant;
@@ -124,6 +129,7 @@ export const RegiusToast: React.FC<RegiusToastProps> = ({
   text2,
   onPress,
   hide,
+  props: customProps,
 }) => {
   const { isDarkMode, activeThemeId } = useTheme();
   const baseConfig = VARIANT_CONFIGS[variant] || VARIANT_CONFIGS.info;
@@ -147,12 +153,23 @@ export const RegiusToast: React.FC<RegiusToastProps> = ({
       : baseConfig;
   const { Icon } = config;
 
+  const coinAward =
+    typeof customProps?.coinAward === 'number' && customProps.coinAward > 0
+      ? customProps.coinAward
+      : 0;
+  const rewardTriggerKey = customProps?.rewardTriggerKey ?? 0;
+  const hasCoinAward = coinAward > 0;
+
   const hasTitle = Boolean(text1 && text1.trim().length > 0);
   const hasDesc = Boolean(text2 && text2.trim().length > 0);
 
   const title = hasTitle ? text1 : hasDesc ? null : config.defaultTitle;
   const description = hasTitle ? text2 : null;
   const singleText = !hasTitle && hasDesc ? text2 : null;
+
+  const toastA11yLabel = hasCoinAward
+    ? `${title || singleText || 'Reward earned'}, plus ${formatCoins(coinAward)}`
+    : undefined;
 
   const handleDismiss = () => {
     if (hide) {
@@ -191,6 +208,7 @@ export const RegiusToast: React.FC<RegiusToastProps> = ({
       onPress={handlePress}
       testID="regius-toast-card"
       accessibilityRole="alert"
+      accessibilityLabel={toastA11yLabel}
       style={[
         styles.cardContainer,
         {
@@ -222,13 +240,31 @@ export const RegiusToast: React.FC<RegiusToastProps> = ({
         style={[
           styles.iconBadge,
           {
-            backgroundColor: badgeBg,
-            borderColor: badgeBorder,
-            borderBottomColor: badgeBottomBorder,
+            backgroundColor: hasCoinAward
+              ? isDarkMode
+                ? Colors.VaultAmberDarkBg
+                : Colors.KeepsakeAmberPillLight
+              : badgeBg,
+            borderColor: hasCoinAward ? Colors.AccentYellow : badgeBorder,
+            borderBottomColor: hasCoinAward
+              ? Colors.HabitBurnishedAmber
+              : badgeBottomBorder,
           },
         ]}
       >
-        <Icon size={ResponsivePixels.size19} color={config.iconColor} strokeWidth={2.4} />
+        {hasCoinAward ? (
+          <AnimatedRegiusCoin
+            size={ResponsivePixels.size24}
+            triggerKey={rewardTriggerKey}
+            decorative
+          />
+        ) : (
+          <Icon
+            size={ResponsivePixels.size19}
+            color={config.iconColor}
+            strokeWidth={2.4}
+          />
+        )}
       </View>
 
       {/* Text content */}
@@ -270,6 +306,38 @@ export const RegiusToast: React.FC<RegiusToastProps> = ({
           </>
         )}
       </View>
+
+      {hasCoinAward && (
+        <View
+          accessible={false}
+          importantForAccessibility="no-hide-descendants"
+          style={[
+            styles.coinAwardPill,
+            {
+              backgroundColor: isDarkMode
+                ? Colors.VaultAmberDarkBg
+                : Colors.KeepsakeAmberPillLight,
+              borderColor: isDarkMode
+                ? Colors.PerkAmberDarkBorder
+                : Colors.KeepsakeAmberBorderLight,
+            },
+          ]}
+        >
+          <RegiusCoinIcon size={ResponsivePixels.size13} decorative />
+          <Text
+            style={[
+              styles.coinAwardText,
+              {
+                color: isDarkMode
+                  ? Colors.AccentYellow
+                  : Colors.BadgeYellowText,
+              },
+            ]}
+          >
+            {`+${formatCoins(coinAward)}`}
+          </Text>
+        </View>
+      )}
 
       {/* ── Frosted Dismiss Capsule ── */}
       <TouchableOpacity
@@ -359,6 +427,21 @@ const styles = StyleSheet.create({
     fontSize: ResponsivePixels.size12,
     lineHeight: ResponsivePixels.size16,
     marginTop: ResponsivePixels.size2,
+  },
+  coinAwardPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: ResponsivePixels.size4,
+    paddingHorizontal: ResponsivePixels.size8,
+    paddingVertical: ResponsivePixels.size4,
+    borderRadius: ResponsivePixels.size12,
+    borderWidth: 1,
+    marginRight: ResponsivePixels.size8,
+    zIndex: 2,
+  },
+  coinAwardText: {
+    fontFamily: Fonts.poppins.bold,
+    fontSize: ResponsivePixels.size11,
   },
   dismissButton: {
     width: ResponsivePixels.size26,

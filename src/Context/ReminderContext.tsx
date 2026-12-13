@@ -43,6 +43,8 @@ import {
   ReminderNotificationService,
   ScheduleReminderResult,
 } from '../Services/Reminders/ReminderNotificationService';
+import { COIN_RULES } from '../Services/Milestone/MilestoneService';
+import { emitCoinAward } from '../Services/Milestone/CoinRewardFeedback';
 import { navigationRef } from '../Navigators/Navigator';
 import { VoiceSettingsService } from '../Services/VoiceSettingsService';
 import { RegiusSpeechService } from '../Services/RegiusSpeechService';
@@ -454,8 +456,8 @@ export const ReminderProvider: React.FC<{ children: ReactNode }> = ({
    * mutations written while JS UI was inactive so stale React state never wins.
    */
   const persistWithBgReconciliation = useCallback(
-    (localCandidate: Reminder[], touchedIds?: string[]) => {
-      enqueueReminderStorageOp(async () => {
+    (localCandidate: Reminder[], touchedIds?: string[]): Promise<boolean> => {
+      return enqueueReminderStorageOp(async () => {
         try {
           const [bgAtRaw, storedRaw] = await Promise.all([
             AsyncStorage.getItem(REMINDERS_BG_UPDATED_AT_KEY),
@@ -498,7 +500,7 @@ export const ReminderProvider: React.FC<{ children: ReactNode }> = ({
                 REMINDERS_STORAGE_KEY,
                 JSON.stringify(merged),
               );
-              return;
+              return true;
             }
           }
 
@@ -506,10 +508,12 @@ export const ReminderProvider: React.FC<{ children: ReactNode }> = ({
             REMINDERS_STORAGE_KEY,
             JSON.stringify(localCandidate),
           );
+          return true;
         } catch {
           // Non-fatal persistence guard
+          return false;
         }
-      }).catch(() => {});
+      }).catch(() => false);
     },
     [],
   );
@@ -723,7 +727,19 @@ export const ReminderProvider: React.FC<{ children: ReactNode }> = ({
       remindersRef.current = outcome.list;
       setReminders(outcome.list);
       const touched = outcome.spawned ? [id, outcome.spawned.id] : [id];
-      persistWithBgReconciliation(outcome.list, touched);
+      const completedTitle = outcome.target.title;
+      const completedAt = outcome.target.completedAt;
+      const isCompleted = outcome.target.done;
+      persistWithBgReconciliation(outcome.list, touched).then(saved => {
+        if (saved && isCompleted) {
+          emitCoinAward({
+            actionKey: `reminder:${id}:${completedAt || 'done'}`,
+            amount: COIN_RULES.REMINDER_COMPLETION,
+            title: 'Reminder completed',
+            subtitle: completedTitle,
+          });
+        }
+      });
 
       if (outcome.target.done) {
         if (previousItem) {
@@ -805,6 +821,12 @@ export const ReminderProvider: React.FC<{ children: ReactNode }> = ({
           REMINDERS_STORAGE_KEY,
           JSON.stringify(finalList),
         );
+        emitCoinAward({
+          actionKey: `reminder:${id}:${outcome.target?.completedAt || 'notif'}`,
+          amount: COIN_RULES.REMINDER_COMPLETION,
+          title: 'Reminder completed',
+          subtitle: outcome.target?.title,
+        });
       }).catch(() => {});
     },
     [],
@@ -1160,7 +1182,19 @@ export const ReminderProvider: React.FC<{ children: ReactNode }> = ({
       if (completedCount > 0) {
         remindersRef.current = workingList;
         setReminders(workingList);
-        persistWithBgReconciliation(workingList, touchedIds);
+        const countSnapshot = completedCount;
+        persistWithBgReconciliation(workingList, touchedIds).then(saved => {
+          if (saved) {
+            emitCoinAward({
+              actionKey: `reminders_bulk:${now.getTime()}:${countSnapshot}`,
+              amount: countSnapshot * COIN_RULES.REMINDER_COMPLETION,
+              title:
+                countSnapshot === 1
+                  ? 'Reminder completed'
+                  : `${countSnapshot} reminders acknowledged`,
+            });
+          }
+        });
 
         toCancel.forEach(item => {
           ReminderNotificationService.cancelReminderNotifications(item).catch(

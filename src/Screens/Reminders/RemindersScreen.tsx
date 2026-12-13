@@ -165,13 +165,11 @@ export const RemindersScreen: React.FC<any> = ({ route }) => {
   const handleToggleReminder = useCallback(
     (id: string) => {
       const updated = toggleReminder(id);
-      if (updated) {
+      if (updated && !updated.done) {
         Toast.show({
           type: 'success',
-          text1: updated.done ? 'Reminder acknowledged' : 'Reminder restored',
-          text2: updated.done
-            ? 'Marked as completed.'
-            : 'Returned to upcoming alerts queue.',
+          text1: 'Reminder restored',
+          text2: 'Returned to upcoming alerts queue.',
         });
       }
     },
@@ -287,14 +285,7 @@ export const RemindersScreen: React.FC<any> = ({ route }) => {
   const handleBulkToggle = useCallback(() => {
     const ids = filteredReminders.map(r => r.id);
     if (activeTab === 'upcoming') {
-      const count = completeAllReminders(ids);
-      if (count > 0) {
-        Toast.show({
-          type: 'success',
-          text1: 'All reminders acknowledged',
-          text2: `Completed ${count} reminder${count > 1 ? 's' : ''}.`,
-        });
-      }
+      completeAllReminders(ids);
     } else {
       const count = restoreAllReminders(ids);
       if (count > 0) {

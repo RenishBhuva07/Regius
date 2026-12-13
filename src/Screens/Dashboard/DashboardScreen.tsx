@@ -448,6 +448,24 @@ export const DashboardScreen: React.FC = () => {
             onPressReminders={() => navigation.navigate('Reminders')}
             onPressHabits={() => navigation.navigate('Habits')}
           />
+
+          <View style={styles.insightsActionRow}>
+            <Text style={[styles.insightsRowLabel, { color: canvasTextSecondary }]}>
+              Daily Overview & History
+            </Text>
+            <HeaderActionButton
+              label="Insights"
+              icon={BarChart3}
+              iconPosition="right"
+              onPress={() =>
+                navigation.navigate('RegiusInsightsScreen', {
+                  initialTab: 'overview',
+                  initialRange: '30d',
+                })
+              }
+              accessibilityLabel="Open Regius Insights"
+            />
+          </View>
         </View>
 
         {/* Curated flow timeline - Full width and till bottom edge */}

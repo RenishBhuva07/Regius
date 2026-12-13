@@ -470,15 +470,13 @@ export const TasksScreen: React.FC<any> = ({ route }) => {
           text: markDone ? 'Complete All' : 'Restore All',
           onPress: () => {
             selectAllTasks(markDone, ids);
-            Toast.show({
-              type: 'success',
-              text1: markDone
-                ? 'Tasks completed'
-                : 'Tasks restored to active list',
-              text2: markDone
-                ? `${ids.length} items marked as completed.`
-                : `${ids.length} items returned to your schedule.`,
-            });
+            if (!markDone) {
+              Toast.show({
+                type: 'success',
+                text1: 'Tasks restored to active list',
+                text2: `${ids.length} items returned to your schedule.`,
+              });
+            }
           },
         },
       ],
@@ -633,6 +631,23 @@ export const TasksScreen: React.FC<any> = ({ route }) => {
             tasks={tasks}
             onAddTask={() => handleOpenAddForContext()}
           />
+          <View style={styles.insightsActionRow}>
+            <Text style={[styles.insightsRowLabel, { color: textSecondary }]}>
+              Completion & Due History
+            </Text>
+            <HeaderActionButton
+              label="Insights"
+              icon={BarChart3}
+              iconPosition="right"
+              onPress={() =>
+                navigation.navigate('RegiusInsightsScreen', {
+                  initialTab: 'tasks',
+                  initialRange: '30d',
+                })
+              }
+              accessibilityLabel="Open Task Insights"
+            />
+          </View>
         </View>
 
         {/* 4-Horizon Tactile Segmented Tabs */}

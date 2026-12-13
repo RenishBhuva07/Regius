@@ -403,13 +403,11 @@ export const HabitDetailsScreen: React.FC = () => {
     ]).start();
 
     const updated = toggleHabit(habit.id);
-    if (updated) {
+    if (updated && !updated.completed) {
       Toast.show({
         type: 'success',
-        text1: updated.completed ? 'Ritual Checked In!' : 'Habit Reset',
-        text2: updated.completed
-          ? `Momentum active! Current streak: ${updated.streak} days`
-          : 'Status marked incomplete for today.',
+        text1: 'Habit Reset',
+        text2: 'Status marked incomplete for today.',
       });
     }
   }, [habit, toggleHabit, scaleAnim]);

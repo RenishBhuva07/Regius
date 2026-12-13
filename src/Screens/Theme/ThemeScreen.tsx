@@ -40,7 +40,7 @@ export const ThemeScreen: React.FC = () => {
     Colors: themeColors,
     themePresets,
   } = useTheme();
-  const { currentTier, totalXp, isThemeUnlocked, allTiers, openMilestones } =
+  const { currentTier, totalCoins, isThemeUnlocked, allTiers, openMilestones } =
     useMilestones();
 
   const [activeTab, setActiveTab] = useState<ThemeFilterTab>('all');
@@ -212,7 +212,7 @@ export const ThemeScreen: React.FC = () => {
         visible={lockedModalTheme !== null}
         theme={lockedModalTheme}
         allTiers={allTiers}
-        totalXp={totalXp}
+        totalCoins={totalCoins}
         isDarkMode={isDarkMode}
         onClose={() => setLockedModalTheme(null)}
         onOpenMilestones={() => {

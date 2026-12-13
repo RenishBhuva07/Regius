@@ -296,13 +296,11 @@ export const TaskDetailsScreen: React.FC = () => {
     ]).start();
 
     const updated = toggleTask(task.id);
-    if (updated) {
+    if (updated && !updated.done) {
       Toast.show({
         type: 'success',
-        text1: updated.done ? 'Task completed' : 'Task restored',
-        text2: updated.done
-          ? 'Marked as completed.'
-          : 'Task returned to active status.',
+        text1: 'Task restored',
+        text2: 'Task returned to active status.',
       });
     }
   }, [task, toggleTask, scaleAnim]);

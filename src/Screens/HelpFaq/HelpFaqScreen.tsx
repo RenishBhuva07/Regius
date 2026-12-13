@@ -36,6 +36,11 @@ import { SearchInputBar } from '../../Common/SearchInputBar';
 import { useTheme } from '../../Theme/ThemeContext';
 import { SettingsBackgroundSvg } from '../Settings/Components/SettingsBackgroundSvg';
 import ResponsivePixels from '../../Assets/StyleUtilities/ResponsivePixels';
+import {
+  COIN_RULES,
+  MILESTONE_TIERS,
+  formatCoins,
+} from '../../Services/Milestone/MilestoneService';
 
 const HEADER_HEIGHT = SUB_SCREEN_HEADER_HEIGHT;
 
@@ -75,10 +80,19 @@ const FAQS: FaqItem[] = [
   {
     id: '4',
     category: 'Tasks',
-    question: 'How does the Task & Habit productivity score work?',
-    answer:
-      'Your Daily Balance Grid aggregates completed tasks, habit check-ins, and active reminders into a local progress view without needing a network connection.',
-    tip: 'Tap any habit or reminder card to view details, or use its check control to log completion.',
+    question: 'How do Regius Coins and Milestones work?',
+    answer: `You earn Regius Coins automatically as you complete items: +${formatCoins(
+      COIN_RULES.TASK_COMPLETION,
+    )} per task, +${formatCoins(
+      COIN_RULES.REMINDER_COMPLETION,
+    )} per reminder, +${formatCoins(
+      COIN_RULES.HABIT_CHECKIN,
+    )} per habit check-in, and +${formatCoins(
+      COIN_RULES.HABIT_STREAK_BONUS_PER_DAY,
+    )} per day of habit streak. Accumulating Coins unlocks ${
+      MILESTONE_TIERS.length
+    } Milestone levels and bespoke themes locally.`,
+    tip: 'If you uncheck an item, its Coins are adjusted automatically so your balance stays accurate.',
   },
   {
     id: '5',

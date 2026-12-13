@@ -67,7 +67,7 @@ const SettingsScreen: React.FC = () => {
   const [profileRole, setProfileRole] = useState('Regius Pro Member');
 
   const {
-    totalXp,
+    totalCoins,
     currentTier,
     nextTier,
     tierProgress,
@@ -76,6 +76,7 @@ const SettingsScreen: React.FC = () => {
     completedTasksCount,
     habitsFollowedCount,
     openMilestoneModal,
+    isProgressLoaded,
   } = useMilestones();
 
   const {
@@ -377,7 +378,7 @@ const SettingsScreen: React.FC = () => {
           selectedVoiceName={selectedVoice.name}
           onEditPress={() => navigation.navigate('ProfileScreen')}
           milestoneTier={currentTier}
-          milestoneXp={totalXp}
+          milestoneCoins={totalCoins}
           milestoneProgress={tierProgress}
           tasksDoneCount={completedTasksCount}
           habitsFollowedCount={habitsFollowedCount}
@@ -387,10 +388,11 @@ const SettingsScreen: React.FC = () => {
         <MilestoneSection
           currentTier={currentTier}
           nextTier={nextTier}
-          totalXp={totalXp}
+          totalCoins={totalCoins}
           tierProgress={tierProgress}
           currentInTier={currentInTier}
           requiredForTier={requiredForTier}
+          isLoading={!isProgressLoaded}
           onOpenMilestoneJourney={openMilestoneModal}
         />
 

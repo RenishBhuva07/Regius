@@ -5,24 +5,29 @@ import React, {
   useEffect,
   useMemo,
   useCallback,
+  useRef,
   ReactNode,
 } from 'react';
 import {
   MilestoneTier,
+  MILESTONE_START,
   MILESTONE_TIERS,
   MilestoneService,
-  XP_RULES,
+  COIN_RULES,
+  MAX_HABIT_STREAK_BONUS_COINS,
   MilestoneProgressData,
   DEFAULT_PROGRESS_DATA,
 } from '../Services/Milestone/MilestoneService';
+import { registerMilestoneTotalReader } from '../Services/Milestone/CoinRewardFeedback';
 
 export type { MilestoneTier };
 import { useTaskReminder } from './TaskReminderContext';
 import { useReminders } from './ReminderContext';
 import { usePremium } from './PremiumContext';
+import { navigate, goBack } from '../Navigators/Navigator';
 
 interface MilestoneContextType {
-  totalXp: number;
+  totalCoins: number;
   currentTier: MilestoneTier;
   nextTier: MilestoneTier | null;
   tierProgress: number; // 0.0 to 1.0
@@ -42,15 +47,16 @@ interface MilestoneContextType {
   openMilestones: () => void;
   closeMilestones: () => void;
   allTiers: MilestoneTier[];
+  isProgressLoaded: boolean;
 }
 
 const MilestoneContext = createContext<MilestoneContextType>({
-  totalXp: 0,
-  currentTier: MILESTONE_TIERS[0],
-  nextTier: MILESTONE_TIERS[1],
+  totalCoins: 0,
+  currentTier: MILESTONE_START,
+  nextTier: MILESTONE_TIERS[0],
   tierProgress: 0,
   currentInTier: 0,
-  requiredForTier: 100,
+  requiredForTier: MILESTONE_TIERS[0].minCoins,
   completedTasksCount: 0,
   completedRemindersCount: 0,
   habitsFollowedCount: 0,
@@ -65,6 +71,7 @@ const MilestoneContext = createContext<MilestoneContextType>({
   openMilestones: () => {},
   closeMilestones: () => {},
   allTiers: MILESTONE_TIERS,
+  isProgressLoaded: true,
 });
 
 export const MilestoneProvider: React.FC<{ children: ReactNode }> = ({
@@ -77,13 +84,26 @@ export const MilestoneProvider: React.FC<{ children: ReactNode }> = ({
   const [persistentData, setPersistentData] = useState<MilestoneProgressData>(
     DEFAULT_PROGRESS_DATA,
   );
+  const [isProgressLoaded, setIsProgressLoaded] = useState(false);
   const [isMilestoneModalVisible, setIsMilestoneModalVisible] = useState(false);
 
   // Load persisted progress on mount
   useEffect(() => {
-    MilestoneService.loadProgressData().then(data => {
-      setPersistentData(data);
-    });
+    let isMounted = true;
+    MilestoneService.loadProgressData()
+      .then(data => {
+        if (isMounted) {
+          setPersistentData(data);
+        }
+      })
+      .finally(() => {
+        if (isMounted) {
+          setIsProgressLoaded(true);
+        }
+      });
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   // Calculate live counts
@@ -116,33 +136,48 @@ export const MilestoneProvider: React.FC<{ children: ReactNode }> = ({
         (sum, h) =>
           sum +
           Math.min(
-            h.streak * XP_RULES.HABIT_STREAK_BONUS_PER_DAY,
-            40, // Cap streak bonus per habit
+            h.streak * COIN_RULES.HABIT_STREAK_BONUS_PER_DAY,
+            MAX_HABIT_STREAK_BONUS_COINS,
           ),
         0,
       );
   }, [habits]);
 
-  // Compute total XP
-  const totalXp = useMemo(() => {
-    const taskXp = completedTasksCount * XP_RULES.TASK_COMPLETION;
-    const reminderXp = completedRemindersCount * XP_RULES.REMINDER_COMPLETION;
-    const habitXp = habitsFollowedCount * XP_RULES.HABIT_CHECKIN;
+  // Compute total Regius Coins
+  const totalCoins = useMemo(() => {
+    const taskCoins = completedTasksCount * COIN_RULES.TASK_COMPLETION;
+    const reminderCoins =
+      completedRemindersCount * COIN_RULES.REMINDER_COMPLETION;
+    const habitCoins = habitsFollowedCount * COIN_RULES.HABIT_CHECKIN;
     return (
-      taskXp + reminderXp + habitXp + habitStreakBonus + persistentData.bonusXp
+      taskCoins +
+      reminderCoins +
+      habitCoins +
+      habitStreakBonus +
+      persistentData.bonusCoins
     );
   }, [
     completedTasksCount,
     completedRemindersCount,
     habitsFollowedCount,
     habitStreakBonus,
-    persistentData.bonusXp,
+    persistentData.bonusCoins,
   ]);
+
+  const totalCoinsRef = useRef(totalCoins);
+  totalCoinsRef.current = totalCoins;
+
+  useEffect(() => {
+    registerMilestoneTotalReader(() => totalCoinsRef.current);
+    return () => {
+      registerMilestoneTotalReader(null);
+    };
+  }, []);
 
   // Current tier & next tier
   const currentTier = useMemo(
-    () => MilestoneService.getTierByXp(totalXp),
-    [totalXp],
+    () => MilestoneService.getTierByCoins(totalCoins),
+    [totalCoins],
   );
   const nextTier = useMemo(
     () => MilestoneService.getNextTier(currentTier.level),
@@ -155,8 +190,8 @@ export const MilestoneProvider: React.FC<{ children: ReactNode }> = ({
     currentInTier,
     requiredForTier,
   } = useMemo(
-    () => MilestoneService.calculateTierProgress(totalXp, currentTier),
-    [totalXp, currentTier],
+    () => MilestoneService.calculateTierProgress(totalCoins, currentTier),
+    [totalCoins, currentTier],
   );
 
   const isThemeUnlocked = useCallback(
@@ -208,7 +243,7 @@ export const MilestoneProvider: React.FC<{ children: ReactNode }> = ({
       const next = {
         ...prev,
         historicalHabitsCompleted: prev.historicalHabitsCompleted + 1,
-        bonusXp: prev.bonusXp + streakBonus,
+        bonusCoins: prev.bonusCoins + streakBonus,
       };
       MilestoneService.saveProgressData(next);
       return next;
@@ -217,15 +252,17 @@ export const MilestoneProvider: React.FC<{ children: ReactNode }> = ({
 
   const openMilestoneModal = useCallback(() => {
     setIsMilestoneModalVisible(true);
+    navigate('MilestoneRoadmapScreen');
   }, []);
 
   const closeMilestoneModal = useCallback(() => {
     setIsMilestoneModalVisible(false);
+    goBack();
   }, []);
 
   const value = useMemo(
     () => ({
-      totalXp,
+      totalCoins,
       currentTier,
       nextTier,
       tierProgress,
@@ -245,9 +282,10 @@ export const MilestoneProvider: React.FC<{ children: ReactNode }> = ({
       openMilestones: openMilestoneModal,
       closeMilestones: closeMilestoneModal,
       allTiers: MILESTONE_TIERS,
+      isProgressLoaded,
     }),
     [
-      totalXp,
+      totalCoins,
       currentTier,
       nextTier,
       tierProgress,
@@ -264,6 +302,7 @@ export const MilestoneProvider: React.FC<{ children: ReactNode }> = ({
       isMilestoneModalVisible,
       openMilestoneModal,
       closeMilestoneModal,
+      isProgressLoaded,
     ],
   );
 

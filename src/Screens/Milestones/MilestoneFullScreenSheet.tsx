@@ -1,65 +1,61 @@
-import React, { useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Modal,
+  AccessibilityInfo,
   View,
   Text,
   StyleSheet,
-  TouchableOpacity,
-  StatusBar,
-  Vibration,
-  Dimensions,
+  useWindowDimensions,
   Animated,
-  NativeSyntheticEvent,
-  NativeScrollEvent,
-  Platform,
+  Easing,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import {
-  X,
-  Crown,
   Sparkles,
-  Zap,
   CheckSquare,
   Bell,
   Activity,
 } from 'lucide-react-native';
-import Toast from 'react-native-toast-message';
 
 import { Fonts } from '../../Theme/fonts';
 import { Colors, withAlpha } from '../../Assets/StyleUtilities/Colors';
 import ResponsivePixels from '../../Assets/StyleUtilities/ResponsivePixels';
 import { Badge } from '../../Common/Badge';
+import { RegiusCoinIcon } from '../../Common/RegiusCoinIcon';
+import {
+  SubScreenHeader,
+  SUB_SCREEN_HEADER_HEIGHT,
+} from '../../Common/SubScreenHeader';
+import { useScrollReactiveHeader } from '../../Common/useScrollReactiveHeader';
 import { useTheme } from '../../Theme/ThemeContext';
 import { useMilestones } from '../../Context/MilestoneContext';
 import { HeaderPatternSvg } from '../Dashboard/Components/HeaderPatternSvg';
 import {
   MILESTONE_TIERS,
-  XP_RULES,
+  COIN_RULES,
   MilestoneTier,
+  formatCoins,
 } from '../../Services/Milestone/MilestoneService';
 import { DailyQuoteFooter } from '../../Common/DailyQuoteFooter';
 import {
   ZigzagGameRoad,
-  MilestoneLevelDetailModal,
   MilestoneWatermarkDoodleSvg,
+  MilestoneEntryCoinOverlay,
 } from './Components';
 
-const { width: screenWidth } = Dimensions.get('window');
-const HEADER_HEIGHT = ResponsivePixels.size52;
-
 export const MilestoneFullScreenSheet: React.FC = () => {
+  const { width: screenWidth, fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const navigation = useNavigation<any>();
+  const route = useRoute<any>();
+  const routeKey = route?.key ?? 'default';
   const {
     isDarkMode,
-    activeThemeId,
-    setActiveThemeId,
     Colors: themeColors,
   } = useTheme();
 
   const {
-    isMilestoneModalVisible,
-    closeMilestoneModal,
-    totalXp,
+    totalCoins,
     currentTier,
     nextTier,
     tierProgress,
@@ -68,76 +64,237 @@ export const MilestoneFullScreenSheet: React.FC = () => {
     completedTasksCount,
     completedRemindersCount,
     habitsFollowedCount,
+    isProgressLoaded,
   } = useMilestones();
 
-  const [selectedTierForDetail, setSelectedTierForDetail] =
-    useState<MilestoneTier | null>(null);
+  const { scrollY, isScrolled, handleScroll } = useScrollReactiveHeader();
+  const isNavigatingRef = useRef(false);
 
-  const scrollY = useRef(new Animated.Value(0)).current;
-  const isScrolledRef = useRef(false);
-  const [isScrolled, setIsScrolled] = useState(false);
+  const safeTotalCoins = Number.isFinite(totalCoins)
+    ? Math.max(0, Math.round(totalCoins))
+    : 0;
+  const formattedCoinBalance = safeTotalCoins.toLocaleString();
+  const coinBalanceAccessibilityLabel = `${formattedCoinBalance} ${
+    safeTotalCoins === 1 ? 'Regius Coin' : 'Regius Coins'
+  }`;
+  const shouldReflowHeroHeader = screenWidth < 350 || fontScale >= 1.35;
 
-  const handleScroll = Animated.event(
-    [{ nativeEvent: { contentOffset: { y: scrollY } } }],
-    {
-      useNativeDriver: false,
-      listener: (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-        const offsetY = event?.nativeEvent?.contentOffset?.y ?? 0;
-        if (offsetY > 15 && !isScrolledRef.current) {
-          isScrolledRef.current = true;
-          setIsScrolled(true);
-        } else if (offsetY <= 15 && isScrolledRef.current) {
-          isScrolledRef.current = false;
-          setIsScrolled(false);
+  const [transitionReady, setTransitionReady] = useState(false);
+  const [reduceMotion, setReduceMotion] = useState(false);
+  const [reduceMotionResolved, setReduceMotionResolved] = useState(false);
+  const [heroCoinLayoutReady, setHeroCoinLayoutReady] = useState(false);
+  const [celebrationPhase, setCelebrationPhase] = useState<
+    'pending' | 'active' | 'settled'
+  >('pending');
+  const [celebrationAmount, setCelebrationAmount] = useState(0);
+  const [scrollOffsetY, setScrollOffsetY] = useState(0);
+
+  const heroCoinAnchorRef = useRef<React.ComponentRef<typeof View> | null>(null);
+  const hasHandledEntryRef = useRef(false);
+  const celebrationPhaseRef = useRef<'pending' | 'active' | 'settled'>(
+    'pending',
+  );
+  const heroCoinOpacity = useRef(new Animated.Value(0)).current;
+  const heroCoinPulseScale = useRef(new Animated.Value(1)).current;
+  const heroNumeralOpacity = useRef(new Animated.Value(0)).current;
+  const heroArrivalAnimRef = useRef<Animated.CompositeAnimation | null>(null);
+
+  useEffect(() => {
+    hasHandledEntryRef.current = false;
+    celebrationPhaseRef.current = 'pending';
+    setCelebrationPhase('pending');
+    setTransitionReady(false);
+    heroCoinOpacity.setValue(0);
+    heroNumeralOpacity.setValue(0);
+
+    const unsubTransition = navigation?.addListener?.(
+      'transitionEnd',
+      (e: any) => {
+        if (!e?.data?.closing) {
+          setTransitionReady(true);
         }
       },
+    );
+    const fallbackTimer = setTimeout(() => {
+      setTransitionReady(true);
+    }, 380);
+
+    return () => {
+      if (typeof unsubTransition === 'function') {
+        unsubTransition();
+      }
+      clearTimeout(fallbackTimer);
+    };
+  }, [navigation, routeKey, heroCoinOpacity, heroNumeralOpacity]);
+
+  useEffect(() => {
+    let mounted = true;
+    Promise.resolve(AccessibilityInfo.isReduceMotionEnabled?.())
+      .then(enabled => {
+        if (mounted) {
+          setReduceMotion(Boolean(enabled));
+          setReduceMotionResolved(true);
+        }
+      })
+      .catch(() => {
+        if (mounted) {
+          setReduceMotionResolved(true);
+        }
+      });
+
+    const sub = AccessibilityInfo.addEventListener?.(
+      'reduceMotionChanged',
+      enabled => {
+        if (mounted) {
+          setReduceMotion(Boolean(enabled));
+        }
+      },
+    );
+
+    return () => {
+      mounted = false;
+      sub?.remove?.();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (hasHandledEntryRef.current) {
+      return;
+    }
+    if (!isProgressLoaded || !reduceMotionResolved) {
+      return;
+    }
+    if (reduceMotion || safeTotalCoins === 0) {
+      hasHandledEntryRef.current = true;
+      celebrationPhaseRef.current = 'settled';
+      setCelebrationPhase('settled');
+      heroCoinOpacity.setValue(1);
+      heroNumeralOpacity.setValue(1);
+      return;
+    }
+    if (!transitionReady || !heroCoinLayoutReady) {
+      return;
+    }
+    hasHandledEntryRef.current = true;
+    setCelebrationAmount(safeTotalCoins);
+    celebrationPhaseRef.current = 'active';
+    setCelebrationPhase('active');
+    heroCoinOpacity.setValue(0);
+    heroNumeralOpacity.setValue(0);
+  }, [
+    isProgressLoaded,
+    reduceMotionResolved,
+    reduceMotion,
+    safeTotalCoins,
+    transitionReady,
+    heroCoinLayoutReady,
+    heroCoinOpacity,
+    heroNumeralOpacity,
+  ]);
+
+  useEffect(() => {
+    const unsubscribeFocus = navigation?.addListener?.('focus', () => {
+      isNavigatingRef.current = false;
+    });
+    const unsubscribeBlur = navigation?.addListener?.('blur', () => {
+      hasHandledEntryRef.current = true;
+      if (celebrationPhaseRef.current !== 'settled') {
+        celebrationPhaseRef.current = 'settled';
+        setCelebrationPhase('settled');
+        heroCoinOpacity.setValue(1);
+        heroNumeralOpacity.setValue(1);
+      }
+    });
+    return () => {
+      if (typeof unsubscribeFocus === 'function') {
+        unsubscribeFocus();
+      }
+      if (typeof unsubscribeBlur === 'function') {
+        unsubscribeBlur();
+      }
+      heroArrivalAnimRef.current?.stop();
+    };
+  }, [navigation, heroCoinOpacity, heroNumeralOpacity]);
+
+  const handleCelebrationSettle = useCallback(() => {
+    celebrationPhaseRef.current = 'settled';
+    setCelebrationPhase('settled');
+    heroCoinOpacity.setValue(1);
+    heroNumeralOpacity.setValue(1);
+  }, [heroCoinOpacity, heroNumeralOpacity]);
+
+  const handleCelebrationArrive = useCallback(() => {
+    celebrationPhaseRef.current = 'settled';
+    setCelebrationPhase('settled');
+    heroCoinOpacity.setValue(1);
+    heroCoinPulseScale.setValue(1);
+
+    const arrivalAnim = Animated.parallel([
+      Animated.timing(heroNumeralOpacity, {
+        toValue: 1,
+        duration: 160,
+        easing: Easing.out(Easing.quad),
+        useNativeDriver: true,
+      }),
+      ...(reduceMotion
+        ? []
+        : [
+            Animated.sequence([
+              Animated.timing(heroCoinPulseScale, {
+                toValue: 1.12,
+                duration: 110,
+                easing: Easing.out(Easing.quad),
+                useNativeDriver: true,
+              }),
+              Animated.timing(heroCoinPulseScale, {
+                toValue: 1,
+                duration: 150,
+                easing: Easing.out(Easing.cubic),
+                useNativeDriver: true,
+              }),
+            ]),
+          ]),
+    ]);
+    heroArrivalAnimRef.current = arrivalAnim;
+    arrivalAnim.start();
+  }, [
+    heroCoinOpacity,
+    heroCoinPulseScale,
+    heroNumeralOpacity,
+    reduceMotion,
+  ]);
+
+  const onScrollViewScroll = useCallback(
+    (e: any) => {
+      handleScroll(e);
+      if (celebrationPhaseRef.current === 'active') {
+        const y = e?.nativeEvent?.contentOffset?.y;
+        if (typeof y === 'number' && Number.isFinite(y)) {
+          setScrollOffsetY(y);
+        }
+      }
     },
+    [handleScroll],
   );
 
-  const scrolledBg =
-    themeColors.AccentDeep ||
-    (isDarkMode ? Colors.MidnightIndigo : Colors.LavenderPurple);
+  const handleGoBack = useCallback(() => {
+    if (navigation?.canGoBack?.()) {
+      navigation.goBack();
+    }
+  }, [navigation]);
 
-  const headerBgColor = scrollY.interpolate({
-    inputRange: [0, 30],
-    outputRange: [
-      isDarkMode
-        ? withAlpha(Colors.DarkBackground, 0)
-        : withAlpha(Colors.CreamBackground, 0),
-      scrolledBg,
-    ],
-    extrapolate: 'clamp',
-  });
-
-  const headerRadius = scrollY.interpolate({
-    inputRange: [0, 30],
-    outputRange: [0, ResponsivePixels.size24],
-    extrapolate: 'clamp',
-  });
-
-  const headerShadowOpacity = scrollY.interpolate({
-    inputRange: [0, 30],
-    outputRange: [0, 0.32],
-    extrapolate: 'clamp',
-  });
-
-  const headerElevation = scrollY.interpolate({
-    inputRange: [0, 30],
-    outputRange: [0, 8],
-    extrapolate: 'clamp',
-  });
-
-  const headerPaddingBottom = scrollY.interpolate({
-    inputRange: [0, 30],
-    outputRange: [0, ResponsivePixels.size8],
-    extrapolate: 'clamp',
-  });
-
-  const headerPatternOpacity = scrollY.interpolate({
-    inputRange: [0, 25],
-    outputRange: [0, 1],
-    extrapolate: 'clamp',
-  });
+  const handleSelectCheckpoint = useCallback(
+    (tier: MilestoneTier) => {
+      if (isNavigatingRef.current) {
+        return;
+      }
+      isNavigatingRef.current = true;
+      navigation?.navigate?.('MilestoneDetailsScreen', {
+        checkpointId: tier.id,
+      });
+    },
+    [navigation],
+  );
 
   // Dynamic theme tokens
   const sheetBg =
@@ -156,171 +313,40 @@ export const MilestoneFullScreenSheet: React.FC = () => {
     themeColors.SecondaryText ||
     (isDarkMode ? Colors.MilestoneSlate : Colors.Gray500);
 
-  const handleApplyTheme = (themeId: string, themeName: string) => {
-    Vibration.vibrate(25);
-    setActiveThemeId(themeId as any);
-    Toast.show({
-      type: 'success',
-      text1: 'Theme Applied',
-      text2: `Switched to ${themeName} palette.`,
-    });
-  };
-
   return (
-    <Modal
-      visible={isMilestoneModalVisible}
-      animationType="slide"
-      onRequestClose={closeMilestoneModal}
-      statusBarTranslucent
+    <View
+      style={[
+        styles.fullScreenContainer,
+        {
+          backgroundColor: sheetBg,
+        },
+      ]}
     >
-      <View
-        style={[
-          styles.fullScreenContainer,
+      <SubScreenHeader
+        title="Milestones & Unlocks"
+        subtitle="Earn bespoke themes & privileges via discipline"
+        scrollY={scrollY}
+        isScrolled={isScrolled}
+        onPressBack={handleGoBack}
+        backAccessibilityLabel="Back from milestones roadmap"
+      />
+
+      <Animated.ScrollView
+        style={styles.scrollArea}
+        contentContainerStyle={[
+          styles.scrollContent,
           {
-            backgroundColor: sheetBg,
+            paddingTop:
+              insets.top + SUB_SCREEN_HEADER_HEIGHT + ResponsivePixels.size12,
+            paddingBottom:
+              Math.max(insets.bottom, ResponsivePixels.size24) +
+              ResponsivePixels.size16,
           },
         ]}
+        showsVerticalScrollIndicator={false}
+        onScroll={onScrollViewScroll}
+        scrollEventThrottle={16}
       >
-        <StatusBar
-          barStyle={
-            isScrolled
-              ? 'light-content'
-              : isDarkMode
-              ? 'light-content'
-              : 'dark-content'
-          }
-          {...(Platform.OS === 'android'
-            ? {
-                backgroundColor: isScrolled ? scrolledBg : sheetBg,
-                translucent: true,
-              }
-            : {})}
-        />
-
-        {/* Scroll-Reactive Sheet Header */}
-        <Animated.View
-          style={[
-            styles.headerContainer,
-            {
-              paddingTop: insets.top,
-              paddingBottom: headerPaddingBottom,
-              backgroundColor: headerBgColor,
-              borderBottomLeftRadius: headerRadius,
-              borderBottomRightRadius: headerRadius,
-              shadowOpacity: headerShadowOpacity,
-              elevation: headerElevation,
-            },
-          ]}
-        >
-          <Animated.View
-            pointerEvents="none"
-            style={[
-              StyleSheet.absoluteFill,
-              {
-                opacity: headerPatternOpacity,
-                borderBottomLeftRadius: headerRadius,
-                borderBottomRightRadius: headerRadius,
-                overflow: 'hidden',
-              },
-            ]}
-          >
-            <HeaderPatternSvg width={screenWidth} insetsTop={insets.top} />
-          </Animated.View>
-
-          <View style={[styles.headerRow, { height: HEADER_HEIGHT }]}>
-            <View style={styles.headerTitleWrap}>
-              <View
-                style={[
-                  styles.headerIconBadge,
-                  isScrolled && {
-                    backgroundColor: withAlpha(Colors.PureWhite, 0.2),
-                  },
-                ]}
-              >
-                <Crown
-                  size={ResponsivePixels.size18}
-                  color={
-                    isScrolled
-                      ? Colors.AccentYellow
-                      : Colors.HabitBurnishedAmber
-                  }
-                  strokeWidth={2.4}
-                />
-              </View>
-              <View style={styles.headerTextCol}>
-                <View style={styles.titleRow}>
-                  <Text
-                    style={[
-                      styles.headerTitle,
-                      isScrolled
-                        ? styles.headerTitleScrolled
-                        : { color: textPrimary },
-                    ]}
-                    numberOfLines={1}
-                  >
-                    Milestones & Unlocks
-                  </Text>
-                </View>
-                <Text
-                  style={[
-                    styles.headerSubtitle,
-                    isScrolled
-                      ? styles.headerSubtitleScrolled
-                      : { color: textSecondary },
-                  ]}
-                  numberOfLines={1}
-                >
-                  Earn bespoke themes & privileges via discipline
-                </Text>
-              </View>
-            </View>
-
-            <TouchableOpacity
-              style={[
-                styles.closeBtn,
-                isScrolled
-                  ? styles.closeBtnScrolled
-                  : {
-                      backgroundColor: cardBg,
-                      borderColor: isDarkMode
-                        ? withAlpha(Colors.PureWhite, 0.12)
-                        : Colors.PureWhite,
-                      borderBottomColor: isDarkMode
-                        ? Colors.DarkCanvasRich
-                        : Colors.WarmBtnBottomBevel,
-                      shadowColor: isDarkMode
-                        ? Colors.PureBlack
-                        : withAlpha(Colors.PureBlack, 0.08),
-                    },
-              ]}
-              onPress={closeMilestoneModal}
-              activeOpacity={0.8}
-              accessibilityRole="button"
-              accessibilityLabel="Close milestones sheet"
-            >
-              <X
-                size={ResponsivePixels.size18}
-                color={isScrolled ? Colors.PureWhite : textPrimary}
-                strokeWidth={2.4}
-              />
-            </TouchableOpacity>
-          </View>
-        </Animated.View>
-
-        <Animated.ScrollView
-          style={styles.scrollArea}
-          contentContainerStyle={[
-            styles.scrollContent,
-            {
-              paddingBottom:
-                Math.max(insets.bottom, ResponsivePixels.size24) +
-                ResponsivePixels.size16,
-            },
-          ]}
-          showsVerticalScrollIndicator={false}
-          onScroll={handleScroll}
-          scrollEventThrottle={16}
-        >
           {/* Rank status card */}
           <View style={styles.heroOuterWrapper}>
             <View style={styles.cardShadowWrapper}>
@@ -328,11 +354,25 @@ export const MilestoneFullScreenSheet: React.FC = () => {
                 <HeaderPatternSvg width={screenWidth} insetsTop={insets.top} />
 
                 <View style={styles.heroContent}>
-                  <View style={styles.heroTopRow}>
-                    <View style={styles.heroLeft}>
+                  <View
+                    style={[
+                      styles.heroTopRow,
+                      shouldReflowHeroHeader && styles.heroTopRowReflowed,
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.heroLeft,
+                        shouldReflowHeroHeader && styles.heroLeftReflowed,
+                      ]}
+                    >
                       <View style={styles.tierBadgeRow}>
                         <Badge
-                          label={`Tier ${currentTier.level}`}
+                          label={
+                            currentTier.level === 0
+                              ? 'START'
+                              : `Level ${currentTier.level}`
+                          }
                           variant={currentTier.badgeVariant}
                           size="sm"
                         />
@@ -345,21 +385,60 @@ export const MilestoneFullScreenSheet: React.FC = () => {
                       </Text>
                     </View>
 
-                    <View style={styles.xpCircleBadge}>
-                      <Text style={styles.xpAmountText}>{totalXp}</Text>
-                      <Text style={styles.xpUnitText}>Total XP</Text>
+                    <View
+                      style={[
+                        styles.heroBalanceColumn,
+                        shouldReflowHeroHeader &&
+                          styles.heroBalanceColumnReflowed,
+                      ]}
+                      accessible={true}
+                      accessibilityLabel={coinBalanceAccessibilityLabel}
+                    >
+                      <Animated.View
+                        ref={heroCoinAnchorRef}
+                        collapsable={false}
+                        onLayout={() => setHeroCoinLayoutReady(true)}
+                        style={{
+                          opacity: heroCoinOpacity,
+                          transform: [{ scale: heroCoinPulseScale }],
+                        }}
+                      >
+                        <RegiusCoinIcon
+                          size={ResponsivePixels.size62}
+                          variant="detailed"
+                          decorative={true}
+                        />
+                      </Animated.View>
+                      <Animated.Text
+                        style={[
+                          styles.heroBalanceAmount,
+                          { opacity: heroNumeralOpacity },
+                        ]}
+                        importantForAccessibility="no"
+                        accessibilityElementsHidden={true}
+                      >
+                        {formattedCoinBalance}
+                      </Animated.Text>
                     </View>
                   </View>
 
-                  {/* Progress bar to next tier */}
+                  {/* Progress bar to next rank */}
                   {nextTier ? (
                     <View style={styles.progressSection}>
                       <View style={styles.progressLabelRow}>
-                        <Text style={styles.progressLabelLeft}>
-                          Next Rank: {nextTier.title} (Tier {nextTier.level})
+                        <Text
+                          style={styles.progressLabelLeft}
+                          numberOfLines={1}
+                        >
+                          {currentTier.level === 0
+                            ? `Next rank: ${nextTier.title}`
+                            : `Next rank: ${nextTier.title} (Level ${nextTier.level})`}
                         </Text>
                         <Text style={styles.progressLabelRight}>
-                          {currentInTier} / {requiredForTier} XP
+                          {currentInTier.toLocaleString()} /{' '}
+                          {formatCoins(requiredForTier)} ·{' '}
+                          {formatCoins(Math.max(0, nextTier.minCoins - totalCoins))}{' '}
+                          left
                         </Text>
                       </View>
                       <View style={styles.progressBarTrack}>
@@ -383,7 +462,7 @@ export const MilestoneFullScreenSheet: React.FC = () => {
                         strokeWidth={2}
                       />
                       <Text style={styles.maxTierText}>
-                        Supreme Sovereign Rank Achieved
+                        Roadmap Complete • All {MILESTONE_TIERS.length} Levels Achieved
                       </Text>
                     </View>
                   )}
@@ -431,7 +510,7 @@ export const MilestoneFullScreenSheet: React.FC = () => {
             </View>
           </View>
 
-          {/* How to Earn XP Info Box */}
+          {/* How to Earn Regius Coins Info Box */}
           <View
             style={[
               styles.xpGuideBox,
@@ -448,26 +527,22 @@ export const MilestoneFullScreenSheet: React.FC = () => {
             ]}
           >
             <View style={styles.xpGuideHeader}>
-              <Zap
-                size={ResponsivePixels.size15}
-                color={Colors.HabitBurnishedAmber}
-                strokeWidth={2.4}
-              />
+              <RegiusCoinIcon size={ResponsivePixels.size16} />
               <Text style={[styles.xpGuideTitle, { color: textPrimary }]}>
-                How to Earn Discipline XP
+                How to Earn Regius Coins
               </Text>
             </View>
             <View style={styles.xpGuideRow}>
               <Text style={[styles.xpGuideItem, { color: textSecondary }]}>
                 • Task Completed:{' '}
                 <Text style={[styles.xpHighlight, { color: textPrimary }]}>
-                  +{XP_RULES.TASK_COMPLETION} XP
+                  +{formatCoins(COIN_RULES.TASK_COMPLETION)}
                 </Text>
               </Text>
               <Text style={[styles.xpGuideItem, { color: textSecondary }]}>
                 • Reminder Done:{' '}
                 <Text style={[styles.xpHighlight, { color: textPrimary }]}>
-                  +{XP_RULES.REMINDER_COMPLETION} XP
+                  +{formatCoins(COIN_RULES.REMINDER_COMPLETION)}
                 </Text>
               </Text>
             </View>
@@ -475,13 +550,13 @@ export const MilestoneFullScreenSheet: React.FC = () => {
               <Text style={[styles.xpGuideItem, { color: textSecondary }]}>
                 • Habit Kept:{' '}
                 <Text style={[styles.xpHighlight, { color: textPrimary }]}>
-                  +{XP_RULES.HABIT_CHECKIN} XP
+                  +{formatCoins(COIN_RULES.HABIT_CHECKIN)}
                 </Text>
               </Text>
               <Text style={[styles.xpGuideItem, { color: textSecondary }]}>
                 • Streak Bonus:{' '}
                 <Text style={[styles.xpHighlight, { color: textPrimary }]}>
-                  +{XP_RULES.HABIT_STREAK_BONUS_PER_DAY} XP / Day
+                  +{formatCoins(COIN_RULES.HABIT_STREAK_BONUS_PER_DAY)} / Day
                 </Text>
               </Text>
             </View>
@@ -489,14 +564,14 @@ export const MilestoneFullScreenSheet: React.FC = () => {
 
           {/* Prestige roadmap */}
           <View style={styles.roadmapHeaderRow}>
-            <View>
+            <View style={styles.roadmapHeaderTextCol}>
               <Text style={[styles.roadmapHeading, { color: textSecondary }]}>
-                PRESTIGE TIER ROADMAP
+                PRESTIGE LEVEL ROADMAP
               </Text>
               <Text
                 style={[styles.roadmapSubheading, { color: textSecondary }]}
               >
-                Real game levels • Tap any checkpoint to inspect
+                Start + {MILESTONE_TIERS.length} earned levels • Tap any level to inspect
               </Text>
             </View>
             <View
@@ -512,13 +587,9 @@ export const MilestoneFullScreenSheet: React.FC = () => {
                 },
               ]}
             >
-              <Zap
-                size={ResponsivePixels.size11}
-                color={Colors.AccentYellow}
-                strokeWidth={2.6}
-              />
+              <RegiusCoinIcon size={ResponsivePixels.size13} />
               <Text style={[styles.totalXpPillText, { color: textPrimary }]}>
-                {totalXp} XP
+                {formatCoins(totalCoins)}
               </Text>
             </View>
           </View>
@@ -528,8 +599,8 @@ export const MilestoneFullScreenSheet: React.FC = () => {
             tiers={MILESTONE_TIERS}
             currentTier={currentTier}
             nextTier={nextTier}
-            totalXp={totalXp}
-            onSelectTier={tier => setSelectedTierForDetail(tier)}
+            totalCoins={totalCoins}
+            onSelectTier={handleSelectCheckpoint}
             isDarkMode={isDarkMode}
           />
 
@@ -564,23 +635,15 @@ export const MilestoneFullScreenSheet: React.FC = () => {
           />
         </Animated.ScrollView>
 
-        {/* Level details modal */}
-        <MilestoneLevelDetailModal
-          tier={selectedTierForDetail}
-          visible={!!selectedTierForDetail}
-          onClose={() => setSelectedTierForDetail(null)}
-          totalXp={totalXp}
-          currentTierLevel={currentTier.level}
-          nextTier={nextTier}
-          tierProgress={tierProgress}
-          currentInTier={currentInTier}
-          requiredForTier={requiredForTier}
-          activeThemeId={activeThemeId}
-          onApplyTheme={handleApplyTheme}
-          isDarkMode={isDarkMode}
+        <MilestoneEntryCoinOverlay
+          visible={celebrationPhase === 'active'}
+          amount={celebrationAmount}
+          targetRef={heroCoinAnchorRef}
+          scrollOffsetY={scrollOffsetY}
+          onArrive={handleCelebrationArrive}
+          onSettle={handleCelebrationSettle}
         />
       </View>
-    </Modal>
   );
 };
 
@@ -693,14 +756,24 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
+    gap: ResponsivePixels.size12,
     marginBottom: ResponsivePixels.size16,
+  },
+  heroTopRowReflowed: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
   },
   heroLeft: {
     flex: 1,
-    paddingRight: ResponsivePixels.size12,
+    minWidth: 0,
+  },
+  heroLeftReflowed: {
+    flex: 0,
+    width: '100%',
   },
   tierBadgeRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: ResponsivePixels.size8,
     marginBottom: ResponsivePixels.size4,
@@ -709,6 +782,7 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.ranade.bold,
     fontSize: ResponsivePixels.size20,
     color: Colors.CreamBackground,
+    flexShrink: 1,
   },
   heroSubtitle: {
     fontFamily: Fonts.poppins.regular,
@@ -716,25 +790,22 @@ const styles = StyleSheet.create({
     color: withAlpha(Colors.PureWhite, 0.7),
     lineHeight: ResponsivePixels.size16,
   },
-  xpCircleBadge: {
-    width: ResponsivePixels.size68,
-    height: ResponsivePixels.size68,
-    borderRadius: ResponsivePixels.size34,
-    backgroundColor: withAlpha(Colors.AccentYellow, 0.15),
-    borderWidth: 2,
-    borderColor: Colors.AccentYellow,
+  heroBalanceColumn: {
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'flex-start',
+    flexShrink: 0,
   },
-  xpAmountText: {
+  heroBalanceColumnReflowed: {
+    alignSelf: 'flex-end',
+  },
+  heroBalanceAmount: {
     fontFamily: Fonts.ranade.bold,
-    fontSize: ResponsivePixels.size18,
+    fontSize: ResponsivePixels.size25,
+    lineHeight: ResponsivePixels.size28,
     color: Colors.AccentYellow,
-  },
-  xpUnitText: {
-    fontFamily: Fonts.poppins.semiBold,
-    fontSize: ResponsivePixels.size10,
-    color: withAlpha(Colors.PureWhite, 0.7),
+    textAlign: 'center',
+    marginTop: ResponsivePixels.size3,
+    fontVariant: ['tabular-nums'],
   },
   progressSection: {
     marginBottom: ResponsivePixels.size16,
@@ -742,12 +813,15 @@ const styles = StyleSheet.create({
   progressLabelRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: ResponsivePixels.size8,
     marginBottom: ResponsivePixels.size6,
   },
   progressLabelLeft: {
     fontFamily: Fonts.poppins.medium,
     fontSize: ResponsivePixels.size11,
     color: withAlpha(Colors.PureWhite, 0.75),
+    flex: 1,
   },
   progressLabelRight: {
     fontFamily: Fonts.poppins.semiBold,
@@ -842,8 +916,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: ResponsivePixels.size8,
     marginHorizontal: ResponsivePixels.size16,
     marginBottom: ResponsivePixels.size12,
+  },
+  roadmapHeaderTextCol: {
+    flex: 1,
   },
   roadmapHeading: {
     fontFamily: Fonts.poppins.semiBold,

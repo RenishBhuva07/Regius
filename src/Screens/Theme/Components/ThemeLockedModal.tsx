@@ -15,14 +15,16 @@ import { Colors, withAlpha } from '../../../Assets/StyleUtilities/Colors';
 import ResponsivePixels from '../../../Assets/StyleUtilities/ResponsivePixels';
 import { Badge } from '../../../Common/Badge';
 import CustomButton from '../../../Common/CustomButton';
+import { RegiusCoinIcon } from '../../../Common/RegiusCoinIcon';
 import { ThemeOption, isLightColor } from '../../../Theme/ThemeContext';
 import { MilestoneTier } from '../../../Context/MilestoneContext';
+import { COIN_RULES, formatCoins } from '../../../Services/Milestone/MilestoneService';
 
 export interface ThemeLockedModalProps {
   visible: boolean;
   theme: ThemeOption | null;
   allTiers: MilestoneTier[];
-  totalXp: number;
+  totalCoins: number;
   isDarkMode: boolean;
   onClose: () => void;
   onUpgradeRoyal?: () => void;
@@ -34,7 +36,7 @@ export const ThemeLockedModal: React.FC<ThemeLockedModalProps> = React.memo(
     visible,
     theme,
     allTiers,
-    totalXp,
+    totalCoins,
     isDarkMode,
     onClose,
     onUpgradeRoyal,
@@ -51,8 +53,11 @@ export const ThemeLockedModal: React.FC<ThemeLockedModalProps> = React.memo(
       : Colors.CreamSurfaceAlt;
 
     const reqTier = allTiers.find(t => t.level === theme.requiredTierLevel);
-    const minXp = reqTier?.minXp || 1;
-    const progressPercent = Math.min(100, Math.round((totalXp / minXp) * 100));
+    const minCoins = reqTier?.minCoins || 1;
+    const progressPercent = Math.min(
+      100,
+      Math.round((totalCoins / minCoins) * 100),
+    );
 
     return (
       <Modal
@@ -157,12 +162,18 @@ export const ThemeLockedModal: React.FC<ThemeLockedModalProps> = React.memo(
               </View>
 
               <View style={styles.modalXpProgressRow}>
-                <Text style={[styles.modalXpLabel, { color: textSecondary }]}>
-                  Total XP: {totalXp} XP
-                </Text>
-                <Text style={[styles.modalXpLabel, { color: textSecondary }]}>
-                  Req: {minXp} XP
-                </Text>
+                <View style={styles.modalCoinRow}>
+                  <RegiusCoinIcon size={ResponsivePixels.size13} />
+                  <Text style={[styles.modalXpLabel, { color: textSecondary }]}>
+                    Total Coins: {formatCoins(totalCoins)}
+                  </Text>
+                </View>
+                <View style={styles.modalCoinRow}>
+                  <RegiusCoinIcon size={ResponsivePixels.size13} />
+                  <Text style={[styles.modalXpLabel, { color: textSecondary }]}>
+                    Req: {formatCoins(minCoins)}
+                  </Text>
+                </View>
               </View>
 
               <View style={styles.modalProgressBarBg}>
@@ -175,8 +186,11 @@ export const ThemeLockedModal: React.FC<ThemeLockedModalProps> = React.memo(
               </View>
 
               <Text style={[styles.modalHintText, { color: textSecondary }]}>
-                Earn XP by completing tasks (+15 XP), reminders (+10 XP), and
-                keeping habit streaks!
+                Earn Regius Coins by completing tasks (+
+                {formatCoins(COIN_RULES.TASK_COMPLETION)}), reminders (+
+                {formatCoins(COIN_RULES.REMINDER_COMPLETION)}), and keeping
+                habit streaks (+{formatCoins(COIN_RULES.HABIT_STREAK_BONUS_PER_DAY)}
+                /day)!
               </Text>
             </View>
 
@@ -303,6 +317,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     padding: ResponsivePixels.size12,
     marginBottom: ResponsivePixels.size16,
+  },
+  modalCoinRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: ResponsivePixels.size4,
   },
   modalReqRow: {
     flexDirection: 'row',

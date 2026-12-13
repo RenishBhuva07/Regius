@@ -6,11 +6,12 @@ import Colors, {
   Colors as StaticColors,
   withAlpha,
 } from '../../../Assets/StyleUtilities/Colors';
-import { SVGS } from '../../../Assets/Images';
 import { Badge } from '../../../Common/Badge';
+import { SVGS } from '../../../Assets/Images';
+import { RegiusCoinIcon } from '../../../Common/RegiusCoinIcon';
 import ResponsivePixels from '../../../Assets/StyleUtilities/ResponsivePixels';
 import ProfileCardBackgroundSvg from './ProfileCardBackgroundSvg';
-import { MilestoneTier } from '../../../Services/Milestone/MilestoneService';
+import { MilestoneTier, formatCoins } from '../../../Services/Milestone/MilestoneService';
 import { useSettingsTheme } from './types';
 
 interface ProfileCardProps {
@@ -21,7 +22,7 @@ interface ProfileCardProps {
   selectedVoiceName: string;
   onEditPress: () => void;
   milestoneTier?: MilestoneTier;
-  milestoneXp?: number;
+  milestoneCoins?: number;
   milestoneProgress?: number;
   tasksDoneCount?: number;
   habitsFollowedCount?: number;
@@ -38,7 +39,7 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
   selectedVoiceName,
   onEditPress,
   milestoneTier,
-  milestoneXp = 0,
+  milestoneCoins = 0,
   milestoneProgress = 0,
   tasksDoneCount = 142,
   habitsFollowedCount: _habitsFollowedCount = 8,
@@ -79,7 +80,11 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
               <View style={styles.roleBadgeWrapper}>
                 {milestoneTier && (
                   <Badge
-                    label={`Tier ${milestoneTier.level} ${milestoneTier.title}`}
+                    label={
+                      milestoneTier.level === 0
+                        ? `START • ${milestoneTier.title}`
+                        : `Level ${milestoneTier.level} ${milestoneTier.title}`
+                    }
                     variant={milestoneTier.badgeVariant}
                     size="sm"
                   />
@@ -115,7 +120,11 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
               style={styles.milestoneBanner}
               onPress={onMilestonePress}
               accessibilityRole="button"
-              accessibilityLabel={`Milestone tier ${milestoneTier.level}, ${milestoneTier.title}, ${milestoneXp} XP. Tap to view rewards.`}
+              accessibilityLabel={
+                milestoneTier.level === 0
+                  ? `Milestone start, ${milestoneTier.title}, ${formatCoins(milestoneCoins)}. Tap to view rewards.`
+                  : `Milestone level ${milestoneTier.level}, ${milestoneTier.title}, ${formatCoins(milestoneCoins)}. Tap to view rewards.`
+              }
             >
               <View style={styles.milestoneTopRow}>
                 <View style={styles.milestoneLeftInfo}>
@@ -125,12 +134,16 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
                     strokeWidth={2.4}
                   />
                   <Text style={styles.milestoneLevelText}>
-                    Milestone Level: Tier {milestoneTier.level} •{' '}
-                    {milestoneTier.title}
+                    {milestoneTier.level === 0
+                      ? `START • ${milestoneTier.title}`
+                      : `Level ${milestoneTier.level} • ${milestoneTier.title}`}
                   </Text>
                 </View>
                 <View style={styles.milestoneXpWrapper}>
-                  <Text style={styles.milestoneXpText}>{milestoneXp} XP</Text>
+                  <RegiusCoinIcon size={ResponsivePixels.size13} />
+                  <Text style={styles.milestoneXpText}>
+                    {formatCoins(milestoneCoins)}
+                  </Text>
                   <ChevronRight
                     size={ResponsivePixels.size13}
                     color={Colors.BriefingSilverText}

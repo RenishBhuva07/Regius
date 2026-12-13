@@ -42,6 +42,14 @@ import {
   markHabitCheckedIn,
   toggleHabitCheckIn,
 } from '../Utils/habitUtils';
+import {
+  COIN_RULES,
+  MAX_HABIT_STREAK_BONUS_COINS,
+} from '../Services/Milestone/MilestoneService';
+import {
+  CoinAwardPayload,
+  emitCoinAward,
+} from '../Services/Milestone/CoinRewardFeedback';
 
 const TASKS_STORAGE_KEY = '@regius_tasks_v1';
 const TASK_CATEGORIES_STORAGE_KEY = '@regius_task_categories_v1';
@@ -562,11 +570,23 @@ export const TaskReminderProvider: React.FC<{ children: ReactNode }> = ({
     };
   }, []);
 
+  const tasksRef = useRef<Task[]>(tasks);
+  tasksRef.current = tasks;
+  const pendingTaskAwardsRef = useRef<CoinAwardPayload[]>([]);
+  const pendingHabitAwardsRef = useRef<CoinAwardPayload[]>([]);
+
   useEffect(() => {
     if (!hasHydratedRef.current) return;
-    AsyncStorage.setItem(TASKS_STORAGE_KEY, JSON.stringify(tasks)).catch(
-      () => {},
-    );
+    AsyncStorage.setItem(TASKS_STORAGE_KEY, JSON.stringify(tasks))
+      .then(() => {
+        const awards = pendingTaskAwardsRef.current.splice(0);
+        awards.forEach(award => {
+          emitCoinAward(award);
+        });
+      })
+      .catch(() => {
+        pendingTaskAwardsRef.current = [];
+      });
   }, [tasks]);
 
   useEffect(() => {
@@ -676,26 +696,41 @@ export const TaskReminderProvider: React.FC<{ children: ReactNode }> = ({
   }, []);
 
   const toggleTask = useCallback((id: string): Task | null => {
-    let updatedTask: Task | null = null;
+    const existing = tasksRef.current.find(t => t.id === id);
+    if (!existing) {
+      return null;
+    }
+
+    const nextDone = !existing.done;
+    const completedAt = nextDone ? new Date().toISOString() : null;
+    const updatedTask: Task = {
+      ...existing,
+      done: nextDone,
+      completedAt,
+    };
+
+    if (nextDone) {
+      pendingTaskAwardsRef.current.push({
+        actionKey: `task:${id}:${completedAt}`,
+        amount: COIN_RULES.TASK_COMPLETION,
+        title: 'Task completed',
+        subtitle: existing.label,
+      });
+    }
+
     setTasks(prev => {
       const nextTasks: Task[] = [];
       let spawnedTask: Task | null = null;
 
       for (const t of prev) {
         if (t.id === id) {
-          const nextDone = !t.done;
-          updatedTask = {
+          nextTasks.push({
             ...t,
             done: nextDone,
-            completedAt: nextDone ? new Date().toISOString() : null,
-          };
-          nextTasks.push(updatedTask);
+            completedAt,
+          });
 
-          if (
-            nextDone &&
-            t.recurrence &&
-            t.recurrence !== 'none'
-          ) {
+          if (nextDone && t.recurrence && t.recurrence !== 'none') {
             const anchorISO = resolveTaskDueDate(t) || toLocalISODate();
             const nextDueISO = getNextOccurrenceISO(anchorISO, t.recurrence);
             spawnedTask = {
@@ -837,12 +872,30 @@ export const TaskReminderProvider: React.FC<{ children: ReactNode }> = ({
   const selectAllTasks = useCallback(
     (markDone?: boolean, targetIds?: string[]) => {
       const nowISO = new Date().toISOString();
-      setTasks(prev => {
-        const idsSet = targetIds ? new Set(targetIds) : null;
-        const relevant = idsSet ? prev.filter(t => idsSet.has(t.id)) : prev;
-        const shouldComplete =
-          markDone !== undefined ? markDone : !relevant.every(t => t.done);
+      const idsSet = targetIds ? new Set(targetIds) : null;
+      const currentTasks = tasksRef.current;
+      const relevant = idsSet
+        ? currentTasks.filter(t => idsSet.has(t.id))
+        : currentTasks;
+      const shouldComplete =
+        markDone !== undefined ? markDone : !relevant.every(t => t.done);
 
+      const newlyCompletedCount = shouldComplete
+        ? relevant.filter(t => !t.done).length
+        : 0;
+
+      if (newlyCompletedCount > 0) {
+        pendingTaskAwardsRef.current.push({
+          actionKey: `tasks_bulk:${nowISO}:${newlyCompletedCount}`,
+          amount: newlyCompletedCount * COIN_RULES.TASK_COMPLETION,
+          title:
+            newlyCompletedCount === 1
+              ? 'Task completed'
+              : `${newlyCompletedCount} tasks completed`,
+        });
+      }
+
+      setTasks(prev => {
         const updated = prev.map(t => {
           if (!idsSet || idsSet.has(t.id)) {
             return {
@@ -888,9 +941,16 @@ export const TaskReminderProvider: React.FC<{ children: ReactNode }> = ({
 
   useEffect(() => {
     if (!hasHydratedRef.current) return;
-    AsyncStorage.setItem(HABITS_STORAGE_KEY, JSON.stringify(habits)).catch(
-      () => {},
-    );
+    AsyncStorage.setItem(HABITS_STORAGE_KEY, JSON.stringify(habits))
+      .then(() => {
+        const awards = pendingHabitAwardsRef.current.splice(0);
+        awards.forEach(award => {
+          emitCoinAward(award);
+        });
+      })
+      .catch(() => {
+        pendingHabitAwardsRef.current = [];
+      });
   }, [habits]);
 
   const refreshHabitsForDate = useCallback(() => {
@@ -981,7 +1041,22 @@ export const TaskReminderProvider: React.FC<{ children: ReactNode }> = ({
     let updatedHabit: HabitItem | null = null;
     const nextList = habitsRef.current.map(h => {
       if (h.id === id) {
+        const wasCompleted = h.completed;
         updatedHabit = toggleHabitCheckIn(h, todayISO);
+        if (!wasCompleted && updatedHabit.completed) {
+          const streakBonus = Math.min(
+            updatedHabit.streak * COIN_RULES.HABIT_STREAK_BONUS_PER_DAY,
+            MAX_HABIT_STREAK_BONUS_COINS,
+          );
+          pendingHabitAwardsRef.current.push({
+            actionKey: `habit:${id}:${todayISO}`,
+            amount: COIN_RULES.HABIT_CHECKIN + streakBonus,
+            title: 'Habit checked in',
+            subtitle: `Current streak: ${updatedHabit.streak} ${
+              updatedHabit.streak === 1 ? 'day' : 'days'
+            }`,
+          });
+        }
         return updatedHabit;
       }
       return h;
@@ -996,7 +1071,22 @@ export const TaskReminderProvider: React.FC<{ children: ReactNode }> = ({
     let updatedHabit: HabitItem | null = null;
     const nextList = habitsRef.current.map(h => {
       if (h.id === id) {
+        const wasCompleted = h.completed;
         updatedHabit = markHabitCheckedIn(h, todayISO);
+        if (!wasCompleted && updatedHabit.completed) {
+          const streakBonus = Math.min(
+            updatedHabit.streak * COIN_RULES.HABIT_STREAK_BONUS_PER_DAY,
+            MAX_HABIT_STREAK_BONUS_COINS,
+          );
+          pendingHabitAwardsRef.current.push({
+            actionKey: `habit:${id}:${todayISO}`,
+            amount: COIN_RULES.HABIT_CHECKIN + streakBonus,
+            title: 'Habit checked in',
+            subtitle: `Current streak: ${updatedHabit.streak} ${
+              updatedHabit.streak === 1 ? 'day' : 'days'
+            }`,
+          });
+        }
         return updatedHabit;
       }
       return h;

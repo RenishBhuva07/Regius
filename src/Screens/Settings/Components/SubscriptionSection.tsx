@@ -148,7 +148,7 @@ export const SubscriptionSection: React.FC<SubscriptionSectionProps> = ({
                   ? isTrialActive
                     ? 'Free trial active • All features unlocked'
                     : 'Active membership • All perks unlocked'
-                  : 'Unlimited Kokoro AI voices, all 8 luxury themes & 2x XP boost'}
+                  : 'Unlimited Kokoro AI voices, all 8 luxury themes & 2x Coins boost'}
               </Text>
             </View>
 
@@ -161,7 +161,7 @@ export const SubscriptionSection: React.FC<SubscriptionSectionProps> = ({
               <>
                 <Badge label="8 Themes Active" variant="green" size="sm" />
                 <Badge label="Unlimited Voices" variant="purple" size="sm" />
-                <Badge label="2x XP Boost" variant="yellow" size="sm" />
+                <Badge label="2x Coins Boost" variant="yellow" size="sm" />
               </>
             ) : (
               <>

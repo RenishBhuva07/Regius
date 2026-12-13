@@ -52,8 +52,8 @@ const PERKS = [
   },
   {
     icon: Zap,
-    title: '2x Milestone XP Multiplier',
-    desc: 'Earn double XP for every completed task, reminder, and habit to reach Tier 5 Grand Monarch faster.',
+    title: '2x Milestone Coin Multiplier',
+    desc: 'Earn double Regius Coins for every completed task, reminder, and habit to reach higher ranks faster.',
     accent: Colors.IndigoAccent,
     bgLight: Colors.PerkIndigoLightBg,
     bgDark: Colors.PerkIndigoDarkBg,

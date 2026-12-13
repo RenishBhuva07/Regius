@@ -228,7 +228,7 @@ export const ThemeHeroCard: React.FC<ThemeHeroCardProps> = React.memo(
                     isHeroLight && { color: Colors.Grey },
                   ]}
                 >
-                  CURRENT TIER
+                  CURRENT RANK
                 </Text>
                 <Text
                   style={[
@@ -236,7 +236,9 @@ export const ThemeHeroCard: React.FC<ThemeHeroCardProps> = React.memo(
                     isHeroLight && { color: Colors.DarkBackground },
                   ]}
                 >
-                  Tier {currentTier.level}: {currentTier.title}
+                  {currentTier.level === 0
+                    ? `START: ${currentTier.title}`
+                    : `Level ${currentTier.level}: ${currentTier.title}`}
                 </Text>
               </View>
             </View>

@@ -17,6 +17,10 @@ import { LanguageScreen } from '../Screens/Language';
 import { HelpFaqScreen } from '../Screens/HelpFaq';
 import { PrivacySecurityScreen } from '../Screens/PrivacySecurity';
 import { ThemeScreen } from '../Screens/Theme';
+import {
+  MilestoneRoadmapScreen,
+  MilestoneDetailsScreen,
+} from '../Screens/Milestones';
 import { SubscriptionScreen } from '../Screens/Subscription';
 import { HabitDetailsScreen } from '../Screens/Habits';
 import { TaskDetailsScreen } from '../Screens/Tasks';
@@ -138,6 +142,16 @@ export default function AppNavigator() {
           <Stack.Screen
             name="ThemeScreen"
             component={ThemeScreen}
+            options={{ animation: 'slide_from_right' }}
+          />
+          <Stack.Screen
+            name="MilestoneRoadmapScreen"
+            component={MilestoneRoadmapScreen}
+            options={{ animation: 'slide_from_right' }}
+          />
+          <Stack.Screen
+            name="MilestoneDetailsScreen"
+            component={MilestoneDetailsScreen}
             options={{ animation: 'slide_from_right' }}
           />
           <Stack.Screen

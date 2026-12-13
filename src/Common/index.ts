@@ -30,3 +30,5 @@ export * from './SettingsButton';
 export * from './RecessedText';
 export * from './DailyQuoteFooter';
 export * from './OrnateAddButton';
+export * from './RegiusCoinIcon';
+export * from './CoinRewardOverlay';

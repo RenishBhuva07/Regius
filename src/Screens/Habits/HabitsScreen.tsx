@@ -90,13 +90,11 @@ export const HabitsScreen: React.FC = () => {
   const handleToggleHabit = useCallback(
     (id: string) => {
       const updated = toggleHabit(id);
-      if (updated) {
+      if (updated && !updated.completed) {
         Toast.show({
           type: 'success',
-          text1: updated.completed ? 'Habit checked in' : 'Habit reset',
-          text2: updated.completed
-            ? `Current streak: ${updated.streak} days`
-            : 'Unchecked for today.',
+          text1: 'Habit reset',
+          text2: 'Unchecked for today.',
         });
       }
     },

@@ -335,7 +335,7 @@ export const THEME_PRESETS_DATA: ThemePresetData[] = [
     name: 'Warm Cream',
     tagline: 'Timeless luxury cream canvas with deep midnight ink',
     accent: Colors.LavenderPurple,
-    requiredTierLevel: 1,
+    requiredTierLevel: 0,
     palette: [
       { label: 'Canvas', hex: Colors.CreamBackground },
       { label: 'Surface', hex: Colors.PureWhite },
@@ -360,7 +360,7 @@ export const THEME_PRESETS_DATA: ThemePresetData[] = [
     name: 'Obsidian Night',
     tagline: 'Signature obsidian noir with imperial gold accents',
     accent: Colors.AccentYellow,
-    requiredTierLevel: 1,
+    requiredTierLevel: 0,
     palette: [
       { label: 'Canvas', hex: Colors.DarkBackground },
       { label: 'Surface', hex: Colors.DarkCardBackground },

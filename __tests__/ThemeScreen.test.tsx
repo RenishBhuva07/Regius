@@ -7,10 +7,42 @@ jest.mock('@react-navigation/native', () => ({
     goBack: jest.fn(),
     navigate: jest.fn(),
   }),
+  createNavigationContainerRef: jest.fn(() => ({
+    isReady: jest.fn(() => false),
+    navigate: jest.fn(),
+  })),
 }));
 
 jest.mock('react-native-toast-message', () => ({
   show: jest.fn(),
+}));
+
+jest.mock('react-native-track-player', () => ({
+  __esModule: true,
+  default: {
+    setupPlayer: jest.fn(async () => {}),
+    updateOptions: jest.fn(async () => {}),
+    reset: jest.fn(async () => {}),
+    add: jest.fn(async () => {}),
+    play: jest.fn(async () => {}),
+    stop: jest.fn(async () => {}),
+    pause: jest.fn(async () => {}),
+    addEventListener: jest.fn(() => ({ remove: jest.fn() })),
+    getPlaybackState: jest.fn(async () => ({ state: 'none' })),
+  },
+  Capability: { Play: 0, Pause: 1, Stop: 2 },
+  Event: {
+    PlaybackQueueEnded: 'playback-queue-ended',
+    PlaybackState: 'playback-state',
+    PlaybackError: 'playback-error',
+  },
+  State: {
+    None: 'none',
+    Playing: 'playing',
+    Paused: 'paused',
+    Stopped: 'stopped',
+    Ended: 'ended',
+  },
 }));
 
 jest.mock('react-native-safe-area-context', () => {
@@ -147,7 +179,7 @@ describe('ThemeScreen Architecture & Visual System Suite', () => {
     const str = JSON.stringify(tree.toJSON());
     expect(str).toContain('CURRENTLY ACTIVE');
     expect(str).toContain('Live Palette Preview');
-    expect(str).toContain('CURRENT TIER');
+    expect(str).toContain('CURRENT RANK');
   });
 
   it('provides light and dark palettes for all theme presets', () => {
