@@ -1,384 +1,281 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import { CheckCircle2, Lock, Check } from 'lucide-react-native';
+import { Lock } from 'lucide-react-native';
 
 import { Fonts } from '../../../Theme/fonts';
-import { Typography } from '../../../Theme/Typographys';
 import { Colors, withAlpha } from '../../../Assets/StyleUtilities/Colors';
 import ResponsivePixels from '../../../Assets/StyleUtilities/ResponsivePixels';
 import { Badge } from '../../../Common/Badge';
-import { ThemeOption, isLightColor } from '../../../Theme/ThemeContext';
+import {
+  ThemeOption,
+  getThemeColorTokens,
+  getThemeFourSwatches,
+  isLightColor,
+} from '../../../Theme/ThemeContext';
 
 export interface ThemePresetCardProps {
   theme: ThemeOption;
-  isSelected: boolean;
+  isBrowsed: boolean;
+  isApplied: boolean;
   isUnlocked: boolean;
-  reqTierTitle?: string;
   isDarkMode: boolean;
-  onApplyTheme: (theme: ThemeOption) => void;
-  onPressLocked: (theme: ThemeOption) => void;
-  onPressSwatch: (themeName: string, label: string, hex: string) => void;
+  cardBg: string;
+  borderLight: string;
+  textPrimary: string;
+  textSecondary: string;
+  browsedOutlineColor: string;
+  tileWidth?: number | string;
+  onSelectPreview: (theme: ThemeOption) => void;
 }
 
 export const ThemePresetCard: React.FC<ThemePresetCardProps> = React.memo(
   ({
     theme,
-    isSelected,
+    isBrowsed,
+    isApplied,
     isUnlocked,
-    reqTierTitle,
     isDarkMode,
-    onApplyTheme,
-    onPressLocked,
-    onPressSwatch,
+    cardBg,
+    borderLight,
+    textPrimary,
+    textSecondary,
+    browsedOutlineColor,
+    onSelectPreview,
   }) => {
-    const cardBg = isDarkMode ? Colors.DarkCardBackground : Colors.PureWhite;
-    const textPrimary = isDarkMode ? Colors.PureWhite : Colors.PureBlack;
-    const textSecondary = isDarkMode ? Colors.SteelMist : Colors.SubtitleGray;
-    const borderLight = isDarkMode ? Colors.CarbonSlate : Colors.RingBorder;
-    const surfaceAlt = isDarkMode
-      ? Colors.DarkSurfaceAlt
-      : Colors.CreamSurfaceAlt;
+    const tokens = getThemeColorTokens(theme.id);
+    const previewCanvas = tokens.Background;
+    const previewSurface = tokens.CardBackground;
+    const previewAccent = tokens.Accent;
+    const previewFg = tokens.PrimaryText;
+    const previewBorder = tokens.BorderLight;
+    const isPreviewCanvasLight = isLightColor(previewCanvas);
+    const swatchHexes = getThemeFourSwatches(theme.id).map(s => s.hex);
+
+    const a11yParts = [theme.name];
+    if (isApplied) a11yParts.push('Active');
+    if (isBrowsed) a11yParts.push('Selected for preview');
+    if (!isUnlocked) {
+      a11yParts.push(`Locked, unlocks at Level ${theme.requiredTierLevel}`);
+    }
 
     return (
-      <View
+      <TouchableOpacity
+        activeOpacity={0.85}
+        onPress={() => onSelectPreview(theme)}
         style={[
-          styles.themeCard,
+          styles.tile,
           {
             backgroundColor: cardBg,
-            borderColor: isSelected
-              ? theme.accent
-              : isDarkMode
-              ? withAlpha(Colors.PureWhite, 0.12)
-              : Colors.PureWhite,
-            borderBottomColor: isSelected
-              ? theme.accent
-              : isDarkMode
-              ? Colors.DarkSurfaceDeep
-              : Colors.WarmStoneBorder,
-            shadowColor: isSelected
-              ? theme.accent
+            borderColor: isBrowsed ? browsedOutlineColor : borderLight,
+            borderWidth: isBrowsed ? 2.5 : 1,
+            shadowColor: isBrowsed
+              ? browsedOutlineColor
               : isDarkMode
               ? Colors.PureBlack
-              : withAlpha(Colors.LavenderPurple, 0.14),
+              : withAlpha(Colors.LavenderPurple, 0.12),
+            shadowOpacity: isBrowsed ? 0.22 : 0.08,
           },
         ]}
+        accessibilityRole="button"
+        accessibilityState={{ selected: isBrowsed }}
+        accessibilityLabel={a11yParts.join(', ')}
       >
-        {/* Theme Header Row */}
-        <View style={styles.themeCardHeader}>
-          <View style={styles.themeTitleLeft}>
-            <View
-              style={[styles.themeDot, { backgroundColor: theme.accent }]}
-            />
-            <View>
-              <Text style={[styles.themeNameText, { color: textPrimary }]}>
-                {theme.name}
-              </Text>
-              <Text
-                style={[styles.themeTaglineText, { color: textSecondary }]}
-                numberOfLines={1}
-              >
-                {theme.tagline}
-              </Text>
-            </View>
-          </View>
-
-          {/* Status Indicator Badges */}
-          <View style={styles.statusBadgeWrap}>
-            {isSelected ? (
-              <Badge label="CURRENT THEME" variant="green" size="sm" />
-            ) : isUnlocked ? (
-              <Badge label="UNLOCKED" variant="neutral" size="sm" />
-            ) : (
-              <Badge
-                label={`TIER ${theme.requiredTierLevel} REQUIRED`}
-                variant="purple"
-                size="sm"
-              />
-            )}
-          </View>
-        </View>
-
-        {/* 4 Colors in Round Shape in One Line */}
+        {/* Decorative Miniature Preview */}
         <View
+          accessibilityElementsHidden={true}
+          importantForAccessibility="no-hide-descendants"
           style={[
-            styles.colorsRowContainer,
+            styles.miniPreviewCanvas,
             {
-              backgroundColor: surfaceAlt,
-              borderColor: borderLight,
+              backgroundColor: previewCanvas,
+              borderColor: isPreviewCanvasLight
+                ? withAlpha(Colors.PureBlack, 0.08)
+                : withAlpha(Colors.PureWhite, 0.12),
             },
           ]}
         >
-          {theme.palette.map((color, cIdx) => (
-            <TouchableOpacity
-              key={cIdx}
-              activeOpacity={0.7}
-              style={styles.colorSwatchItem}
-              onPress={() => onPressSwatch(theme.name, color.label, color.hex)}
-              accessibilityRole="button"
-              accessibilityLabel={`${color.label} color ${color.hex}`}
-            >
-              {/* Round Shape Swatch */}
+          <View
+            style={[
+              styles.miniSurfaceCard,
+              {
+                backgroundColor: previewSurface,
+                borderColor: previewBorder,
+              },
+            ]}
+          >
+            <View style={styles.miniTopRow}>
+              <View
+                style={[styles.miniDot, { backgroundColor: previewAccent }]}
+              />
               <View
                 style={[
-                  styles.colorCircle,
-                  {
-                    backgroundColor: color.hex,
-                    borderColor: isLightColor(color.hex)
-                      ? withAlpha(Colors.PureBlack, 0.18)
-                      : withAlpha(Colors.PureWhite, 0.25),
-                  },
+                  styles.miniTitleBar,
+                  { backgroundColor: withAlpha(previewFg, 0.72) },
                 ]}
               />
-              {/* Hex Code */}
-              <Text style={[styles.colorCodeText, { color: textPrimary }]}>
-                {color.hex.toUpperCase()}
-              </Text>
-              {/* Role Label */}
-              <Text style={[styles.colorRoleLabel, { color: textSecondary }]}>
-                {color.label}
-              </Text>
-            </TouchableOpacity>
+              <View
+                style={[styles.miniChip, { backgroundColor: previewAccent }]}
+              />
+            </View>
+            <View
+              style={[
+                styles.miniProgressTrack,
+                { backgroundColor: withAlpha(previewFg, 0.14) },
+              ]}
+            >
+              <View
+                style={[
+                  styles.miniProgressFill,
+                  { backgroundColor: previewAccent },
+                ]}
+              />
+            </View>
+          </View>
+        </View>
+
+        {/* Decorative Four-Swatch Strip: Canvas, Surface, Accent, Foreground */}
+        <View
+          accessibilityElementsHidden={true}
+          importantForAccessibility="no-hide-descendants"
+          style={styles.swatchStrip}
+        >
+          {swatchHexes.map((hex, index) => (
+            <View
+              key={`${theme.id}-swatch-${index}`}
+              style={[
+                styles.swatchPill,
+                {
+                  backgroundColor: hex,
+                  borderColor: isLightColor(hex)
+                    ? withAlpha(Colors.PureBlack, 0.18)
+                    : withAlpha(Colors.PureWhite, 0.24),
+                },
+              ]}
+            />
           ))}
         </View>
 
-        {/* Locked Tier Information Banner */}
-        {!isUnlocked && (
-          <TouchableOpacity
-            activeOpacity={0.8}
-            style={[
-              styles.lockedInfoBanner,
-              {
-                backgroundColor: isDarkMode
-                  ? withAlpha(Colors.LavenderPurple, 0.12)
-                  : Colors.ThemeLockBannerLightBg,
-                borderColor: isDarkMode
-                  ? withAlpha(Colors.LavenderPurple, 0.28)
-                  : Colors.ThemeLockBannerLightBorder,
-              },
-            ]}
-            onPress={() => onPressLocked(theme)}
+        {/* Tile Footer: Name + Single Status Treatment */}
+        <View style={styles.tileBody}>
+          <Text
+            style={[styles.themeName, { color: textPrimary }]}
+            numberOfLines={2}
           >
-            <Lock size={ResponsivePixels.size13} color={Colors.LavenderPurple} strokeWidth={2.4} />
-            <Text style={styles.lockedInfoText}>
-              Unlocks at Tier {theme.requiredTierLevel} (
-              {reqTierTitle || 'Milestone'}) • Tap for details
-            </Text>
-          </TouchableOpacity>
-        )}
+            {theme.name}
+          </Text>
 
-        {/* Card Action Row */}
-        <View style={styles.cardActionRow}>
-          {isSelected ? (
-            <View style={styles.activeAppliedRow}>
-              <CheckCircle2
-                size={ResponsivePixels.size16}
-                color={Colors.LuminousGreen}
-                strokeWidth={2.4}
-              />
-              <Text style={styles.activeAppliedText}>
-                Active Palette Applied
-              </Text>
+          {isApplied ? (
+            <View style={styles.statusRow}>
+              <Badge label="Active" variant="green" size="sm" uppercase={false} />
             </View>
-          ) : isUnlocked ? (
-            <TouchableOpacity
-              activeOpacity={0.85}
-              style={[
-                styles.applyButtonPill,
-                {
-                  backgroundColor: isDarkMode
-                    ? Colors.PureWhite
-                    : Colors.MidnightCharcoal,
-                },
-              ]}
-              onPress={() => onApplyTheme(theme)}
-              accessibilityRole="button"
-              accessibilityLabel={`Apply ${theme.name} Theme`}
-            >
-              <Check
-                size={ResponsivePixels.size14}
-                color={isDarkMode ? Colors.PureBlack : Colors.PureWhite}
-                strokeWidth={2.4}
+          ) : !isUnlocked ? (
+            <View style={styles.lockedRow}>
+              <Lock
+                size={ResponsivePixels.size11}
+                color={textSecondary}
+                strokeWidth={2.3}
               />
               <Text
-                style={[
-                  styles.applyButtonText,
-                  {
-                    color: isDarkMode ? Colors.PureBlack : Colors.PureWhite,
-                  },
-                ]}
+                style={[styles.lockedText, { color: textSecondary }]}
+                numberOfLines={2}
               >
-                Apply Theme
+                Unlocks at Level {theme.requiredTierLevel}
               </Text>
-            </TouchableOpacity>
-          ) : (
-            <TouchableOpacity
-              activeOpacity={0.85}
-              style={[
-                styles.unlockButtonPill,
-                {
-                  backgroundColor: isDarkMode
-                    ? Colors.ThemeUnlockPillDarkBg
-                    : Colors.RadarPurpleLightBg,
-                  borderColor: Colors.LavenderPurple,
-                },
-              ]}
-              onPress={() => onPressLocked(theme)}
-              accessibilityRole="button"
-              accessibilityLabel={`View unlock requirements for ${theme.name}`}
-            >
-              <Lock size={ResponsivePixels.size13} color={Colors.LavenderPurple} strokeWidth={2.4} />
-              <Text style={styles.unlockButtonText}>Unlock Requirements</Text>
-            </TouchableOpacity>
-          )}
+            </View>
+          ) : null}
         </View>
-      </View>
+      </TouchableOpacity>
     );
   },
 );
 
 const styles = StyleSheet.create({
-  themeCard: {
-    borderRadius: ResponsivePixels.size22,
-    borderWidth: 1.5,
-    borderBottomWidth: 3.5,
-    padding: ResponsivePixels.size16,
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.12,
-    shadowRadius: 12,
-    elevation: 4,
-  },
-  themeCardHeader: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    marginBottom: ResponsivePixels.size12,
-  },
-  themeTitleLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  tile: {
+    flex: 1,
+    borderRadius: ResponsivePixels.size18,
+    padding: ResponsivePixels.size10,
+    shadowOffset: { width: 0, height: 4 },
+    shadowRadius: 8,
+    elevation: 3,
     gap: ResponsivePixels.size10,
-    flex: 1,
-    paddingRight: ResponsivePixels.size8,
   },
-  themeDot: {
-    width: ResponsivePixels.size14,
-    height: ResponsivePixels.size14,
-    borderRadius: ResponsivePixels.size7,
-  },
-  themeNameText: {
-    fontFamily: Fonts.ranade.bold,
-    fontSize: ResponsivePixels.size17,
-    letterSpacing: 0.2,
-  },
-  themeTaglineText: {
-    ...Typography.bodySmallPoppinsRegular,
-    fontSize: ResponsivePixels.size11,
-    marginTop: ResponsivePixels.size1,
-  },
-  statusBadgeWrap: {
-    alignItems: 'flex-end',
-  },
-  colorsRowContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    borderRadius: ResponsivePixels.size16,
+  miniPreviewCanvas: {
+    height: ResponsivePixels.size76,
+    borderRadius: ResponsivePixels.size12,
     borderWidth: 1,
-    paddingVertical: ResponsivePixels.size12,
-    paddingHorizontal: ResponsivePixels.size10,
-    marginBottom: ResponsivePixels.size12,
+    padding: ResponsivePixels.size8,
+    justifyContent: 'flex-end',
   },
-  colorSwatchItem: {
+  miniSurfaceCard: {
+    borderRadius: ResponsivePixels.size8,
+    borderWidth: 1,
+    padding: ResponsivePixels.size7,
+    gap: ResponsivePixels.size6,
+  },
+  miniTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: ResponsivePixels.size5,
+  },
+  miniDot: {
+    width: ResponsivePixels.size7,
+    height: ResponsivePixels.size7,
+    borderRadius: ResponsivePixels.size3_5,
+  },
+  miniTitleBar: {
     flex: 1,
+    height: ResponsivePixels.size4,
+    borderRadius: ResponsivePixels.size2,
+  },
+  miniChip: {
+    width: ResponsivePixels.size14,
+    height: ResponsivePixels.size5,
+    borderRadius: ResponsivePixels.size2_5,
+  },
+  miniProgressTrack: {
+    height: ResponsivePixels.size3,
+    borderRadius: ResponsivePixels.size1_5,
+    overflow: 'hidden',
+  },
+  miniProgressFill: {
+    width: '66%',
+    height: '100%',
+    borderRadius: ResponsivePixels.size1_5,
+  },
+  swatchStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: ResponsivePixels.size6,
+  },
+  swatchPill: {
+    flex: 1,
+    height: ResponsivePixels.size12,
+    borderRadius: ResponsivePixels.size6,
+    borderWidth: 1,
+  },
+  tileBody: {
+    gap: ResponsivePixels.size6,
+    paddingHorizontal: ResponsivePixels.size2,
+  },
+  themeName: {
+    fontFamily: Fonts.poppins.semiBold,
+    fontSize: ResponsivePixels.size13,
+    lineHeight: ResponsivePixels.size17,
+  },
+  statusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  lockedRow: {
+    flexDirection: 'row',
     alignItems: 'center',
     gap: ResponsivePixels.size4,
   },
-  colorCircle: {
-    width: ResponsivePixels.size38,
-    height: ResponsivePixels.size38,
-    borderRadius: ResponsivePixels.size19,
-    borderWidth: 1.5,
-    shadowColor: Colors.PureBlack,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.18,
-    shadowRadius: 3,
-    elevation: 2,
-  },
-  colorCodeText: {
-    fontFamily: Fonts.poppins.bold,
-    fontSize: ResponsivePixels.size10_5,
-    letterSpacing: 0.4,
-    marginTop: ResponsivePixels.size2,
-  },
-  colorRoleLabel: {
-    fontFamily: Fonts.poppins.regular,
-    fontSize: ResponsivePixels.size9_5,
-  },
-  lockedInfoBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: ResponsivePixels.size8,
-    paddingVertical: ResponsivePixels.size8,
-    paddingHorizontal: ResponsivePixels.size12,
-    borderRadius: ResponsivePixels.size12,
-    borderWidth: 1,
-    marginBottom: ResponsivePixels.size12,
-  },
-  lockedInfoText: {
+  lockedText: {
     fontFamily: Fonts.poppins.medium,
     fontSize: ResponsivePixels.size11,
-    color: Colors.LavenderPurple,
-    flex: 1,
-  },
-  cardActionRow: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    alignItems: 'center',
-  },
-  activeAppliedRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: ResponsivePixels.size6,
-    paddingVertical: ResponsivePixels.size6,
-    paddingHorizontal: ResponsivePixels.size12,
-    borderRadius: ResponsivePixels.size20,
-    backgroundColor: withAlpha(Colors.LuminousGreen, 0.12),
-  },
-  activeAppliedText: {
-    fontFamily: Fonts.poppins.bold,
-    fontSize: ResponsivePixels.size12,
-    color: Colors.LuminousGreen,
-  },
-  applyButtonPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: ResponsivePixels.size6,
-    paddingVertical: ResponsivePixels.size8,
-    paddingHorizontal: ResponsivePixels.size16,
-    borderRadius: ResponsivePixels.size20,
-    shadowColor: Colors.PureBlack,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  applyButtonText: {
-    fontFamily: Fonts.poppins.bold,
-    fontSize: ResponsivePixels.size12,
-  },
-  unlockButtonPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: ResponsivePixels.size6,
-    paddingVertical: ResponsivePixels.size8,
-    paddingHorizontal: ResponsivePixels.size14,
-    borderRadius: ResponsivePixels.size20,
-    borderWidth: 1,
-  },
-  unlockButtonText: {
-    fontFamily: Fonts.poppins.semiBold,
-    fontSize: ResponsivePixels.size11_5,
-    color: Colors.LavenderPurple,
+    lineHeight: ResponsivePixels.size14,
+    flexShrink: 1,
   },
 });
 

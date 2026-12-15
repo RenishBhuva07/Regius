@@ -13,13 +13,38 @@ export interface ThemeFilterTabsProps {
   totalThemes: number;
   unlockedCount: number;
   isDarkMode: boolean;
+  cardBg?: string;
+  borderLight?: string;
+  textSecondary?: string;
+  activeBg?: string;
+  activeText?: string;
 }
 
 export const ThemeFilterTabs: React.FC<ThemeFilterTabsProps> = React.memo(
-  ({ activeTab, onSelectTab, totalThemes, unlockedCount, isDarkMode }) => {
-    const cardBg = isDarkMode ? Colors.DarkCardBackground : Colors.PureWhite;
-    const borderLight = isDarkMode ? Colors.CarbonSlate : Colors.RingBorder;
-    const textSecondary = isDarkMode ? Colors.SteelMist : Colors.SubtitleGray;
+  ({
+    activeTab,
+    onSelectTab,
+    totalThemes,
+    unlockedCount,
+    isDarkMode,
+    cardBg: cardBgProp,
+    borderLight: borderLightProp,
+    textSecondary: textSecondaryProp,
+    activeBg: activeBgProp,
+    activeText: activeTextProp,
+  }) => {
+    const cardBg =
+      cardBgProp ??
+      (isDarkMode ? Colors.DarkCardBackground : Colors.PureWhite);
+    const borderLight =
+      borderLightProp ?? (isDarkMode ? Colors.CarbonSlate : Colors.RingBorder);
+    const textSecondary =
+      textSecondaryProp ?? (isDarkMode ? Colors.SteelMist : Colors.SubtitleGray);
+    const activeBg =
+      activeBgProp ??
+      (isDarkMode ? Colors.PureWhite : Colors.MidnightCharcoal);
+    const activeText =
+      activeTextProp ?? (isDarkMode ? Colors.PureBlack : Colors.PureWhite);
 
     return (
       <View style={styles.filterTabsContainer}>
@@ -30,7 +55,7 @@ export const ThemeFilterTabs: React.FC<ThemeFilterTabsProps> = React.memo(
               ? `All (${totalThemes})`
               : tab === 'unlocked'
               ? `Unlocked (${unlockedCount})`
-              : `Rewards (${totalThemes - unlockedCount})`;
+              : `Rewards (${Math.max(0, totalThemes - unlockedCount)})`;
 
           return (
             <TouchableOpacity
@@ -41,26 +66,19 @@ export const ThemeFilterTabs: React.FC<ThemeFilterTabsProps> = React.memo(
                 styles.filterTabPill,
                 isActive && styles.filterTabPillActive,
                 {
-                  backgroundColor: isActive
-                    ? isDarkMode
-                      ? Colors.PureWhite
-                      : Colors.MidnightCharcoal
-                    : cardBg,
+                  backgroundColor: isActive ? activeBg : cardBg,
                   borderColor: isActive ? Colors.Transparent : borderLight,
                 },
               ]}
               accessibilityRole="button"
+              accessibilityState={{ selected: isActive }}
               accessibilityLabel={`Filter ${label}`}
             >
               <Text
                 style={[
                   styles.filterTabText,
                   {
-                    color: isActive
-                      ? isDarkMode
-                        ? Colors.PureBlack
-                        : Colors.PureWhite
-                      : textSecondary,
+                    color: isActive ? activeText : textSecondary,
                     fontFamily: isActive
                       ? Fonts.poppins.bold
                       : Fonts.poppins.medium,
@@ -80,10 +98,11 @@ export const ThemeFilterTabs: React.FC<ThemeFilterTabsProps> = React.memo(
 const styles = StyleSheet.create({
   filterTabsContainer: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: ResponsivePixels.size8,
-    paddingHorizontal: ResponsivePixels.size16,
-    marginBottom: ResponsivePixels.size20,
+    paddingHorizontal: ResponsivePixels.size12,
+    marginBottom: ResponsivePixels.size14,
   },
   filterTabPill: {
     paddingHorizontal: ResponsivePixels.size14,

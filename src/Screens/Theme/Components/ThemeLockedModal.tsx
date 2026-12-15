@@ -5,29 +5,49 @@ import {
   StyleSheet,
   TouchableOpacity,
   Modal,
-  Platform,
+  ScrollView,
+  useWindowDimensions,
+  PixelRatio,
+  ActivityIndicator,
 } from 'react-native';
-import { Trophy, X, Crown } from 'lucide-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { CheckCircle2, Lock, X, Check, Trophy } from 'lucide-react-native';
 
 import { Fonts } from '../../../Theme/fonts';
 import { Typography } from '../../../Theme/Typographys';
 import { Colors, withAlpha } from '../../../Assets/StyleUtilities/Colors';
 import ResponsivePixels from '../../../Assets/StyleUtilities/ResponsivePixels';
-import { Badge } from '../../../Common/Badge';
 import CustomButton from '../../../Common/CustomButton';
 import { RegiusCoinIcon } from '../../../Common/RegiusCoinIcon';
-import { ThemeOption, isLightColor } from '../../../Theme/ThemeContext';
+import {
+  ThemeOption,
+  getThemeColorTokens,
+  getThemeFourSwatches,
+  isLightColor,
+} from '../../../Theme/ThemeContext';
 import { MilestoneTier } from '../../../Context/MilestoneContext';
-import { COIN_RULES, formatCoins } from '../../../Services/Milestone/MilestoneService';
+import { formatCoins } from '../../../Services/Milestone/MilestoneService';
+import { ThemeMotifArtwork } from './ThemeMotifArtwork';
 
 export interface ThemeLockedModalProps {
   visible: boolean;
   theme: ThemeOption | null;
+  isApplied: boolean;
+  isUnlocked: boolean;
+  isApplying?: boolean;
+  applyError?: string | null;
   allTiers: MilestoneTier[];
   totalCoins: number;
   isDarkMode: boolean;
+  cardBg?: string;
+  surfaceAlt?: string;
+  borderLight?: string;
+  textPrimary?: string;
+  textSecondary?: string;
+  buttonBg?: string;
+  buttonText?: string;
   onClose: () => void;
-  onUpgradeRoyal?: () => void;
+  onApplyTheme?: (theme: ThemeOption) => void;
   onOpenMilestones: () => void;
 }
 
@@ -35,29 +55,69 @@ export const ThemeLockedModal: React.FC<ThemeLockedModalProps> = React.memo(
   ({
     visible,
     theme,
+    isApplied,
+    isUnlocked,
+    isApplying = false,
+    applyError = null,
     allTiers,
     totalCoins,
     isDarkMode,
+    cardBg: cardBgProp,
+    surfaceAlt: surfaceAltProp,
+    borderLight: borderLightProp,
+    textPrimary: textPrimaryProp,
+    textSecondary: textSecondaryProp,
+    buttonBg: buttonBgProp,
+    buttonText: buttonTextProp,
     onClose,
-    onUpgradeRoyal,
+    onApplyTheme,
     onOpenMilestones,
   }) => {
+    const insets = useSafeAreaInsets();
+    const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+    const fontScale = PixelRatio.getFontScale();
+
     if (!theme) return null;
 
-    const cardBg = isDarkMode ? Colors.DarkCardBackground : Colors.PureWhite;
-    const textPrimary = isDarkMode ? Colors.PureWhite : Colors.PureBlack;
-    const textSecondary = isDarkMode ? Colors.SteelMist : Colors.SubtitleGray;
-    const borderLight = isDarkMode ? Colors.CarbonSlate : Colors.RingBorder;
-    const surfaceAlt = isDarkMode
-      ? Colors.DarkSurfaceAlt
-      : Colors.CreamSurfaceAlt;
+    const cardBg =
+      cardBgProp ??
+      (isDarkMode ? Colors.DarkCardBackground : Colors.PureWhite);
+    const textPrimary =
+      textPrimaryProp ?? (isDarkMode ? Colors.PureWhite : Colors.PureBlack);
+    const textSecondary =
+      textSecondaryProp ?? (isDarkMode ? Colors.SteelMist : Colors.SubtitleGray);
+    const borderLight =
+      borderLightProp ?? (isDarkMode ? Colors.CarbonSlate : Colors.RingBorder);
+    const surfaceAlt =
+      surfaceAltProp ??
+      (isDarkMode ? Colors.DarkSurfaceAlt : Colors.CreamSurfaceAlt);
+    const buttonBg =
+      buttonBgProp ??
+      (isDarkMode ? Colors.PureWhite : Colors.MidnightCharcoal);
+    const buttonText =
+      buttonTextProp ?? (isDarkMode ? Colors.PureBlack : Colors.PureWhite);
 
-    const reqTier = allTiers.find(t => t.level === theme.requiredTierLevel);
-    const minCoins = reqTier?.minCoins || 1;
-    const progressPercent = Math.min(
-      100,
-      Math.round((totalCoins / minCoins) * 100),
-    );
+    const previewTokens = getThemeColorTokens(theme.id);
+    const headerBg = previewTokens.Background;
+    const headerAccent = previewTokens.Accent;
+    const headerTextPrimary =
+      previewTokens.CanvasTextPrimary || previewTokens.PrimaryText;
+    const headerTextSecondary =
+      previewTokens.CanvasTextSecondary || previewTokens.SecondaryText;
+    const isHeaderLight = isLightColor(headerBg);
+
+    const paletteSamples = getThemeFourSwatches(theme.id);
+
+    const isTwoByTwo = windowWidth < 360 || fontScale >= 1.25;
+    const reqTier =
+      theme.requiredTierLevel > 0
+        ? allTiers.find(t => t.level === theme.requiredTierLevel)
+        : undefined;
+    const hasCoinRequirement = Boolean(reqTier && reqTier.minCoins > 0);
+    const minCoins = reqTier?.minCoins ?? 0;
+    const progressPercent = hasCoinRequirement
+      ? Math.min(100, Math.round((totalCoins / minCoins) * 100))
+      : 0;
 
     return (
       <Modal
@@ -66,166 +126,296 @@ export const ThemeLockedModal: React.FC<ThemeLockedModalProps> = React.memo(
         animationType="fade"
         onRequestClose={onClose}
       >
-        <View style={styles.modalOverlay}>
+        <View
+          style={[
+            styles.modalOverlay,
+            {
+              paddingTop: Math.max(insets.top, ResponsivePixels.size20),
+              paddingBottom: Math.max(insets.bottom, ResponsivePixels.size20),
+            },
+          ]}
+        >
           <View
             style={[
               styles.modalCard,
               {
                 backgroundColor: cardBg,
-                borderColor: isDarkMode
-                  ? withAlpha(Colors.PureWhite, 0.15)
-                  : Colors.PureWhite,
+                borderColor: borderLight,
+                maxHeight: windowHeight - insets.top - insets.bottom - 40,
               },
             ]}
           >
-            {/* Modal Header */}
-            <View style={styles.modalHeader}>
-              <View style={styles.modalIconWrap}>
-                <Trophy
-                  size={ResponsivePixels.size20}
-                  color={Colors.AccentYellow}
-                  strokeWidth={2.2}
-                />
-              </View>
-              <TouchableOpacity
-                activeOpacity={0.7}
-                style={styles.modalCloseBtn}
-                onPress={onClose}
-                accessibilityRole="button"
-                accessibilityLabel="Close theme requirements modal"
-              >
-                <X size={ResponsivePixels.size18} color={textSecondary} strokeWidth={2.2} />
-              </TouchableOpacity>
-            </View>
-
-            <Text style={[styles.modalTitle, { color: textPrimary }]}>
-              {theme.name}
-            </Text>
-            <Text style={[styles.modalDesc, { color: textSecondary }]}>
-              {theme.tagline}
-            </Text>
-
-            {/* 4 Color Swatches in Modal */}
-            <View
-              style={[
-                styles.modalColorsRow,
-                {
-                  backgroundColor: surfaceAlt,
-                  borderColor: borderLight,
-                },
-              ]}
+            <ScrollView
+              bounces={false}
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={styles.modalScrollContent}
             >
-              {theme.palette.map((col, idx) => (
-                <View key={idx} style={styles.modalColorCol}>
-                  <View
+              {/* Theme-Colored Hero Header */}
+              <View
+                style={[
+                  styles.showcaseHeader,
+                  {
+                    backgroundColor: headerBg,
+                    borderBottomColor: isHeaderLight
+                      ? withAlpha(Colors.PureBlack, 0.08)
+                      : withAlpha(Colors.PureWhite, 0.12),
+                  },
+                ]}
+              >
+                <ThemeMotifArtwork
+                  themeId={theme.id}
+                  accentColor={headerAccent}
+                  canvasColor={headerBg}
+                />
+
+                <View style={styles.headerTopRow}>
+                  <View style={styles.headerTitleCol}>
+                    <Text
+                      style={[styles.modalTitle, { color: headerTextPrimary }]}
+                    >
+                      {theme.name}
+                    </Text>
+                    <Text
+                      style={[styles.modalDesc, { color: headerTextSecondary }]}
+                    >
+                      {theme.tagline}
+                    </Text>
+                  </View>
+
+                  <TouchableOpacity
+                    activeOpacity={0.75}
                     style={[
-                      styles.modalColorCircle,
+                      styles.modalCloseBtn,
                       {
-                        backgroundColor: col.hex,
-                        borderColor: isLightColor(col.hex)
-                          ? withAlpha(Colors.PureBlack, 0.18)
-                          : withAlpha(Colors.PureWhite, 0.3),
+                        backgroundColor: isHeaderLight
+                          ? withAlpha(Colors.PureBlack, 0.08)
+                          : withAlpha(Colors.PureWhite, 0.14),
                       },
                     ]}
-                  />
-                  <Text style={[styles.modalColorCode, { color: textPrimary }]}>
-                    {col.hex}
-                  </Text>
-                  <Text
-                    style={[styles.modalColorLabel, { color: textSecondary }]}
+                    onPress={onClose}
+                    accessibilityRole="button"
+                    accessibilityLabel="Close palette details"
                   >
-                    {col.label}
-                  </Text>
+                    <X
+                      size={ResponsivePixels.size18}
+                      color={headerTextPrimary}
+                      strokeWidth={2.2}
+                    />
+                  </TouchableOpacity>
                 </View>
-              ))}
-            </View>
+              </View>
 
-            {/* Milestone Progress Info Box */}
-            <View
-              style={[
-                styles.modalProgressBox,
-                {
-                  backgroundColor: surfaceAlt,
-                  borderColor: borderLight,
-                },
-              ]}
-            >
-              <View style={styles.modalReqRow}>
-                <Badge
-                  label={`TIER ${theme.requiredTierLevel}`}
-                  variant="yellow"
-                  size="sm"
-                />
-                <Text style={[styles.modalReqTitle, { color: textPrimary }]}>
-                  {reqTier?.title || 'Advanced Tier'}
+              {/* Palette Composition */}
+              <View style={styles.bodySection}>
+                <Text style={[styles.sectionLabel, { color: textSecondary }]}>
+                  Palette colors
                 </Text>
-              </View>
 
-              <View style={styles.modalXpProgressRow}>
-                <View style={styles.modalCoinRow}>
-                  <RegiusCoinIcon size={ResponsivePixels.size13} />
-                  <Text style={[styles.modalXpLabel, { color: textSecondary }]}>
-                    Total Coins: {formatCoins(totalCoins)}
-                  </Text>
-                </View>
-                <View style={styles.modalCoinRow}>
-                  <RegiusCoinIcon size={ResponsivePixels.size13} />
-                  <Text style={[styles.modalXpLabel, { color: textSecondary }]}>
-                    Req: {formatCoins(minCoins)}
-                  </Text>
-                </View>
-              </View>
-
-              <View style={styles.modalProgressBarBg}>
                 <View
                   style={[
-                    styles.modalProgressBarFill,
-                    { width: `${progressPercent}%` },
+                    styles.samplesGrid,
+                    isTwoByTwo && styles.samplesGridTwoByTwo,
+                    {
+                      backgroundColor: surfaceAlt,
+                      borderColor: borderLight,
+                    },
                   ]}
-                />
-              </View>
+                >
+                  {paletteSamples.map(sample => {
+                    const hexUpper = sample.hex.toUpperCase();
+                    return (
+                      <View
+                        key={sample.label}
+                        style={[
+                          styles.sampleItem,
+                          isTwoByTwo && styles.sampleItemTwoByTwo,
+                        ]}
+                      >
+                        <View
+                          style={[
+                            styles.sampleSwatch,
+                            {
+                              backgroundColor: sample.hex,
+                              borderColor: isLightColor(sample.hex)
+                                ? withAlpha(Colors.PureBlack, 0.18)
+                                : withAlpha(Colors.PureWhite, 0.28),
+                            },
+                          ]}
+                        />
+                        <Text
+                          style={[styles.sampleRole, { color: textSecondary }]}
+                        >
+                          {sample.label}
+                        </Text>
+                        <Text
+                          style={[styles.sampleHex, { color: textPrimary }]}
+                          numberOfLines={1}
+                        >
+                          {hexUpper}
+                        </Text>
+                      </View>
+                    );
+                  })}
+                </View>
 
-              <Text style={[styles.modalHintText, { color: textSecondary }]}>
-                Earn Regius Coins by completing tasks (+
-                {formatCoins(COIN_RULES.TASK_COMPLETION)}), reminders (+
-                {formatCoins(COIN_RULES.REMINDER_COMPLETION)}), and keeping
-                habit streaks (+{formatCoins(COIN_RULES.HABIT_STREAK_BONUS_PER_DAY)}
-                /day)!
-              </Text>
-            </View>
-
-            {/* Modal CTA Buttons */}
-            <View style={styles.modalActions}>
-              {onUpgradeRoyal ? (
-                <>
-                  <TouchableOpacity
-                    activeOpacity={0.88}
-                    style={styles.royalUpgradeBtn}
-                    onPress={onUpgradeRoyal}
-                    accessibilityRole="button"
-                    accessibilityLabel="Unlock with Regius Royal"
+                {/* Single Access State & Primary Action */}
+                {isApplied ? (
+                  <View
+                    style={[
+                      styles.currentThemeRow,
+                      {
+                        backgroundColor: surfaceAlt,
+                        borderColor: borderLight,
+                      },
+                    ]}
+                    accessibilityRole="text"
+                    accessibilityLabel={`${theme.name} is your current theme`}
                   >
-                    <Crown
-                      size={ResponsivePixels.size18}
-                      color={Colors.MidnightCharcoal}
-                      fill={Colors.AccentYellow}
+                    <CheckCircle2
+                      size={ResponsivePixels.size16}
+                      color={Colors.LuminousGreen}
                       strokeWidth={2.4}
                     />
-                    <Text style={styles.royalUpgradeBtnText}>
-                      Unlock Instantly with Royal
+                    <Text
+                      style={[styles.currentThemeText, { color: textPrimary }]}
+                    >
+                      Current theme
                     </Text>
-                  </TouchableOpacity>
+                  </View>
+                ) : isUnlocked ? (
+                  <View style={styles.actionSection}>
+                    {onApplyTheme ? (
+                      <TouchableOpacity
+                        activeOpacity={0.85}
+                        disabled={isApplying}
+                        onPress={() => onApplyTheme(theme)}
+                        style={[
+                          styles.primaryApplyBtn,
+                          {
+                            backgroundColor: buttonBg,
+                            opacity: isApplying ? 0.7 : 1,
+                          },
+                        ]}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Apply ${theme.name} theme`}
+                      >
+                        {isApplying ? (
+                          <ActivityIndicator size="small" color={buttonText} />
+                        ) : (
+                          <Check
+                            size={ResponsivePixels.size16}
+                            color={buttonText}
+                            strokeWidth={2.5}
+                          />
+                        )}
+                        <Text
+                          style={[
+                            styles.primaryApplyBtnText,
+                            { color: buttonText },
+                          ]}
+                        >
+                          {isApplying ? 'Applying...' : 'Apply theme'}
+                        </Text>
+                      </TouchableOpacity>
+                    ) : null}
 
-                  <View style={{ height: ResponsivePixels.size10 }} />
-                </>
-              ) : null}
+                    {applyError ? (
+                      <Text
+                        style={styles.errorText}
+                        accessibilityRole="alert"
+                        accessibilityLiveRegion="polite"
+                      >
+                        {applyError}
+                      </Text>
+                    ) : null}
+                  </View>
+                ) : (
+                  <View style={styles.actionSection}>
+                    <View
+                      style={[
+                        styles.statusBox,
+                        {
+                          backgroundColor: surfaceAlt,
+                          borderColor: borderLight,
+                        },
+                      ]}
+                    >
+                      <View style={styles.lockedHeaderRow}>
+                        <Lock
+                          size={ResponsivePixels.size14}
+                          color={Colors.AccentYellow}
+                          strokeWidth={2.4}
+                        />
+                        <Text
+                          style={[styles.statusTitle, { color: textPrimary }]}
+                        >
+                          {reqTier
+                            ? `Level ${reqTier.level} • ${reqTier.title}`
+                            : 'Milestone Reward'}
+                        </Text>
+                      </View>
 
-              <CustomButton
-                title="View Milestone Journey"
-                onPress={onOpenMilestones}
-                variant="outlined"
-              />
-            </View>
+                      {hasCoinRequirement ? (
+                        <>
+                          <View style={styles.coinProgressRow}>
+                            <View style={styles.coinLabelRow}>
+                              <RegiusCoinIcon size={ResponsivePixels.size13} />
+                              <Text
+                                style={[
+                                  styles.coinText,
+                                  { color: textSecondary },
+                                ]}
+                              >
+                                {formatCoins(totalCoins)}
+                              </Text>
+                            </View>
+                            <Text
+                              style={[
+                                styles.coinText,
+                                { color: textSecondary },
+                              ]}
+                            >
+                              Req: {formatCoins(minCoins)}
+                            </Text>
+                          </View>
+
+                          <View
+                            style={[
+                              styles.progressTrack,
+                              {
+                                backgroundColor: isDarkMode
+                                  ? withAlpha(Colors.PureWhite, 0.12)
+                                  : withAlpha(Colors.PureBlack, 0.12),
+                              },
+                            ]}
+                          >
+                            <View
+                              style={[
+                                styles.progressFill,
+                                { width: `${progressPercent}%` },
+                              ]}
+                            />
+                          </View>
+                        </>
+                      ) : (
+                        <Text
+                          style={[styles.statusMeta, { color: textSecondary }]}
+                        >
+                          Unlock this palette along your milestone journey.
+                        </Text>
+                      )}
+                    </View>
+
+                    <CustomButton
+                      title="View Milestone Journey"
+                      onPress={onOpenMilestones}
+                      variant="outlined"
+                      icon="Trophy"
+                    />
+                  </View>
+                )}
+              </View>
+            </ScrollView>
           </View>
         </View>
       </Modal>
@@ -239,33 +429,50 @@ const styles = StyleSheet.create({
     backgroundColor: withAlpha(Colors.PureBlack, 0.65),
     justifyContent: 'center',
     alignItems: 'center',
-    padding: ResponsivePixels.size20,
+    paddingHorizontal: ResponsivePixels.size20,
   },
   modalCard: {
     width: '100%',
-    maxWidth: ResponsivePixels.size380,
+    maxWidth: ResponsivePixels.size400,
     borderRadius: ResponsivePixels.size24,
     borderWidth: 1.5,
-    padding: ResponsivePixels.size20,
+    overflow: 'hidden',
     shadowColor: Colors.PureBlack,
     shadowOffset: { width: 0, height: 10 },
     shadowOpacity: 0.35,
     shadowRadius: 18,
     elevation: 10,
   },
-  modalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: ResponsivePixels.size12,
+  modalScrollContent: {
+    flexGrow: 1,
   },
-  modalIconWrap: {
-    width: ResponsivePixels.size40,
-    height: ResponsivePixels.size40,
-    borderRadius: ResponsivePixels.size20,
-    backgroundColor: withAlpha(Colors.AccentYellow, 0.15),
-    alignItems: 'center',
-    justifyContent: 'center',
+  showcaseHeader: {
+    paddingHorizontal: ResponsivePixels.size20,
+    paddingTop: ResponsivePixels.size20,
+    paddingBottom: ResponsivePixels.size18,
+    borderBottomWidth: 1,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  headerTopRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: ResponsivePixels.size12,
+  },
+  headerTitleCol: {
+    flex: 1,
+    gap: ResponsivePixels.size4,
+  },
+  modalTitle: {
+    fontFamily: Fonts.ranade.bold,
+    fontSize: ResponsivePixels.size22,
+    lineHeight: ResponsivePixels.size28,
+  },
+  modalDesc: {
+    ...Typography.bodySmallPoppinsRegular,
+    fontSize: ResponsivePixels.size12,
+    lineHeight: ResponsivePixels.size17,
   },
   modalCloseBtn: {
     width: ResponsivePixels.size32,
@@ -274,120 +481,135 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  modalTitle: {
-    fontFamily: Fonts.ranade.bold,
-    fontSize: ResponsivePixels.size20,
-    marginBottom: ResponsivePixels.size4,
+  bodySection: {
+    padding: ResponsivePixels.size20,
+    gap: ResponsivePixels.size14,
   },
-  modalDesc: {
-    ...Typography.bodySmallPoppinsRegular,
+  sectionLabel: {
+    fontFamily: Fonts.poppins.semiBold,
     fontSize: ResponsivePixels.size12,
-    marginBottom: ResponsivePixels.size14,
   },
-  modalColorsRow: {
+  samplesGrid: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    padding: ResponsivePixels.size10,
-    borderRadius: ResponsivePixels.size14,
-    borderWidth: 1,
-    marginBottom: ResponsivePixels.size14,
-  },
-  modalColorCol: {
-    alignItems: 'center',
-    flex: 1,
-    gap: ResponsivePixels.size3,
-  },
-  modalColorCircle: {
-    width: ResponsivePixels.size28,
-    height: ResponsivePixels.size28,
-    borderRadius: ResponsivePixels.size14,
-    borderWidth: 1,
-    borderColor: withAlpha(Colors.PureWhite, 0.3),
-  },
-  modalColorCode: {
-    fontFamily: Fonts.poppins.bold,
-    fontSize: ResponsivePixels.size9_5,
-  },
-  modalColorLabel: {
-    fontFamily: Fonts.poppins.regular,
-    fontSize: ResponsivePixels.size8_5,
-  },
-  modalProgressBox: {
-    borderRadius: ResponsivePixels.size14,
-    borderWidth: 1,
     padding: ResponsivePixels.size12,
-    marginBottom: ResponsivePixels.size16,
+    borderRadius: ResponsivePixels.size16,
+    borderWidth: 1,
+    gap: ResponsivePixels.size8,
   },
-  modalCoinRow: {
-    flexDirection: 'row',
+  samplesGridTwoByTwo: {
+    flexWrap: 'wrap',
+  },
+  sampleItem: {
+    flex: 1,
     alignItems: 'center',
     gap: ResponsivePixels.size4,
   },
-  modalReqRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: ResponsivePixels.size8,
-    marginBottom: ResponsivePixels.size8,
+  sampleItemTwoByTwo: {
+    flex: 0,
+    width: '47%',
+    paddingVertical: ResponsivePixels.size4,
   },
-  modalReqTitle: {
-    fontFamily: Fonts.poppins.semiBold,
-    fontSize: ResponsivePixels.size13,
+  sampleSwatch: {
+    width: ResponsivePixels.size36,
+    height: ResponsivePixels.size36,
+    borderRadius: ResponsivePixels.size18,
+    borderWidth: 1.5,
   },
-  modalXpProgressRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: ResponsivePixels.size6,
-  },
-  modalXpLabel: {
+  sampleRole: {
     fontFamily: Fonts.poppins.medium,
-    fontSize: ResponsivePixels.size11,
+    fontSize: ResponsivePixels.size10,
   },
-  modalProgressBarBg: {
-    height: ResponsivePixels.size6,
-    borderRadius: ResponsivePixels.size3,
-    backgroundColor: withAlpha(Colors.PureBlack, 0.15),
-    overflow: 'hidden',
-    marginBottom: ResponsivePixels.size8,
-  },
-  modalProgressBarFill: {
-    height: '100%',
-    borderRadius: ResponsivePixels.size3,
-    backgroundColor: Colors.AccentYellow,
-  },
-  modalHintText: {
-    fontFamily: Fonts.poppins.regular,
+  sampleHex: {
+    fontFamily: Fonts.poppins.bold,
     fontSize: ResponsivePixels.size10_5,
-    lineHeight: ResponsivePixels.size14,
   },
-  modalActions: {
-    marginTop: ResponsivePixels.size4,
+  actionSection: {
+    gap: ResponsivePixels.size12,
   },
-  royalUpgradeBtn: {
-    backgroundColor: Colors.AccentYellow,
-    borderRadius: ResponsivePixels.size28,
-    paddingVertical: ResponsivePixels.size14,
+  statusBox: {
+    borderRadius: ResponsivePixels.size14,
+    borderWidth: 1,
+    paddingHorizontal: ResponsivePixels.size14,
+    paddingVertical: ResponsivePixels.size12,
+    gap: ResponsivePixels.size6,
+  },
+  currentThemeRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: ResponsivePixels.size8,
-    borderBottomWidth: 3,
-    borderBottomColor: Colors.HabitBurnishedAmber,
-    ...Platform.select({
-      ios: {
-        shadowColor: Colors.PureBlack,
-        shadowOffset: { width: 0, height: 3 },
-        shadowOpacity: 0.16,
-        shadowRadius: 6,
-      },
-      android: {
-        elevation: 4,
-      },
-    }),
+    borderRadius: ResponsivePixels.size24,
+    borderWidth: 1,
+    paddingHorizontal: ResponsivePixels.size14,
+    paddingVertical: ResponsivePixels.size11,
   },
-  royalUpgradeBtnText: {
-    fontFamily: Fonts.poppins.bold,
+  currentThemeText: {
+    fontFamily: Fonts.poppins.semiBold,
+    fontSize: ResponsivePixels.size13,
+  },
+  errorText: {
+    fontFamily: Fonts.poppins.medium,
+    fontSize: ResponsivePixels.size12,
+    color: Colors.MoltenRust,
+    textAlign: 'center',
+  },
+  appliedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: ResponsivePixels.size8,
+  },
+  lockedHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: ResponsivePixels.size6,
+  },
+  statusTitle: {
+    fontFamily: Fonts.poppins.semiBold,
+    fontSize: ResponsivePixels.size13,
+  },
+  statusMeta: {
+    fontFamily: Fonts.poppins.regular,
+    fontSize: ResponsivePixels.size11,
+    marginLeft: 'auto',
+  },
+  coinProgressRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: ResponsivePixels.size2,
+  },
+  coinLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: ResponsivePixels.size4,
+  },
+  coinText: {
+    fontFamily: Fonts.poppins.medium,
+    fontSize: ResponsivePixels.size11,
+  },
+  progressTrack: {
+    height: ResponsivePixels.size6,
+    borderRadius: ResponsivePixels.size3,
+    overflow: 'hidden',
+    marginTop: ResponsivePixels.size2,
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: ResponsivePixels.size3,
+    backgroundColor: Colors.AccentYellow,
+  },
+  primaryApplyBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: ResponsivePixels.size8,
+    paddingVertical: ResponsivePixels.size13,
+    borderRadius: ResponsivePixels.size28,
+  },
+  primaryApplyBtnText: {
+    fontFamily: Fonts.poppins.semiBold,
     fontSize: ResponsivePixels.size14,
-    color: Colors.MidnightCharcoal,
   },
 });
 

@@ -3,7 +3,8 @@ export type ScreenQuoteKey =
   | 'tasks'
   | 'reminders'
   | 'habits'
-  | 'milestones';
+  | 'milestones'
+  | 'themes';
 
 export const DAILY_QUOTES: Record<ScreenQuoteKey, readonly string[]> = {
   dashboard: [
@@ -52,5 +53,11 @@ export const DAILY_QUOTES: Record<ScreenQuoteKey, readonly string[]> = {
     'Little victories pave the highway to greatness!',
     'Unlock the potential waiting at the next tier!',
     'From humble beginnings to sovereign heights!',
+  ],
+  themes: [
+    'Make the space you return to feel like yours.',
+    'Choose a little calm for the habits you’re building.',
+    'Let your space reflect the kind of day you want to create.',
+    'A familiar space can make it easier to begin again.',
   ],
 } as const;

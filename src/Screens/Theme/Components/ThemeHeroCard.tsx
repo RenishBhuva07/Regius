@@ -1,36 +1,52 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import { Sparkles } from 'lucide-react-native';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { Check, Lock, Info } from 'lucide-react-native';
 
 import { Fonts } from '../../../Theme/fonts';
 import { Colors, withAlpha } from '../../../Assets/StyleUtilities/Colors';
 import { Typography } from '../../../Theme/Typographys';
 import ResponsivePixels from '../../../Assets/StyleUtilities/ResponsivePixels';
-import { Badge } from '../../../Common/Badge';
-import { ThemeOption, isLightColor } from '../../../Theme/ThemeContext';
-import { HeaderPatternSvg } from '../../Dashboard/Components/HeaderPatternSvg';
+import {
+  ThemeOption,
+  getThemeColorTokens,
+  isLightColor,
+} from '../../../Theme/ThemeContext';
+import { ThemeMotifArtwork } from './ThemeMotifArtwork';
 
 export interface ThemeHeroCardProps {
-  activeTheme: ThemeOption;
-  isDarkMode: boolean;
-  unlockedCount: number;
-  totalThemes: number;
-  currentTier: { level: number; title: string };
-  screenWidth: number;
-  insetsTop: number;
+  browsedTheme: ThemeOption;
+  isApplied: boolean;
+  isUnlocked: boolean;
+  onPressPaletteDetails?: (theme: ThemeOption) => void;
+  detailsButtonRef?: React.RefObject<any>;
 }
 
 export const ThemeHeroCard: React.FC<ThemeHeroCardProps> = React.memo(
   ({
-    activeTheme,
-    isDarkMode,
-    unlockedCount,
-    totalThemes,
-    currentTier,
-    screenWidth,
-    insetsTop,
+    browsedTheme,
+    isApplied,
+    isUnlocked,
+    onPressPaletteDetails,
+    detailsButtonRef,
   }) => {
-    const isHeroLight = isLightColor(activeTheme.previewBg);
+    const tokens = getThemeColorTokens(browsedTheme.id);
+    const canvasColor = tokens.Background;
+    const surfaceColor = tokens.CardBackground;
+    const canvasTextPrimary = tokens.CanvasTextPrimary || tokens.PrimaryText;
+    const canvasTextSecondary =
+      tokens.CanvasTextSecondary || tokens.SecondaryText;
+    const surfaceTextPrimary = tokens.PrimaryText;
+    const surfaceTextSecondary = tokens.SecondaryText;
+    const borderColor = tokens.BorderLight;
+    const accentColor = tokens.Accent;
+    const isCanvasLight = isLightColor(canvasColor);
+    const isAccentLight = isLightColor(accentColor);
+
+    const statusLabel = !isApplied
+      ? isUnlocked
+        ? 'Previewing'
+        : `Level ${browsedTheme.requiredTierLevel}`
+      : null;
 
     return (
       <View style={styles.heroWrapper}>
@@ -39,207 +55,197 @@ export const ThemeHeroCard: React.FC<ThemeHeroCardProps> = React.memo(
             style={[
               styles.heroCardInner,
               {
-                backgroundColor: activeTheme.previewBg,
-                borderColor: isHeroLight
+                backgroundColor: canvasColor,
+                borderColor: isCanvasLight
                   ? Colors.RingBorder
                   : withAlpha(Colors.PureWhite, 0.9),
               },
             ]}
           >
-            <HeaderPatternSvg width={screenWidth} insetsTop={insetsTop} />
+            <ThemeMotifArtwork
+              themeId={browsedTheme.id}
+              accentColor={accentColor}
+              canvasColor={canvasColor}
+            />
 
+            {/* Header Row: Theme Name + Preview/Lock Indicator + Details */}
             <View style={styles.heroTopRow}>
               <View style={styles.heroTitleGroup}>
-                <Badge label="CURRENTLY ACTIVE" variant="yellow" size="sm" />
                 <Text
-                  style={[
-                    styles.heroThemeName,
-                    { color: isHeroLight ? Colors.DarkBackground : Colors.PureWhite },
-                  ]}
-                  numberOfLines={1}
+                  style={[styles.heroThemeName, { color: canvasTextPrimary }]}
+                  numberOfLines={2}
                 >
-                  {activeTheme.name}
+                  {browsedTheme.name}
                 </Text>
               </View>
-              <View
-                style={[
-                  styles.heroAccentOrb,
-                  { backgroundColor: activeTheme.accent },
-                ]}
-              >
-                <Sparkles
-                  size={ResponsivePixels.size16}
-                  color={
-                    isLightColor(activeTheme.accent)
-                      ? Colors.DarkBackground
-                      : Colors.PureWhite
-                  }
-                  strokeWidth={2.4}
-                />
+
+              <View style={styles.heroTopRight}>
+                {statusLabel ? (
+                  <View
+                    style={[
+                      styles.previewStatePill,
+                      {
+                        backgroundColor: isCanvasLight
+                          ? withAlpha(Colors.PureBlack, 0.06)
+                          : withAlpha(Colors.PureWhite, 0.12),
+                        borderColor: isCanvasLight
+                          ? withAlpha(Colors.PureBlack, 0.12)
+                          : withAlpha(Colors.PureWhite, 0.2),
+                      },
+                    ]}
+                  >
+                    {!isUnlocked && (
+                      <Lock
+                        size={ResponsivePixels.size11}
+                        color={canvasTextPrimary}
+                        strokeWidth={2.4}
+                      />
+                    )}
+                    <Text
+                      style={[
+                        styles.previewStateText,
+                        { color: canvasTextPrimary },
+                      ]}
+                    >
+                      {statusLabel}
+                    </Text>
+                  </View>
+                ) : null}
+
+                {onPressPaletteDetails ? (
+                  <TouchableOpacity
+                    ref={detailsButtonRef}
+                    activeOpacity={0.75}
+                    onPress={() => onPressPaletteDetails(browsedTheme)}
+                    style={[
+                      styles.detailsIconBtn,
+                      {
+                        backgroundColor: isCanvasLight
+                          ? withAlpha(Colors.PureBlack, 0.06)
+                          : withAlpha(Colors.PureWhite, 0.12),
+                        borderColor: isCanvasLight
+                          ? withAlpha(Colors.PureBlack, 0.1)
+                          : withAlpha(Colors.PureWhite, 0.18),
+                      },
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`View palette details for ${browsedTheme.name}`}
+                  >
+                    <Info
+                      size={ResponsivePixels.size14}
+                      color={canvasTextPrimary}
+                      strokeWidth={2.2}
+                    />
+                  </TouchableOpacity>
+                ) : null}
               </View>
             </View>
 
-            <Text
-              style={[
-                styles.heroTagline,
-                {
-                  color: isHeroLight
-                    ? Colors.DarkSilverDust
-                    : withAlpha(Colors.PureWhite, 0.8),
-                },
-              ]}
-            >
-              {activeTheme.tagline}
-            </Text>
-
-            {/* Live Interactive Mini UI Mockup */}
+            {/* Non-interactive "Today's Flow" Sample */}
             <View
-              style={[
-                styles.heroMockupContainer,
-                isHeroLight && {
-                  backgroundColor: withAlpha(Colors.PureBlack, 0.05),
-                  borderColor: withAlpha(Colors.PureBlack, 0.08),
-                },
-              ]}
+              pointerEvents="none"
+              accessibilityElementsHidden={true}
+              importantForAccessibility="no-hide-descendants"
+              style={styles.flowSampleWrap}
             >
-              <View style={styles.mockupHeader}>
-                <View style={styles.mockupDotsRow}>
-                  <View
-                    style={[
-                      styles.mockupDot,
-                      { backgroundColor: Colors.MockupDotCloseRed },
-                    ]}
-                  />
-                  <View
-                    style={[
-                      styles.mockupDot,
-                      { backgroundColor: Colors.MockupDotMinYellow },
-                    ]}
-                  />
-                  <View
-                    style={[
-                      styles.mockupDot,
-                      { backgroundColor: Colors.MockupDotMaxGreen },
-                    ]}
-                  />
-                </View>
+              <View style={styles.flowHeaderRow}>
+                <Text
+                  style={[styles.flowSectionTitle, { color: canvasTextPrimary }]}
+                >
+                  Today’s Flow
+                </Text>
                 <Text
                   style={[
-                    styles.mockupHeaderText,
-                    isHeroLight && { color: Colors.SubtitleGray },
+                    styles.flowSectionMeta,
+                    { color: canvasTextSecondary },
                   ]}
                 >
-                  Live Palette Preview ({isDarkMode ? 'Dark' : 'Light'})
+                  2 of 3 done
                 </Text>
               </View>
 
               <View
                 style={[
-                  styles.mockupSurface,
+                  styles.flowSurfaceCard,
                   {
-                    backgroundColor: activeTheme.palette[1].hex,
-                    borderWidth: isLightColor(activeTheme.palette[1].hex)
-                      ? 1
-                      : 0,
-                    borderColor: withAlpha(Colors.PureBlack, 0.08),
+                    backgroundColor: surfaceColor,
+                    borderColor: borderColor,
                   },
                 ]}
               >
-                <View style={styles.mockupCardRow}>
+                <View style={styles.flowCardTopRow}>
                   <View
                     style={[
-                      styles.mockupChip,
-                      { backgroundColor: activeTheme.accent },
+                      styles.flowCheckCircle,
+                      { backgroundColor: accentColor },
+                    ]}
+                  >
+                    <Check
+                      size={ResponsivePixels.size11}
+                      color={
+                        isAccentLight ? Colors.DarkBackground : Colors.PureWhite
+                      }
+                      strokeWidth={3}
+                    />
+                  </View>
+
+                  <View style={styles.flowTaskTextCol}>
+                    <Text
+                      style={[
+                        styles.flowTaskTitle,
+                        { color: surfaceTextPrimary },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      Morning Strategy Review
+                    </Text>
+                    <Text
+                      style={[
+                        styles.flowTaskMeta,
+                        { color: surfaceTextSecondary },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      9:30 AM • Deep Work
+                    </Text>
+                  </View>
+
+                  <View
+                    style={[
+                      styles.flowAccentChip,
+                      { backgroundColor: accentColor },
                     ]}
                   >
                     <Text
                       style={[
-                        styles.mockupChipText,
+                        styles.flowAccentChipText,
                         {
-                          color: isLightColor(activeTheme.accent)
+                          color: isAccentLight
                             ? Colors.DarkBackground
                             : Colors.PureWhite,
                         },
                       ]}
                     >
-                      FOCUS
+                      Habit • 5d
                     </Text>
                   </View>
-                  <Text
-                    style={[
-                      styles.mockupCardTitle,
-                      { color: activeTheme.palette[3].hex },
-                    ]}
-                  >
-                    Review Architecture Plan
-                  </Text>
                 </View>
 
-                <View style={styles.mockupProgressTrack}>
+                <View
+                  style={[
+                    styles.flowProgressTrack,
+                    {
+                      backgroundColor: withAlpha(surfaceTextPrimary, 0.12),
+                    },
+                  ]}
+                >
                   <View
                     style={[
-                      styles.mockupProgressBar,
-                      { backgroundColor: activeTheme.accent, width: '74%' },
+                      styles.flowProgressFill,
+                      { backgroundColor: accentColor, width: '68%' },
                     ]}
                   />
                 </View>
-              </View>
-            </View>
-
-            {/* Stats Footer */}
-            <View
-              style={[
-                styles.heroFooter,
-                isHeroLight && {
-                  borderTopColor: withAlpha(Colors.PureBlack, 0.08),
-                },
-              ]}
-            >
-              <View style={styles.heroStatItem}>
-                <Text
-                  style={[
-                    styles.heroStatLabel,
-                    isHeroLight && { color: Colors.Grey },
-                  ]}
-                >
-                  PROGRESS
-                </Text>
-                <Text
-                  style={[
-                    styles.heroStatValue,
-                    isHeroLight && { color: Colors.DarkBackground },
-                  ]}
-                >
-                  {unlockedCount} of {totalThemes} Unlocked
-                </Text>
-              </View>
-              <View
-                style={[
-                  styles.heroDivider,
-                  isHeroLight && {
-                    backgroundColor: withAlpha(Colors.PureBlack, 0.12),
-                  },
-                ]}
-              />
-              <View style={styles.heroStatItem}>
-                <Text
-                  style={[
-                    styles.heroStatLabel,
-                    isHeroLight && { color: Colors.Grey },
-                  ]}
-                >
-                  CURRENT RANK
-                </Text>
-                <Text
-                  style={[
-                    styles.heroStatValue,
-                    isHeroLight && { color: Colors.DarkBackground },
-                  ]}
-                >
-                  {currentTier.level === 0
-                    ? `START: ${currentTier.title}`
-                    : `Level ${currentTier.level}: ${currentTier.title}`}
-                </Text>
               </View>
             </View>
           </View>
@@ -252,7 +258,7 @@ export const ThemeHeroCard: React.FC<ThemeHeroCardProps> = React.memo(
 const styles = StyleSheet.create({
   heroWrapper: {
     paddingHorizontal: ResponsivePixels.size10,
-    marginBottom: ResponsivePixels.size20,
+    marginBottom: ResponsivePixels.size12,
   },
   cardShadowWrapper: {
     backgroundColor: Colors.NeroBlack,
@@ -266,7 +272,6 @@ const styles = StyleSheet.create({
   heroCardInner: {
     borderRadius: ResponsivePixels.size24,
     borderWidth: 4,
-    borderColor: withAlpha(Colors.PureWhite, 0.9),
     padding: ResponsivePixels.size16,
     overflow: 'hidden',
     position: 'relative',
@@ -275,125 +280,106 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: ResponsivePixels.size6,
+    gap: ResponsivePixels.size8,
+    marginBottom: ResponsivePixels.size14,
   },
   heroTitleGroup: {
-    gap: ResponsivePixels.size6,
+    flex: 1,
   },
   heroThemeName: {
     ...Typography.h1RanadeBold,
-    color: Colors.PureWhite,
     fontSize: ResponsivePixels.size22,
+    lineHeight: ResponsivePixels.size28,
   },
-  heroAccentOrb: {
-    width: ResponsivePixels.size36,
-    height: ResponsivePixels.size36,
-    borderRadius: ResponsivePixels.size18,
+  heroTopRight: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: Colors.PureBlack,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 4,
-    elevation: 3,
+    gap: ResponsivePixels.size6,
   },
-  heroTagline: {
-    ...Typography.bodySmallPoppinsRegular,
-    color: withAlpha(Colors.PureWhite, 0.8),
-    fontSize: ResponsivePixels.size12,
-    marginBottom: ResponsivePixels.size14,
-  },
-  heroMockupContainer: {
-    backgroundColor: withAlpha(Colors.PureBlack, 0.35),
+  previewStatePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: ResponsivePixels.size4,
+    paddingHorizontal: ResponsivePixels.size10,
+    paddingVertical: ResponsivePixels.size4,
     borderRadius: ResponsivePixels.size16,
     borderWidth: 1,
-    borderColor: withAlpha(Colors.PureWhite, 0.12),
-    padding: ResponsivePixels.size12,
-    marginBottom: ResponsivePixels.size14,
   },
-  mockupHeader: {
+  previewStateText: {
+    fontFamily: Fonts.poppins.semiBold,
+    fontSize: ResponsivePixels.size11,
+  },
+  detailsIconBtn: {
+    width: ResponsivePixels.size28,
+    height: ResponsivePixels.size28,
+    borderRadius: ResponsivePixels.size14,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  flowSampleWrap: {
+    gap: ResponsivePixels.size8,
+  },
+  flowHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: ResponsivePixels.size10,
+    paddingHorizontal: ResponsivePixels.size2,
   },
-  mockupDotsRow: {
-    flexDirection: 'row',
-    gap: ResponsivePixels.size5,
-  },
-  mockupDot: {
-    width: ResponsivePixels.size7,
-    height: ResponsivePixels.size7,
-    borderRadius: ResponsivePixels.size3_5,
-  },
-  mockupHeaderText: {
-    fontFamily: Fonts.poppins.medium,
-    fontSize: ResponsivePixels.size10,
-    color: withAlpha(Colors.PureWhite, 0.65),
-    letterSpacing: 0.5,
-  },
-  mockupSurface: {
-    borderRadius: ResponsivePixels.size12,
-    padding: ResponsivePixels.size12,
-  },
-  mockupCardRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: ResponsivePixels.size8,
-    marginBottom: ResponsivePixels.size8,
-  },
-  mockupChip: {
-    paddingHorizontal: ResponsivePixels.size6,
-    paddingVertical: ResponsivePixels.size2,
-    borderRadius: ResponsivePixels.size6,
-  },
-  mockupChipText: {
-    fontFamily: Fonts.poppins.bold,
-    fontSize: ResponsivePixels.size8_5,
-    color: Colors.PureBlack,
-  },
-  mockupCardTitle: {
+  flowSectionTitle: {
     fontFamily: Fonts.poppins.semiBold,
     fontSize: ResponsivePixels.size12,
   },
-  mockupProgressTrack: {
-    height: ResponsivePixels.size4,
-    borderRadius: ResponsivePixels.size2,
-    backgroundColor: withAlpha(Colors.PureBlack, 0.15),
-    overflow: 'hidden',
+  flowSectionMeta: {
+    fontFamily: Fonts.poppins.medium,
+    fontSize: ResponsivePixels.size11,
   },
-  mockupProgressBar: {
-    height: '100%',
-    borderRadius: ResponsivePixels.size2,
+  flowSurfaceCard: {
+    borderRadius: ResponsivePixels.size16,
+    borderWidth: 1,
+    padding: ResponsivePixels.size12,
+    gap: ResponsivePixels.size10,
   },
-  heroFooter: {
+  flowCardTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: ResponsivePixels.size10,
-    borderTopWidth: 1,
-    borderTopColor: withAlpha(Colors.PureWhite, 0.15),
+    gap: ResponsivePixels.size10,
   },
-  heroStatItem: {
+  flowCheckCircle: {
+    width: ResponsivePixels.size22,
+    height: ResponsivePixels.size22,
+    borderRadius: ResponsivePixels.size11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  flowTaskTextCol: {
     flex: 1,
   },
-  heroStatLabel: {
-    fontFamily: Fonts.poppins.bold,
-    fontSize: ResponsivePixels.size9,
-    color: withAlpha(Colors.PureWhite, 0.6),
-    letterSpacing: 0.8,
-  },
-  heroStatValue: {
+  flowTaskTitle: {
     fontFamily: Fonts.poppins.semiBold,
-    fontSize: ResponsivePixels.size12,
-    color: Colors.PureWhite,
-    marginTop: ResponsivePixels.size2,
+    fontSize: ResponsivePixels.size13,
   },
-  heroDivider: {
-    width: 1,
-    height: ResponsivePixels.size24,
-    backgroundColor: withAlpha(Colors.PureWhite, 0.2),
-    marginHorizontal: ResponsivePixels.size10,
+  flowTaskMeta: {
+    fontFamily: Fonts.poppins.regular,
+    fontSize: ResponsivePixels.size11,
+  },
+  flowAccentChip: {
+    paddingHorizontal: ResponsivePixels.size8,
+    paddingVertical: ResponsivePixels.size3,
+    borderRadius: ResponsivePixels.size12,
+  },
+  flowAccentChipText: {
+    fontFamily: Fonts.poppins.semiBold,
+    fontSize: ResponsivePixels.size10,
+  },
+  flowProgressTrack: {
+    height: ResponsivePixels.size5,
+    borderRadius: ResponsivePixels.size3,
+    overflow: 'hidden',
+  },
+  flowProgressFill: {
+    height: '100%',
+    borderRadius: ResponsivePixels.size3,
   },
 });
 

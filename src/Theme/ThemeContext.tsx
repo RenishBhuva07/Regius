@@ -491,14 +491,47 @@ export const getThemePresetsForMode = (_isDark?: boolean): ThemeOption[] => {
   return THEME_PRESETS;
 };
 
+export const getThemeColorTokens = (
+  themeId: ThemePresetId,
+): typeof lightColors => {
+  switch (themeId) {
+    case 'cyprus_sand':
+      return cyprusSandDarkColors;
+    case 'emerald_velvet':
+      return emeraldVelvetDarkColors;
+    case 'celestial_azure':
+      return celestialAzureDarkColors;
+    case 'obsidian_gold':
+      return obsidianGoldDarkColors;
+    case 'classic_dark':
+      return darkColors;
+    case 'classic_light':
+    default:
+      return lightColors;
+  }
+};
+
+export const getThemeFourSwatches = (
+  themeId: ThemePresetId,
+): [ThemeColorItem, ThemeColorItem, ThemeColorItem, ThemeColorItem] => {
+  const tokens = getThemeColorTokens(themeId);
+  return [
+    { label: 'Canvas', hex: tokens.Background },
+    { label: 'Surface', hex: tokens.CardBackground },
+    { label: 'Accent', hex: tokens.Accent },
+    { label: 'Foreground', hex: tokens.PrimaryText },
+  ];
+};
+
 interface ThemeContextType {
   isDarkMode: boolean;
   Colors: typeof lightColors;
   toggleTheme: () => void;
   setDarkMode: (enabled: boolean) => void;
   activeThemeId: ThemePresetId;
-  setActiveThemeId: (id: ThemePresetId) => void;
+  setActiveThemeId: (id: ThemePresetId) => Promise<boolean>;
   themePresets: ThemeOption[];
+  isThemeHydrated?: boolean;
 }
 
 export const ThemeContext = createContext<ThemeContextType>({
@@ -507,8 +540,9 @@ export const ThemeContext = createContext<ThemeContextType>({
   toggleTheme: () => {},
   setDarkMode: () => {},
   activeThemeId: 'classic_light',
-  setActiveThemeId: () => {},
+  setActiveThemeId: async () => true,
   themePresets: THEME_PRESETS,
+  isThemeHydrated: true,
 });
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({
@@ -518,21 +552,43 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({
   const [activeThemeId, setActiveThemeIdState] = useState<ThemePresetId>(
     systemTheme === 'dark' ? 'classic_dark' : 'classic_light',
   );
+  const [isThemeHydrated, setIsThemeHydrated] = useState(false);
 
   useEffect(() => {
+    let isMounted = true;
     AsyncStorage.getItem(THEME_STORAGE_KEY)
       .then(saved => {
-        if (saved && THEME_PRESETS_DATA.some(p => p.id === saved)) {
+        if (
+          isMounted &&
+          saved &&
+          THEME_PRESETS_DATA.some(p => p.id === saved)
+        ) {
           setActiveThemeIdState(saved as ThemePresetId);
         }
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (isMounted) {
+          setIsThemeHydrated(true);
+        }
+      });
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
-  const setActiveThemeId = useCallback((id: ThemePresetId) => {
-    setActiveThemeIdState(id);
-    AsyncStorage.setItem(THEME_STORAGE_KEY, id).catch(() => {});
-  }, []);
+  const setActiveThemeId = useCallback(
+    async (id: ThemePresetId): Promise<boolean> => {
+      try {
+        await AsyncStorage.setItem(THEME_STORAGE_KEY, id);
+        setActiveThemeIdState(id);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    [],
+  );
 
   const toggleTheme = useCallback(() => {
     setActiveThemeIdState(currTheme => {
@@ -549,23 +605,10 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({
     AsyncStorage.setItem(THEME_STORAGE_KEY, nextTheme).catch(() => {});
   }, []);
 
-  const activeColors = useMemo(() => {
-    switch (activeThemeId) {
-      case 'cyprus_sand':
-        return cyprusSandDarkColors;
-      case 'emerald_velvet':
-        return emeraldVelvetDarkColors;
-      case 'celestial_azure':
-        return celestialAzureDarkColors;
-      case 'obsidian_gold':
-        return obsidianGoldDarkColors;
-      case 'classic_dark':
-        return darkColors;
-      case 'classic_light':
-      default:
-        return lightColors;
-    }
-  }, [activeThemeId]);
+  const activeColors = useMemo(
+    () => getThemeColorTokens(activeThemeId),
+    [activeThemeId],
+  );
 
   // isDarkMode is now dynamically computed from the active theme's Background canvas
   const isDarkMode = useMemo(() => {
@@ -582,6 +625,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({
         activeThemeId,
         setActiveThemeId,
         themePresets: THEME_PRESETS,
+        isThemeHydrated,
       }}
     >
       {children}
