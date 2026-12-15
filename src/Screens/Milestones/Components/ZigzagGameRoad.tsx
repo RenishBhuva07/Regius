@@ -14,7 +14,12 @@ import Svg, {
   LinearGradient,
   Stop,
 } from 'react-native-svg';
-import { Crown, Lock, Check, Flag, Compass, Sparkles } from 'lucide-react-native';
+import {
+  Crown,
+  Flag,
+  Compass,
+  CheckCircle2,
+} from 'lucide-react-native';
 
 import { Colors, withAlpha } from '../../../Assets/StyleUtilities/Colors';
 import { Fonts } from '../../../Theme/fonts';
@@ -23,7 +28,7 @@ import {
   MILESTONE_START,
   MilestoneTier,
 } from '../../../Services/Milestone/MilestoneService';
-import { MilestoneBadgeState, ThreeDStatusBadge } from './ThreeDStatusBadge';
+import { ThreeDStatusBadge } from './ThreeDStatusBadge';
 import {
   CROWN_BADGE_CENTER_Y,
   CROWN_HEIGHT,
@@ -32,6 +37,7 @@ import {
   Level7SummitCrown,
 } from './Level7SummitCrown';
 import { RegiusCoinIcon } from '../../../Common/RegiusCoinIcon';
+import { MilestoneEmblem } from '../../../Common/MilestoneEmblem';
 import ResponsivePixels from '../../../Assets/StyleUtilities/ResponsivePixels';
 
 const { width: screenWidth } = Dimensions.get('window');
@@ -49,6 +55,92 @@ interface RoadPoint {
   x: number;
   y: number;
 }
+
+type TooltipDirection = 'left' | 'right' | 'top' | 'bottom';
+
+/** Shared speech-bubble pointer + seam mask so milestone cards and You're Here share one silhouette system. */
+const TooltipPointer: React.FC<{
+  direction: TooltipDirection;
+  backgroundColor: string;
+  borderColor: string;
+  compact?: boolean;
+}> = ({ direction, backgroundColor, borderColor, compact = false }) => {
+  const pointerStyle =
+    direction === 'left'
+      ? compact
+        ? styles.tooltipPointerLeftCompact
+        : styles.tooltipPointerLeft
+      : direction === 'right'
+      ? compact
+        ? styles.tooltipPointerRightCompact
+        : styles.tooltipPointerRight
+      : direction === 'top'
+      ? styles.tooltipPointerTop
+      : styles.tooltipPointerBottomCompact;
+
+  const maskStyle =
+    direction === 'left'
+      ? styles.tooltipSeamMaskLeft
+      : direction === 'right'
+      ? styles.tooltipSeamMaskRight
+      : direction === 'top'
+      ? styles.tooltipSeamMaskTop
+      : styles.tooltipSeamMaskBottom;
+
+  const isHorizontal = direction === 'left' || direction === 'right';
+
+  return (
+    <>
+      <View
+        pointerEvents="none"
+        style={[
+          styles.tooltipPointer,
+          compact && styles.tooltipPointerCompact,
+          pointerStyle,
+          { backgroundColor, borderColor },
+        ]}
+      />
+      <View
+        pointerEvents="none"
+        style={[
+          isHorizontal
+            ? compact
+              ? styles.tooltipSeamMaskVerticalCompact
+              : styles.tooltipSeamMaskVertical
+            : compact
+            ? styles.tooltipSeamMaskHorizontalCompact
+            : styles.tooltipSeamMaskTop,
+          maskStyle,
+          { backgroundColor },
+        ]}
+      />
+    </>
+  );
+};
+
+/** Subtle upper-right decorative milestone emblem watermark, clipped cleanly inside the card bounds. */
+const CardWatermark: React.FC<{
+  level: number;
+  accentColor: string;
+  isDarkMode: boolean;
+}> = ({ level, accentColor, isDarkMode }) => (
+  <View
+    pointerEvents="none"
+    accessible={false}
+    importantForAccessibility="no-hide-descendants"
+    accessibilityElementsHidden
+    style={styles.watermarkClipWrap}
+  >
+    <View style={styles.watermarkIconPos}>
+      <MilestoneEmblem
+        level={level}
+        size={ResponsivePixels.size52}
+        color={withAlpha(accentColor, isDarkMode ? 0.18 : 0.15)}
+        strokeWidth={1.35}
+      />
+    </View>
+  </View>
+);
 
 export const ZigzagGameRoad: React.FC<ZigzagGameRoadProps> = ({
   tiers,
@@ -133,6 +225,121 @@ export const ZigzagGameRoad: React.FC<ZigzagGameRoadProps> = ({
   const textSecondary = isDarkMode ? Colors.MilestoneSlate : Colors.Gray500;
   const summitTier = tiers[tiers.length - 1];
   const isAtStart = currentTier.level === 0;
+  const formatLevelCode = (level: number): string =>
+    `LEVEL ${String(level).padStart(2, '0')}`;
+
+  // Compute unified tooltip-style You're Here indicator from actual checkpoint geometry
+  const renderYouAreHereIndicator = () => {
+    const tooltipBg = isDarkMode ? Colors.RoadLabelDarkBg : Colors.PureWhite;
+
+    if (isAtStart) {
+      const startAccent = MILESTONE_START.accentColor;
+      return (
+        <View
+          pointerEvents="none"
+          accessible={false}
+          importantForAccessibility="no-hide-descendants"
+          style={[
+            styles.youAreHereTooltip,
+            {
+              left: startCoord.x + ResponsivePixels.size28,
+              top: startCoord.y - ResponsivePixels.size14,
+              backgroundColor: tooltipBg,
+              borderColor: startAccent,
+              borderBottomColor: withAlpha(startAccent, 0.72),
+            },
+          ]}
+        >
+          <TooltipPointer
+            direction="left"
+            backgroundColor={tooltipBg}
+            borderColor={startAccent}
+            compact
+          />
+          <View style={styles.youAreHereContent}>
+            <View
+              style={[styles.youAreHereDot, { backgroundColor: startAccent }]}
+            />
+            <Text style={[styles.youAreHereText, { color: textPrimary }]}>
+              You&apos;re here
+            </Text>
+          </View>
+        </View>
+      );
+    }
+
+    const currentIdx = tiers.findIndex(t => t.level === currentTier.level);
+    if (currentIdx < 0 || !nodeCoords[currentIdx]) {
+      return null;
+    }
+    const coord = nodeCoords[currentIdx];
+    const isFinalCrown = currentIdx === tiers.length - 1;
+    const accent = currentTier.accentColor || Colors.AccentYellow;
+
+    if (isFinalCrown) {
+      return (
+        <View
+          pointerEvents="none"
+          accessible={false}
+          importantForAccessibility="no-hide-descendants"
+          style={[
+            styles.youAreHereTooltip,
+            {
+              left: coord.x + CROWN_WIDTH / 2 + ResponsivePixels.size6,
+              top: coord.y - ResponsivePixels.size14,
+              backgroundColor: tooltipBg,
+              borderColor: accent,
+              borderBottomColor: Colors.Amber700,
+            },
+          ]}
+        >
+          <TooltipPointer
+            direction="left"
+            backgroundColor={tooltipBg}
+            borderColor={accent}
+            compact
+          />
+          <View style={styles.youAreHereContent}>
+            <View style={[styles.youAreHereDot, { backgroundColor: accent }]} />
+            <Text style={[styles.youAreHereText, { color: textPrimary }]}>
+              You&apos;re here
+            </Text>
+          </View>
+        </View>
+      );
+    }
+
+    return (
+      <View
+        pointerEvents="none"
+        accessible={false}
+        importantForAccessibility="no-hide-descendants"
+        style={[
+          styles.youAreHereTooltip,
+          {
+            left: coord.x - ResponsivePixels.size44,
+            top: coord.y - ResponsivePixels.size64,
+            backgroundColor: tooltipBg,
+            borderColor: accent,
+            borderBottomColor: withAlpha(accent, 0.72),
+          },
+        ]}
+      >
+        <TooltipPointer
+          direction="bottom"
+          backgroundColor={tooltipBg}
+          borderColor={accent}
+          compact
+        />
+        <View style={styles.youAreHereContent}>
+          <View style={[styles.youAreHereDot, { backgroundColor: accent }]} />
+          <Text style={[styles.youAreHereText, { color: textPrimary }]}>
+            You&apos;re here
+          </Text>
+        </View>
+      </View>
+    );
+  };
 
   return (
     <View
@@ -228,18 +435,81 @@ export const ZigzagGameRoad: React.FC<ZigzagGameRoadProps> = ({
             },
           ]}
         >
-          <View style={styles.startCardTopRow}>
-            <ThreeDStatusBadge state="start" />
+          <TooltipPointer
+            direction="right"
+            backgroundColor={
+              isDarkMode ? Colors.RoadLabelDarkBg : Colors.PureWhite
+            }
+            borderColor={
+              isAtStart
+                ? Colors.AccentYellow
+                : isDarkMode
+                ? withAlpha(Colors.PureWhite, 0.14)
+                : Colors.RoadLabelLightBorder
+            }
+          />
+          <CardWatermark
+            level={MILESTONE_START.level}
+            accentColor={MILESTONE_START.accentColor}
+            isDarkMode={isDarkMode}
+          />
+          <View style={styles.cardContentLayer}>
+            <View style={styles.cardTopRow}>
+            <Text
+              style={[
+                styles.cardLevelLabel,
+                {
+                  color: isDarkMode
+                    ? MILESTONE_START.accentColor
+                    : Colors.Slate600,
+                },
+              ]}
+            >
+              START
+            </Text>
+          </View>
+          <Text
+            style={[styles.startTitle, { color: textPrimary }]}
+            numberOfLines={2}
+          >
+            {MILESTONE_START.title}
+          </Text>
+          <View style={styles.cardBottomRow}>
             <View style={styles.coinInlineRow}>
               <RegiusCoinIcon size={ResponsivePixels.size11} />
-              <Text style={[styles.startXpText, { color: textSecondary }]}>
+              <Text style={[styles.xpSubtext, { color: textSecondary }]}>
                 {formatCoins(MILESTONE_START.minCoins)}
               </Text>
             </View>
+            {isAtStart && (
+              <View
+                style={[
+                  styles.inlineStateChip,
+                  {
+                    backgroundColor: withAlpha(
+                      MILESTONE_START.accentColor,
+                      0.16,
+                    ),
+                    borderColor: withAlpha(MILESTONE_START.accentColor, 0.5),
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.inlineStateChipText,
+                    {
+                      color: isDarkMode
+                        ? Colors.PureWhite
+                        : Colors.DarkBackground,
+                    },
+                  ]}
+                >
+                  Current
+                </Text>
+              </View>
+            )}
           </View>
-          <Text style={[styles.startTitle, { color: textPrimary }]}>
-            {MILESTONE_START.title}
-          </Text>
+          </View>
         </View>
 
         {/* Compact trailhead marker on the road */}
@@ -294,7 +564,7 @@ export const ZigzagGameRoad: React.FC<ZigzagGameRoadProps> = ({
           />
           <RegiusCoinIcon size={ResponsivePixels.size12} />
           <Text style={[styles.gateBannerText, { color: Colors.AccentYellow }]}>
-            ROYAL SUMMIT · {formatCoins(summitTier.minCoins)}
+            {summitTier.title.toUpperCase()} · {formatCoins(summitTier.minCoins)}
           </Text>
         </View>
       )}
@@ -305,19 +575,10 @@ export const ZigzagGameRoad: React.FC<ZigzagGameRoadProps> = ({
         const isUnlocked = currentTier.level >= tier.level;
         const isNext = nextTier?.level === tier.level;
         const coord = nodeCoords[index];
-        const isLevel5 = tier.level === 5;
-        const isLevel6 = tier.level === 6;
         const isLevel7 = tier.level === tiers.length;
 
-        const badgeState: MilestoneBadgeState = isCurrent
-          ? 'current'
-          : isUnlocked
-          ? 'unlocked'
-          : isNext
-          ? 'next_goal'
-          : 'locked';
-
-        // Distinct rank treatments: Level 6 violet-and-gold, Level 7 strongest summit gold
+        // Canonical milestone color identity preserved across locked, next, current, and earned states
+        const canonicalAccent = tier.accentColor || Colors.MilestoneSlate;
         let discBg: string;
         let discBorderBottom: string;
         let discShadowColor: string;
@@ -325,45 +586,35 @@ export const ZigzagGameRoad: React.FC<ZigzagGameRoadProps> = ({
         let cardBottomBorderColor: string;
 
         if (isLevel7 && (isCurrent || isUnlocked)) {
-          discBg = Colors.ObsidianGoldAntique;
+          discBg = canonicalAccent;
           discBorderBottom = Colors.Amber800;
-          discShadowColor = Colors.ObsidianGold;
-          cardBorderColor = Colors.ObsidianGold;
+          discShadowColor = canonicalAccent;
+          cardBorderColor = canonicalAccent;
           cardBottomBorderColor = Colors.Amber700;
-        } else if (isLevel6 && (isCurrent || isUnlocked)) {
-          discBg = Colors.VioletDeepAccent;
-          discBorderBottom = Colors.DeepVioletShadow;
-          discShadowColor = Colors.SoftVioletAccent;
-          cardBorderColor = Colors.AccentYellow;
-          cardBottomBorderColor = Colors.VioletDeepAccent;
-        } else if (isCurrent) {
-          discBg = Colors.VoiceMichaelAccent;
-          discBorderBottom = Colors.Amber700;
-          discShadowColor = Colors.VoiceMichaelAccent;
-          cardBorderColor = Colors.AccentYellow;
-          cardBottomBorderColor = Colors.HabitBurnishedAmber;
-        } else if (isUnlocked) {
-          discBg = tier.accentColor || Colors.ToastSuccessAccent;
-          discBorderBottom = isLevel5 ? Colors.Amber700 : Colors.Emerald700;
-          discShadowColor = tier.accentColor || Colors.ToastSuccessAccent;
-          cardBorderColor = isDarkMode
+        } else if (isCurrent || isUnlocked) {
+          discBg = canonicalAccent;
+          discBorderBottom = isDarkMode
+            ? withAlpha(canonicalAccent, 0.65)
+            : withAlpha(Colors.PureBlack, 0.28);
+          discShadowColor = canonicalAccent;
+          cardBorderColor = isCurrent
+            ? canonicalAccent
+            : isDarkMode
             ? withAlpha(Colors.PureWhite, 0.14)
             : Colors.RoadLabelLightBorder;
-          cardBottomBorderColor = isDarkMode
+          cardBottomBorderColor = isCurrent
+            ? withAlpha(canonicalAccent, 0.72)
+            : isDarkMode
             ? Colors.RoadLabelDarkBevel
             : Colors.RoadLabelLightBevel;
         } else {
           discBg = isDarkMode
             ? Colors.RoadNodeLockedZigzagDarkBg
-            : Colors.RoadNodeLockedZigzagLightBg;
-          discBorderBottom = isDarkMode
-            ? Colors.RoadDiscLockedZigzagDarkBevel
-            : Colors.RoadDiscLockedZigzagLightBevel;
-          discShadowColor = Colors.PureBlack;
-          cardBorderColor = isLevel6
-            ? withAlpha(Colors.SoftVioletAccent, 0.45)
-            : isLevel7
-            ? withAlpha(Colors.ObsidianGoldAntique, 0.5)
+            : Colors.NeroBlack;
+          discBorderBottom = withAlpha(canonicalAccent, isNext ? 0.85 : 0.5);
+          discShadowColor = canonicalAccent;
+          cardBorderColor = isNext
+            ? withAlpha(canonicalAccent, 0.7)
             : isDarkMode
             ? withAlpha(Colors.PureWhite, 0.14)
             : Colors.RoadLabelLightBorder;
@@ -418,41 +669,13 @@ export const ZigzagGameRoad: React.FC<ZigzagGameRoadProps> = ({
                   accessible={false}
                   style={styles.discGlossHighlight}
                 />
-                {isUnlocked ? (
-                  <View style={styles.discCenterCol}>
-                    <Crown
-                      size={ResponsivePixels.size20}
-                      color={Colors.PureWhite}
-                      strokeWidth={2.4}
-                    />
-                    <Text style={styles.discCurrentLevelText}>
-                      LVL {tier.level}
-                    </Text>
-                    <View style={styles.floatingRightSignSeal}>
-                      <Check
-                        size={ResponsivePixels.size9}
-                        color={Colors.PureWhite}
-                        strokeWidth={3.5}
-                      />
-                    </View>
-                  </View>
-                ) : (
-                  <View style={styles.discCenterCol}>
-                    <Lock
-                      size={ResponsivePixels.size17}
-                      color={isNext ? Colors.AccentYellow : Colors.Slate400}
-                      strokeWidth={2.4}
-                    />
-                    <Text
-                      style={[
-                        styles.discLockedText,
-                        isNext && { color: Colors.AccentYellow },
-                      ]}
-                    >
-                      LVL {tier.level}
-                    </Text>
-                  </View>
-                )}
+                <View style={styles.discCenterCol}>
+                  <Crown
+                    size={ResponsivePixels.size24}
+                    color={isUnlocked ? Colors.PureWhite : canonicalAccent}
+                    strokeWidth={2.4}
+                  />
+                </View>
               </View>
             </View>
           );
@@ -507,6 +730,48 @@ export const ZigzagGameRoad: React.FC<ZigzagGameRoadProps> = ({
                   },
                 ]}
               >
+                <TooltipPointer
+                  direction="top"
+                  backgroundColor={
+                    isDarkMode ? Colors.RoadLabelDarkBg : Colors.PureWhite
+                  }
+                  borderColor={cardBorderColor}
+                />
+                <CardWatermark
+                  level={tier.level}
+                  accentColor={canonicalAccent}
+                  isDarkMode={isDarkMode}
+                />
+                <View style={styles.cardContentLayer}>
+                <View style={styles.cardTopRow}>
+                  <Text
+                    style={[
+                      styles.cardLevelLabel,
+                      {
+                        color:
+                          canonicalAccent === Colors.Slate400 && !isDarkMode
+                            ? Colors.Slate600
+                            : canonicalAccent,
+                      },
+                    ]}
+                  >
+                    {formatLevelCode(tier.level)}
+                  </Text>
+                  {!isUnlocked ? (
+                    <ThreeDStatusBadge
+                      state="locked"
+                      requiredCoins={tier.minCoins}
+                      compact
+                    />
+                  ) : !isCurrent ? (
+                    <CheckCircle2
+                      size={ResponsivePixels.size14}
+                      color={Colors.ToastSuccessAccent}
+                      strokeWidth={2.4}
+                    />
+                  ) : null}
+                </View>
+
                 <Text
                   style={[styles.stageLabelTitle, { color: textPrimary }]}
                   numberOfLines={2}
@@ -514,18 +779,38 @@ export const ZigzagGameRoad: React.FC<ZigzagGameRoadProps> = ({
                   {tier.title}
                 </Text>
 
-                <View style={styles.stageLabelBottomRow}>
-                  <ThreeDStatusBadge
-                    state={badgeState}
-                    requiredCoins={tier.minCoins}
-                  />
+                <View style={styles.cardBottomRow}>
+                  <View style={styles.coinInlineRow}>
+                    <RegiusCoinIcon size={ResponsivePixels.size11} />
+                    <Text style={[styles.xpSubtext, { color: textSecondary }]}>
+                      {formatCoins(tier.minCoins)}
+                    </Text>
+                  </View>
+                  {(isCurrent || isNext) && (
+                    <View
+                      style={[
+                        styles.inlineStateChip,
+                        {
+                          backgroundColor: withAlpha(canonicalAccent, 0.16),
+                          borderColor: withAlpha(canonicalAccent, 0.55),
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.inlineStateChipText,
+                          {
+                            color: isDarkMode
+                              ? Colors.PureWhite
+                              : Colors.DarkBackground,
+                          },
+                        ]}
+                      >
+                        {isCurrent ? 'Current' : 'Next Goal'}
+                      </Text>
+                    </View>
+                  )}
                 </View>
-
-                <View style={styles.coinInlineRow}>
-                  <RegiusCoinIcon size={ResponsivePixels.size11} />
-                  <Text style={[styles.xpSubtext, { color: textSecondary }]}>
-                    Level {tier.level} · {formatCoins(tier.minCoins)}
-                  </Text>
                 </View>
               </TouchableOpacity>
             </View>
@@ -575,8 +860,10 @@ export const ZigzagGameRoad: React.FC<ZigzagGameRoadProps> = ({
                   accessible={false}
                   style={[
                     styles.currentAuraRing,
-                    isLevel7 && styles.summitAuraRing,
-                    isLevel6 && styles.luminaryAuraRing,
+                    {
+                      borderColor: withAlpha(canonicalAccent, 0.85),
+                      backgroundColor: withAlpha(canonicalAccent, 0.16),
+                    },
                   ]}
                 />
               )}
@@ -584,7 +871,6 @@ export const ZigzagGameRoad: React.FC<ZigzagGameRoadProps> = ({
               <View
                 style={[
                   styles.discBody,
-                  isLevel6 && styles.luminaryDiscBorder,
                   isLevel7 && styles.summitDiscBorder,
                   {
                     backgroundColor: discBg,
@@ -597,47 +883,26 @@ export const ZigzagGameRoad: React.FC<ZigzagGameRoadProps> = ({
                   accessible={false}
                   style={styles.discGlossHighlight}
                 />
-
-                {isCurrent || (isLevel5 && isUnlocked) || (isLevel7 && isUnlocked) ? (
-                  <View style={styles.discCenterCol}>
+                <View style={styles.discCenterCol}>
+                  {isLevel7 ? (
                     <Crown
-                      size={ResponsivePixels.size20}
-                      color={Colors.PureWhite}
+                      size={ResponsivePixels.size24}
+                      color={isUnlocked ? Colors.PureWhite : canonicalAccent}
                       strokeWidth={2.4}
                     />
-                    <Text style={styles.discCurrentLevelText}>
-                      LVL {tier.level}
-                    </Text>
-                  </View>
-                ) : isUnlocked ? (
-                  <View style={styles.discCenterCol}>
-                    {isLevel6 ? (
-                      <Sparkles
-                        size={ResponsivePixels.size18}
-                        color={Colors.AccentYellow}
-                        strokeWidth={2.4}
-                      />
-                    ) : (
-                      <Text style={styles.discLevelNumber}>{tier.level}</Text>
-                    )}
-                    <View style={styles.floatingRightSignSeal}>
-                      <Check
-                        size={ResponsivePixels.size9}
-                        color={Colors.PureWhite}
-                        strokeWidth={3.5}
-                      />
-                    </View>
-                  </View>
-                ) : (
-                  <View style={styles.discCenterCol}>
-                    <Lock
-                      size={ResponsivePixels.size17}
-                      color={Colors.Slate400}
+                  ) : (
+                    <MilestoneEmblem
+                      level={tier.level}
+                      size={ResponsivePixels.size22}
+                      color={
+                        isCurrent || isUnlocked
+                          ? Colors.PureWhite
+                          : canonicalAccent
+                      }
                       strokeWidth={2.4}
                     />
-                    <Text style={styles.discLockedText}>LVL {tier.level}</Text>
-                  </View>
-                )}
+                  )}
+                </View>
               </View>
             </TouchableOpacity>
 
@@ -666,6 +931,50 @@ export const ZigzagGameRoad: React.FC<ZigzagGameRoadProps> = ({
                   : styles.labelLeftPos,
               ]}
             >
+              {!isCenterAligned && (
+                <TooltipPointer
+                  direction={isLeftAligned ? 'left' : 'right'}
+                  backgroundColor={
+                    isDarkMode ? Colors.RoadLabelDarkBg : Colors.PureWhite
+                  }
+                  borderColor={cardBorderColor}
+                />
+              )}
+              <CardWatermark
+                level={tier.level}
+                accentColor={canonicalAccent}
+                isDarkMode={isDarkMode}
+              />
+              <View style={styles.cardContentLayer}>
+              <View style={styles.cardTopRow}>
+                <Text
+                  style={[
+                    styles.cardLevelLabel,
+                    {
+                      color:
+                        canonicalAccent === Colors.Slate400 && !isDarkMode
+                          ? Colors.Slate600
+                          : canonicalAccent,
+                    },
+                  ]}
+                >
+                  {formatLevelCode(tier.level)}
+                </Text>
+                {!isUnlocked ? (
+                  <ThreeDStatusBadge
+                    state="locked"
+                    requiredCoins={tier.minCoins}
+                    compact
+                  />
+                ) : !isCurrent ? (
+                  <CheckCircle2
+                    size={ResponsivePixels.size14}
+                    color={Colors.ToastSuccessAccent}
+                    strokeWidth={2.4}
+                  />
+                ) : null}
+              </View>
+
               <Text
                 style={[styles.stageLabelTitle, { color: textPrimary }]}
                 numberOfLines={2}
@@ -673,23 +982,46 @@ export const ZigzagGameRoad: React.FC<ZigzagGameRoadProps> = ({
                 {tier.title}
               </Text>
 
-              <View style={styles.stageLabelBottomRow}>
-                <ThreeDStatusBadge
-                  state={badgeState}
-                  requiredCoins={tier.minCoins}
-                />
+              <View style={styles.cardBottomRow}>
+                <View style={styles.coinInlineRow}>
+                  <RegiusCoinIcon size={ResponsivePixels.size11} />
+                  <Text style={[styles.xpSubtext, { color: textSecondary }]}>
+                    {formatCoins(tier.minCoins)}
+                  </Text>
+                </View>
+                {(isCurrent || isNext) && (
+                  <View
+                    style={[
+                      styles.inlineStateChip,
+                      {
+                        backgroundColor: withAlpha(canonicalAccent, 0.16),
+                        borderColor: withAlpha(canonicalAccent, 0.55),
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.inlineStateChipText,
+                        {
+                          color: isDarkMode
+                            ? Colors.PureWhite
+                            : Colors.DarkBackground,
+                        },
+                      ]}
+                    >
+                      {isCurrent ? 'Current' : 'Next Goal'}
+                    </Text>
+                  </View>
+                )}
               </View>
-
-              <View style={styles.coinInlineRow}>
-                <RegiusCoinIcon size={ResponsivePixels.size11} />
-                <Text style={[styles.xpSubtext, { color: textSecondary }]}>
-                  Level {tier.level} · {formatCoins(tier.minCoins)}
-                </Text>
               </View>
             </TouchableOpacity>
           </View>
         );
       })}
+
+      {/* Single current-position indicator pointing to the user's active milestone */}
+      {renderYouAreHereIndicator()}
     </View>
   );
 };
@@ -709,44 +1041,36 @@ const styles = StyleSheet.create({
   startCard: {
     position: 'absolute',
     left: ResponsivePixels.size6,
-    borderRadius: ResponsivePixels.size14,
-    borderWidth: 1.2,
-    borderBottomWidth: 2.8,
-    paddingHorizontal: ResponsivePixels.size10,
-    paddingVertical: ResponsivePixels.size5_5,
-    minWidth: ResponsivePixels.size136,
-    maxWidth: ResponsivePixels.size168,
+    borderRadius: ResponsivePixels.size16,
+    borderWidth: 1.4,
+    borderBottomWidth: 3,
+    paddingHorizontal: ResponsivePixels.size12,
+    paddingVertical: ResponsivePixels.size10,
+    width: ResponsivePixels.size164,
+    alignItems: 'flex-start',
     ...Platform.select({
       ios: {
         shadowColor: Colors.PureBlack,
         shadowOffset: { width: 0, height: 3 },
-        shadowOpacity: 0.12,
-        shadowRadius: 5,
+        shadowOpacity: 0.14,
+        shadowRadius: 6,
       },
       android: {
-        elevation: 3,
+        elevation: 4,
       },
     }),
-  },
-  startCardTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: ResponsivePixels.size6,
-    marginBottom: ResponsivePixels.size2,
   },
   coinInlineRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: ResponsivePixels.size4,
   },
-  startXpText: {
-    fontFamily: Fonts.poppins.semiBold,
-    fontSize: ResponsivePixels.size9,
-  },
   startTitle: {
     fontFamily: Fonts.ranade.bold,
-    fontSize: ResponsivePixels.size12,
+    fontSize: ResponsivePixels.size13,
+    lineHeight: ResponsivePixels.size18,
+    marginBottom: ResponsivePixels.size6,
+    textAlign: 'left',
   },
   startTrailheadDisc: {
     position: 'absolute',
@@ -894,50 +1218,172 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
   },
-  discLevelNumber: {
-    fontFamily: Fonts.ranade.bold,
-    fontSize: ResponsivePixels.size22,
-    color: Colors.PureWhite,
-    textShadowColor: withAlpha(Colors.PureBlack, 0.35),
-    textShadowOffset: { width: 0, height: ResponsivePixels.size1_5 },
-    textShadowRadius: 2,
-  },
-  floatingRightSignSeal: {
+  youAreHereTooltip: {
     position: 'absolute',
-    bottom: ResponsivePixels.size4,
-    right: ResponsivePixels.size4,
-    width: ResponsivePixels.size16,
-    height: ResponsivePixels.size16,
-    borderRadius: ResponsivePixels.size8,
-    backgroundColor: Colors.Emerald700,
-    borderWidth: 1.2,
-    borderColor: Colors.PureWhite,
+    paddingHorizontal: ResponsivePixels.size10,
+    paddingVertical: ResponsivePixels.size5,
+    borderRadius: ResponsivePixels.size12,
+    borderWidth: 1.4,
+    borderBottomWidth: 2.8,
+    zIndex: 6,
+    ...Platform.select({
+      ios: {
+        shadowColor: Colors.PureBlack,
+        shadowOffset: { width: 0, height: 3 },
+        shadowOpacity: 0.14,
+        shadowRadius: 6,
+      },
+      android: {
+        elevation: 4,
+      },
+    }),
+  },
+  youAreHereContent: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: ResponsivePixels.size5,
+    zIndex: 2,
   },
-  discCurrentLevelText: {
-    fontFamily: Fonts.poppins.bold,
-    fontSize: ResponsivePixels.size8_5,
-    color: Colors.PureWhite,
-    marginTop: ResponsivePixels.size1,
-    letterSpacing: 0.5,
+  youAreHereDot: {
+    width: ResponsivePixels.size6,
+    height: ResponsivePixels.size6,
+    borderRadius: ResponsivePixels.size3,
   },
-  discLockedText: {
-    fontFamily: Fonts.poppins.bold,
+  youAreHereText: {
+    fontFamily: Fonts.poppins.semiBold,
+    fontSize: ResponsivePixels.size10,
+    letterSpacing: 0.2,
+  },
+  watermarkClipWrap: {
+    ...StyleSheet.absoluteFill,
+    borderRadius: ResponsivePixels.size15,
+    overflow: 'hidden',
+    zIndex: 1,
+  },
+  watermarkIconPos: {
+    position: 'absolute',
+    top: -ResponsivePixels.size6,
+    right: -ResponsivePixels.size6,
+    transform: [{ rotate: '-10deg' }],
+  },
+  cardContentLayer: {
+    width: '100%',
+    zIndex: 2,
+  },
+  cardTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    width: '100%',
+    gap: ResponsivePixels.size6,
+    marginBottom: ResponsivePixels.size4,
+  },
+  cardLevelLabel: {
+    fontFamily: Fonts.poppins.semiBold,
+    fontSize: ResponsivePixels.size11_5,
+    letterSpacing: 0.6,
+  },
+  cardBottomRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    width: '100%',
+    gap: ResponsivePixels.size6,
+  },
+  inlineStateChip: {
+    paddingHorizontal: ResponsivePixels.size7,
+    paddingVertical: ResponsivePixels.size2,
+    borderRadius: ResponsivePixels.size8,
+    borderWidth: 1,
+  },
+  inlineStateChipText: {
+    fontFamily: Fonts.poppins.semiBold,
     fontSize: ResponsivePixels.size9,
-    color: Colors.Slate400,
-    marginTop: ResponsivePixels.size1,
+  },
+  tooltipPointer: {
+    position: 'absolute',
+    width: ResponsivePixels.size12,
+    height: ResponsivePixels.size12,
+    borderWidth: 1.4,
+    transform: [{ rotate: '45deg' }],
+    zIndex: 0,
+  },
+  tooltipPointerCompact: {
+    width: ResponsivePixels.size9,
+    height: ResponsivePixels.size9,
+  },
+  tooltipPointerLeft: {
+    left: -ResponsivePixels.size6_5,
+    top: ResponsivePixels.size22,
+  },
+  tooltipPointerLeftCompact: {
+    left: -ResponsivePixels.size5,
+    top: ResponsivePixels.size8,
+  },
+  tooltipPointerRight: {
+    right: -ResponsivePixels.size6_5,
+    top: ResponsivePixels.size22,
+  },
+  tooltipPointerRightCompact: {
+    right: -ResponsivePixels.size5,
+    top: ResponsivePixels.size8,
+  },
+  tooltipPointerTop: {
+    top: -ResponsivePixels.size6_5,
+    alignSelf: 'center',
+  },
+  tooltipPointerBottomCompact: {
+    bottom: -ResponsivePixels.size5,
+    alignSelf: 'center',
+  },
+  tooltipSeamMaskVertical: {
+    position: 'absolute',
+    top: ResponsivePixels.size16,
+    width: ResponsivePixels.size10,
+    height: ResponsivePixels.size24,
+    zIndex: 1,
+  },
+  tooltipSeamMaskVerticalCompact: {
+    position: 'absolute',
+    top: ResponsivePixels.size3,
+    width: ResponsivePixels.size8,
+    height: ResponsivePixels.size18,
+    zIndex: 1,
+  },
+  tooltipSeamMaskHorizontalCompact: {
+    position: 'absolute',
+    bottom: 0,
+    alignSelf: 'center',
+    width: ResponsivePixels.size18,
+    height: ResponsivePixels.size8,
+    zIndex: 1,
+  },
+  tooltipSeamMaskLeft: {
+    left: 0,
+  },
+  tooltipSeamMaskRight: {
+    right: 0,
+  },
+  tooltipSeamMaskTop: {
+    position: 'absolute',
+    top: 0,
+    alignSelf: 'center',
+    width: ResponsivePixels.size24,
+    height: ResponsivePixels.size10,
+    zIndex: 1,
+  },
+  tooltipSeamMaskBottom: {
+    bottom: 0,
   },
   stageLabelCard: {
     position: 'absolute',
-    borderRadius: ResponsivePixels.size14,
-    borderWidth: 1.2,
-    borderBottomWidth: 2.8,
-    paddingHorizontal: ResponsivePixels.size10,
-    paddingVertical: ResponsivePixels.size6,
-    minWidth: ResponsivePixels.size136,
-    maxWidth: ResponsivePixels.size176,
-    alignItems: 'center',
+    borderRadius: ResponsivePixels.size16,
+    borderWidth: 1.4,
+    borderBottomWidth: 3,
+    paddingHorizontal: ResponsivePixels.size12,
+    paddingVertical: ResponsivePixels.size10,
+    width: ResponsivePixels.size164,
+    alignItems: 'flex-start',
     zIndex: 4,
     ...Platform.select({
       ios: {
@@ -952,32 +1398,28 @@ const styles = StyleSheet.create({
     }),
   },
   labelRightPos: {
-    left: ResponsivePixels.size66,
-    top: ResponsivePixels.size4,
+    left: ResponsivePixels.size68,
+    top: -ResponsivePixels.size4,
   },
   labelLeftPos: {
-    right: ResponsivePixels.size66,
-    top: ResponsivePixels.size4,
+    right: ResponsivePixels.size68,
+    top: -ResponsivePixels.size4,
   },
   labelCenterPos: {
     top: ResponsivePixels.size68,
     left: -ResponsivePixels.size52,
-    width: ResponsivePixels.size162,
+    width: ResponsivePixels.size164,
   },
   stageLabelTitle: {
     fontFamily: Fonts.ranade.bold,
-    fontSize: ResponsivePixels.size12,
-    marginBottom: ResponsivePixels.size3,
-    textAlign: 'center',
-  },
-  stageLabelBottomRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: ResponsivePixels.size2,
+    fontSize: ResponsivePixels.size13,
+    lineHeight: ResponsivePixels.size18,
+    marginBottom: ResponsivePixels.size6,
+    textAlign: 'left',
   },
   xpSubtext: {
-    fontFamily: Fonts.poppins.regular,
-    fontSize: ResponsivePixels.size8_5,
-    textAlign: 'center',
+    fontFamily: Fonts.poppins.medium,
+    fontSize: ResponsivePixels.size10,
+    textAlign: 'left',
   },
 });

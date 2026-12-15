@@ -16,6 +16,7 @@ export type MilestoneBadgeState =
 interface ThreeDStatusBadgeProps {
   state: MilestoneBadgeState;
   requiredCoins?: number;
+  compact?: boolean;
 }
 
 // Embossed checkmark icon for completed status.
@@ -52,6 +53,7 @@ const ThreeDRightSignSvg: React.FC<{ size?: number }> = ({
 export const ThreeDStatusBadge: React.FC<ThreeDStatusBadgeProps> = ({
   state,
   requiredCoins,
+  compact = false,
 }) => {
   if (state === 'start') {
     return (
@@ -122,12 +124,35 @@ export const ThreeDStatusBadge: React.FC<ThreeDStatusBadgeProps> = ({
     );
   }
 
+  if (compact) {
+    return (
+      <View
+        style={styles.lockedShadowWrap}
+        accessible={false}
+        accessibilityLabel="Locked"
+      >
+        <View style={[styles.lockedBadge, styles.lockedBadgeIconOnly]}>
+          <View style={styles.glossHighlightDark} />
+          <Lock
+            size={ResponsivePixels.size10_5}
+            color={Colors.Slate400}
+            strokeWidth={2.4}
+          />
+        </View>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.lockedShadowWrap}>
       <View style={styles.lockedBadge}>
         <View style={styles.glossHighlightDark} />
         <View style={styles.contentRow}>
-          <Lock size={ResponsivePixels.size12} color={Colors.Slate400} strokeWidth={2.4} />
+          <Lock
+            size={ResponsivePixels.size12}
+            color={Colors.Slate400}
+            strokeWidth={2.4}
+          />
           <Text style={styles.lockedText}>
             {requiredCoins ? 'LOCKED' : 'LOCKED'}
           </Text>
@@ -325,6 +350,16 @@ const styles = StyleSheet.create({
     paddingVertical: ResponsivePixels.size3,
     position: 'relative',
     overflow: 'hidden',
+  },
+  lockedBadgeIconOnly: {
+    width: ResponsivePixels.size22,
+    height: ResponsivePixels.size22,
+    borderRadius: ResponsivePixels.size7,
+    borderBottomWidth: 2,
+    paddingHorizontal: 0,
+    paddingVertical: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   lockedText: {
     fontFamily: Fonts.poppins.semiBold,

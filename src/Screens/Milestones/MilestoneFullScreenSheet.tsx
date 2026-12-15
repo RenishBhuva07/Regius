@@ -4,6 +4,7 @@ import {
   View,
   Text,
   StyleSheet,
+  TouchableOpacity,
   useWindowDimensions,
   Animated,
   Easing,
@@ -15,6 +16,7 @@ import {
   CheckSquare,
   Bell,
   Activity,
+  ArrowUpRight,
 } from 'lucide-react-native';
 
 import { Fonts } from '../../Theme/fonts';
@@ -32,7 +34,6 @@ import { useMilestones } from '../../Context/MilestoneContext';
 import { HeaderPatternSvg } from '../Dashboard/Components/HeaderPatternSvg';
 import {
   MILESTONE_TIERS,
-  COIN_RULES,
   MilestoneTier,
   formatCoins,
 } from '../../Services/Milestone/MilestoneService';
@@ -296,6 +297,14 @@ export const MilestoneFullScreenSheet: React.FC = () => {
     [navigation],
   );
 
+  const handleOpenHowToEarn = useCallback(() => {
+    if (isNavigatingRef.current) {
+      return;
+    }
+    isNavigatingRef.current = true;
+    navigation?.navigate?.('HowToEarnCoinsScreen');
+  }, [navigation]);
+
   // Dynamic theme tokens
   const sheetBg =
     themeColors.Background ||
@@ -303,9 +312,6 @@ export const MilestoneFullScreenSheet: React.FC = () => {
   const cardBg =
     themeColors.CardBackground ||
     (isDarkMode ? Colors.DarkCardBackground : Colors.PureWhite);
-  const cardBorder =
-    themeColors.BorderLight ||
-    (isDarkMode ? withAlpha(Colors.PureWhite, 0.12) : Colors.RingBorder);
   const textPrimary =
     themeColors.PrimaryText ||
     (isDarkMode ? Colors.PureWhite : Colors.DarkBackground);
@@ -324,7 +330,7 @@ export const MilestoneFullScreenSheet: React.FC = () => {
     >
       <SubScreenHeader
         title="Milestones & Unlocks"
-        subtitle="Earn bespoke themes & privileges via discipline"
+        subtitle="Celebrate progress. Unlock new rewards."
         scrollY={scrollY}
         isScrolled={isScrolled}
         onPressBack={handleGoBack}
@@ -510,58 +516,6 @@ export const MilestoneFullScreenSheet: React.FC = () => {
             </View>
           </View>
 
-          {/* How to Earn Regius Coins Info Box */}
-          <View
-            style={[
-              styles.xpGuideBox,
-              {
-                backgroundColor: cardBg,
-                borderColor: cardBorder,
-                borderBottomColor: isDarkMode
-                  ? Colors.DarkSurfaceDeep
-                  : Colors.WarmStoneBorder,
-                shadowColor: isDarkMode
-                  ? Colors.PureBlack
-                  : withAlpha(Colors.LavenderPurple, 0.1),
-              },
-            ]}
-          >
-            <View style={styles.xpGuideHeader}>
-              <RegiusCoinIcon size={ResponsivePixels.size16} />
-              <Text style={[styles.xpGuideTitle, { color: textPrimary }]}>
-                How to Earn Regius Coins
-              </Text>
-            </View>
-            <View style={styles.xpGuideRow}>
-              <Text style={[styles.xpGuideItem, { color: textSecondary }]}>
-                • Task Completed:{' '}
-                <Text style={[styles.xpHighlight, { color: textPrimary }]}>
-                  +{formatCoins(COIN_RULES.TASK_COMPLETION)}
-                </Text>
-              </Text>
-              <Text style={[styles.xpGuideItem, { color: textSecondary }]}>
-                • Reminder Done:{' '}
-                <Text style={[styles.xpHighlight, { color: textPrimary }]}>
-                  +{formatCoins(COIN_RULES.REMINDER_COMPLETION)}
-                </Text>
-              </Text>
-            </View>
-            <View style={styles.xpGuideRow}>
-              <Text style={[styles.xpGuideItem, { color: textSecondary }]}>
-                • Habit Kept:{' '}
-                <Text style={[styles.xpHighlight, { color: textPrimary }]}>
-                  +{formatCoins(COIN_RULES.HABIT_CHECKIN)}
-                </Text>
-              </Text>
-              <Text style={[styles.xpGuideItem, { color: textSecondary }]}>
-                • Streak Bonus:{' '}
-                <Text style={[styles.xpHighlight, { color: textPrimary }]}>
-                  +{formatCoins(COIN_RULES.HABIT_STREAK_BONUS_PER_DAY)} / Day
-                </Text>
-              </Text>
-            </View>
-          </View>
-
           {/* Prestige roadmap */}
           <View style={styles.roadmapHeaderRow}>
             <View style={styles.roadmapHeaderTextCol}>
@@ -592,6 +546,61 @@ export const MilestoneFullScreenSheet: React.FC = () => {
                 {formatCoins(totalCoins)}
               </Text>
             </View>
+          </View>
+
+          {/* Compact navigation CTA to dedicated coin earning guide */}
+          <View style={styles.howToEarnRow}>
+            <TouchableOpacity
+              activeOpacity={0.78}
+              onPress={handleOpenHowToEarn}
+              accessibilityRole="button"
+              accessibilityLabel="How to earn? Open the Regius Coins earning guide"
+              style={[
+                styles.howToEarnButton,
+                {
+                  backgroundColor: isDarkMode
+                    ? Colors.DarkElevatedNero
+                    : cardBg,
+                  borderColor: isDarkMode
+                    ? withAlpha(Colors.AccentYellow, 0.36)
+                    : withAlpha(Colors.HabitBurnishedAmber, 0.32),
+                  borderBottomColor: isDarkMode
+                    ? withAlpha(Colors.AccentYellow, 0.5)
+                    : withAlpha(Colors.HabitBurnishedAmber, 0.45),
+                  shadowColor: isDarkMode
+                    ? Colors.PureBlack
+                    : withAlpha(Colors.HabitBurnishedAmber, 0.16),
+                },
+              ]}
+            >
+              <RegiusCoinIcon size={ResponsivePixels.size16} />
+              <Text
+                style={[
+                  styles.howToEarnText,
+                  { color: textPrimary },
+                ]}
+              >
+                How to earn?
+              </Text>
+              <View
+                style={[
+                  styles.howToEarnArrowWrap,
+                  {
+                    backgroundColor: withAlpha(Colors.AccentYellow, 0.16),
+                  },
+                ]}
+              >
+                <ArrowUpRight
+                  size={ResponsivePixels.size13}
+                  color={
+                    isDarkMode
+                      ? Colors.AccentYellow
+                      : Colors.HabitBurnishedAmber
+                  }
+                  strokeWidth={2.5}
+                />
+              </View>
+            </TouchableOpacity>
           </View>
 
           {/* Full-Screen Center Zigzag Game Road */}
@@ -878,39 +887,35 @@ const styles = StyleSheet.create({
     height: ResponsivePixels.size24,
     backgroundColor: withAlpha(Colors.PureWhite, 0.15),
   },
-  xpGuideBox: {
+  howToEarnRow: {
     marginHorizontal: ResponsivePixels.size16,
-    borderRadius: ResponsivePixels.size20,
-    borderWidth: 1.5,
-    borderBottomWidth: 3.5,
-    padding: ResponsivePixels.size16,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
-    elevation: 2,
-    marginBottom: ResponsivePixels.size24,
+    marginBottom: ResponsivePixels.size10,
+    alignItems: 'flex-start',
   },
-  xpGuideHeader: {
+  howToEarnButton: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: ResponsivePixels.size8,
-    marginBottom: ResponsivePixels.size8,
+    paddingHorizontal: ResponsivePixels.size12,
+    paddingVertical: ResponsivePixels.size7,
+    borderRadius: ResponsivePixels.size20,
+    borderWidth: 1.2,
+    borderBottomWidth: 2.5,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 5,
+    elevation: 2,
   },
-  xpGuideTitle: {
+  howToEarnText: {
     fontFamily: Fonts.poppins.semiBold,
-    fontSize: ResponsivePixels.size13,
+    fontSize: ResponsivePixels.size12,
   },
-  xpGuideRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: ResponsivePixels.size4,
-  },
-  xpGuideItem: {
-    fontFamily: Fonts.poppins.regular,
-    fontSize: ResponsivePixels.size11,
-  },
-  xpHighlight: {
-    fontFamily: Fonts.poppins.semiBold,
+  howToEarnArrowWrap: {
+    width: ResponsivePixels.size20,
+    height: ResponsivePixels.size20,
+    borderRadius: ResponsivePixels.size10,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   roadmapHeaderRow: {
     flexDirection: 'row',

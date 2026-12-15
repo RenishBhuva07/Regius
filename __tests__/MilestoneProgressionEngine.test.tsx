@@ -73,6 +73,7 @@ import {
   MILESTONE_TIERS,
   MILESTONE_STORAGE_KEY,
   COIN_RULES,
+  MAX_HABIT_STREAK_BONUS_COINS,
   formatCoins,
 } from '../src/Services/Milestone/MilestoneService';
 import {
@@ -95,6 +96,7 @@ import { MilestoneSection } from '../src/Screens/Settings/Components/MilestoneSe
 import {
   MilestoneFullScreenSheet,
   MilestoneDetailsScreen,
+  HowToEarnCoinsScreen,
   ThreeDStatusBadge,
   ZigzagGameRoad,
 } from '../src/Screens/Milestones';
@@ -106,52 +108,55 @@ import { MilestoneProvider } from '../src/Context/MilestoneContext';
 
 describe('Milestone Progression & Pro Unlocking Engine', () => {
   describe('Mathematical Tier Calculations', () => {
-    it('resolves Start (Journey Begins) at 0 and 24 Coins with Next Goal Level 1', () => {
+    it('resolves Start (Regius Explorer) at 0 and 24 Coins with Next Goal Level 1', () => {
       for (const coins of [0, 24]) {
         const tier = MilestoneService.getTierByCoins(coins);
         const next = MilestoneService.getNextTier(tier.level);
         const progress = MilestoneService.calculateTierProgress(coins, tier);
         expect(tier.level).toBe(0);
-        expect(tier.title).toBe('Journey Begins');
+        expect(tier.id).toBe('journey_begins');
+        expect(tier.title).toBe('Regius Explorer');
         expect(next?.level).toBe(1);
-        expect(next?.title).toBe('Novice Initiate');
+        expect(next?.title).toBe('Focus Seeker');
         expect(progress.currentInTier).toBe(coins);
         expect(progress.requiredForTier).toBe(25);
         expect(progress.progress).toBeCloseTo(coins / 25);
       }
     });
 
-    it('accurately resolves Level 1 (Novice Initiate) at 25 and 99 Coins', () => {
+    it('accurately resolves Level 1 (Focus Seeker) at 25 and 99 Coins', () => {
       for (const coins of [25, 99]) {
         const tier = MilestoneService.getTierByCoins(coins);
         const next = MilestoneService.getNextTier(tier.level);
         const progress = MilestoneService.calculateTierProgress(coins, tier);
         expect(tier.level).toBe(1);
-        expect(tier.title).toBe('Novice Initiate');
+        expect(tier.id).toBe('novice_initiate');
+        expect(tier.title).toBe('Focus Seeker');
         expect(next?.level).toBe(2);
         expect(progress.currentInTier).toBe(coins - 25);
         expect(progress.requiredForTier).toBe(75);
       }
     });
 
-    it('accurately resolves Level 2 (Focused Vanguard) at 100 Coins and interval progress at 175 Coins', () => {
+    it('accurately resolves Level 2 (Rising Star) at 100 Coins and interval progress at 175 Coins', () => {
       const tierAt100 = MilestoneService.getTierByCoins(100);
       expect(tierAt100.level).toBe(2);
-      expect(tierAt100.title).toBe('Focused Vanguard');
+      expect(tierAt100.title).toBe('Rising Star');
 
       const tierAt175 = MilestoneService.getTierByCoins(175);
       const next = MilestoneService.getNextTier(tierAt175.level);
       const { progress, currentInTier, requiredForTier } =
         MilestoneService.calculateTierProgress(175, tierAt175);
-      expect(next?.title).toBe('Habitual Artisan');
+      expect(next?.title).toBe('Momentum Builder');
       expect(currentInTier).toBe(75);
       expect(requiredForTier).toBe(200);
       expect(progress).toBeCloseTo(75 / 200);
     });
 
-    it('accurately resolves Level 4 (Productive Master) at 600 and 999 Coins and Level 5 (Regius Sovereign) at 1,000 and 1,499 Coins', () => {
+    it('accurately resolves Level 4 (Productive Master) at 600 and 999 Coins and Level 5 (Goal Master) at 1,000 and 1,499 Coins', () => {
       const tier600 = MilestoneService.getTierByCoins(600);
       expect(tier600.level).toBe(4);
+      expect(tier600.id).toBe('productive_master');
       expect(tier600.title).toBe('Productive Master');
 
       const tier999 = MilestoneService.getTierByCoins(999);
@@ -162,33 +167,68 @@ describe('Milestone Progression & Pro Unlocking Engine', () => {
       for (const coins of [1000, 1499]) {
         const tier = MilestoneService.getTierByCoins(coins);
         expect(tier.level).toBe(5);
-        expect(tier.title).toBe('Regius Sovereign');
+        expect(tier.id).toBe('regius_sovereign');
+        expect(tier.title).toBe('Goal Master');
         expect(MilestoneService.getNextTier(tier.level)?.level).toBe(6);
       }
     });
 
-    it('accurately resolves Level 6 (Imperial Luminary) at 1,500 and 2,199 Coins', () => {
+    it('accurately resolves Level 6 (Regius Champion) at 1,500 and 2,199 Coins', () => {
       for (const coins of [1500, 2199]) {
         const tier = MilestoneService.getTierByCoins(coins);
         expect(tier.level).toBe(6);
-        expect(tier.title).toBe('Imperial Luminary');
+        expect(tier.id).toBe('imperial_luminary');
+        expect(tier.title).toBe('Regius Champion');
         expect(MilestoneService.getNextTier(tier.level)?.level).toBe(7);
       }
     });
 
-    it('accurately resolves Level 7 (Regius Ascendant) at 2,200 Coins and above with no nonexistent next rank', () => {
+    it('accurately resolves Level 7 (Regius Legend) at 2,200 Coins and above with no nonexistent next rank', () => {
       for (const coins of [2200, 2550]) {
         const tier = MilestoneService.getTierByCoins(coins);
         const next = MilestoneService.getNextTier(tier.level);
         const { progress, currentInTier, requiredForTier } =
           MilestoneService.calculateTierProgress(coins, tier);
         expect(tier.level).toBe(7);
-        expect(tier.title).toBe('Regius Ascendant');
+        expect(tier.id).toBe('regius_ascendant');
+        expect(tier.title).toBe('Regius Legend');
+        expect(tier.isFinalMilestone).toBe(true);
         expect(next).toBeNull();
         expect(progress).toBe(1);
         expect(currentInTier).toBe(coins - 2200);
         expect(requiredForTier).toBe(0);
       }
+    });
+
+    it('preserves canonical 8-position hierarchy and resolves legacy titles cleanly', () => {
+      const expected = [
+        { level: 0, id: 'journey_begins', title: 'Regius Explorer', minCoins: 0 },
+        { level: 1, id: 'novice_initiate', title: 'Focus Seeker', minCoins: 25 },
+        { level: 2, id: 'focused_vanguard', title: 'Rising Star', minCoins: 100 },
+        { level: 3, id: 'habitual_artisan', title: 'Momentum Builder', minCoins: 300 },
+        { level: 4, id: 'productive_master', title: 'Productive Master', minCoins: 600 },
+        { level: 5, id: 'regius_sovereign', title: 'Goal Master', minCoins: 1000 },
+        { level: 6, id: 'imperial_luminary', title: 'Regius Champion', minCoins: 1500 },
+        { level: 7, id: 'regius_ascendant', title: 'Regius Legend', minCoins: 2200 },
+      ];
+      expect(MILESTONE_TIERS).toHaveLength(7);
+      expect([MILESTONE_START, ...MILESTONE_TIERS].map(t => ({
+        level: t.level,
+        id: t.id,
+        title: t.title,
+        minCoins: t.minCoins,
+      }))).toEqual(expected);
+
+      expect(MilestoneService.getCheckpointByLegacyTitle('The Beginning')?.title).toBe('Regius Explorer');
+      expect(MilestoneService.getCheckpointByLegacyTitle('First Steps')?.title).toBe('Focus Seeker');
+      expect(MilestoneService.getCheckpointByLegacyTitle('Trailblazer')?.title).toBe('Productive Master');
+      expect(MilestoneService.getCheckpointByLegacyTitle('Regius Ascendant')?.title).toBe('Regius Legend');
+      expect(MilestoneService.getCheckpointByLegacyTitle('Regius Legend')?.level).toBe(7);
+      expect(MilestoneService.getCheckpointByLegacyTitle('Regius Legend')?.id).toBe('regius_ascendant');
+      expect(MilestoneService.getCheckpointById('imperial_luminary')?.level).toBe(6);
+      expect(MilestoneService.getCheckpointById('imperial_luminary')?.title).toBe('Regius Champion');
+      expect(MilestoneService.getTierByLevel(6).title).toBe('Regius Champion');
+      expect(MilestoneService.getTierByLevel(7).title).toBe('Regius Legend');
     });
 
     it('formats singular and plural Regius Coin labels accurately', () => {
@@ -349,12 +389,13 @@ describe('Milestone Progression & Pro Unlocking Engine', () => {
       });
 
       const jsonStr = JSON.stringify(tree.toJSON());
-      expect(jsonStr).toContain('Milestones & Unlocks');
-      expect(jsonStr).toContain('Focused Vanguard');
-      expect(jsonStr).toContain('180 Coins');
-      expect(jsonStr).toContain('120 Coins');
-      expect(jsonStr).toContain('Habitual Artisan');
-      expect(jsonStr).toContain('View Journey');
+      expect(jsonStr).toContain('Your Journey');
+      expect(jsonStr).toContain('Rising Star');
+      expect(jsonStr).toContain('180 Regius Coins');
+      expect(jsonStr).toContain('120');
+      expect(jsonStr).toContain('coins to unlock');
+      expect(jsonStr).toContain('Momentum Builder');
+      expect(jsonStr).toContain('Explore Your Journey');
     });
 
     it('renders MilestoneSection Start, Level 7, and unavailable states accurately', () => {
@@ -376,13 +417,14 @@ describe('Milestone Progression & Pro Unlocking Engine', () => {
         );
       });
       const startJson = JSON.stringify(startTree.toJSON());
-      expect(startJson).toContain('Journey Begins');
-      expect(startJson).toContain('START');
-      expect(startJson).toContain('0 Coins');
-      expect(startJson).toContain('25 Coins');
-      expect(startJson).toContain('Novice Initiate');
+      expect(startJson).toContain('Regius Explorer');
+      expect(startJson).toContain('YOUR JOURNEY · CHAPTER 01');
+      expect(startJson).toContain('0 Regius Coins');
+      expect(startJson).toContain('25');
+      expect(startJson).toContain('coins to unlock');
+      expect(startJson).toContain('Focus Seeker');
 
-      // Level 7 (Regius Ascendant)
+      // Level 7 (Regius Legend)
       let summitTree: any;
       act(() => {
         summitTree = ReactTestRenderer.create(
@@ -398,10 +440,10 @@ describe('Milestone Progression & Pro Unlocking Engine', () => {
         );
       });
       const summitJson = JSON.stringify(summitTree.toJSON());
-      expect(summitJson).toContain('Regius Ascendant');
-      expect(summitJson).toContain('Level 7');
-      expect(summitJson).toContain('2,450 Coins');
-      expect(summitJson).toContain('Royal Summit reached');
+      expect(summitJson).toContain('Regius Legend');
+      expect(summitJson).toContain('CHAPTER 08');
+      expect(summitJson).toContain('2,450 Regius Coins');
+      expect(summitJson).toContain('All milestones reached');
 
       // Unavailable / loading state does not show misleading zero rank
       let loadingTree: any;
@@ -418,22 +460,44 @@ describe('Milestone Progression & Pro Unlocking Engine', () => {
         );
       });
       const loadingJson = JSON.stringify(loadingTree.toJSON());
-      expect(loadingJson).not.toContain('Journey Begins');
+      expect(loadingJson).not.toContain('Regius Explorer');
       expect(loadingJson).not.toContain('25 Coins');
-      expect(loadingJson).toContain('Syncing milestone progress...');
+      expect(loadingJson).toContain('Loading your journey progress...');
     });
 
-    it('renders MilestoneFullScreenSheet with How to Earn Regius Coins guide without crashing', () => {
-      let tree: any;
-      act(() => {
-        tree = ReactTestRenderer.create(<MilestoneFullScreenSheet />);
+    it('renders MilestoneFullScreenSheet with compact How to earn? CTA and without embedded guide card', () => {
+      const navMock = require('@react-navigation/native');
+      const mockNavigate = jest.fn();
+      const useNavSpy = jest.spyOn(navMock, 'useNavigation').mockReturnValue({
+        navigate: mockNavigate,
+        goBack: jest.fn(),
+        canGoBack: () => true,
+        addListener: jest.fn(() => jest.fn()),
       });
 
-      expect(tree).toBeDefined();
-      const jsonStr = JSON.stringify(tree.toJSON());
-      expect(jsonStr).toContain('How to Earn Regius Coins');
-      expect(jsonStr).not.toContain('Total Coins');
-      expect(jsonStr).toContain('0 Regius Coins');
+      try {
+        let tree: any;
+        act(() => {
+          tree = ReactTestRenderer.create(<MilestoneFullScreenSheet />);
+        });
+
+        expect(tree).toBeDefined();
+        const jsonStr = JSON.stringify(tree.toJSON());
+        expect(jsonStr).toContain('How to earn?');
+        expect(jsonStr).not.toContain('How to Earn Regius Coins');
+        expect(jsonStr).not.toContain('Total Coins');
+        expect(jsonStr).toContain('0 Regius Coins');
+
+        const ctaButton = tree.root.findByProps({
+          accessibilityLabel: 'How to earn? Open the Regius Coins earning guide',
+        });
+        act(() => {
+          ctaButton.props.onPress();
+        });
+        expect(mockNavigate).toHaveBeenCalledWith('HowToEarnCoinsScreen');
+      } finally {
+        useNavSpy.mockRestore();
+      }
     });
 
     it('renders MilestoneFullScreenSheet hero balance for 22, 1, 2,200, 12,345, Level 7, narrow/large-text reflow, and dark mode', () => {
@@ -446,7 +510,7 @@ describe('Milestone Progression & Pro Unlocking Engine', () => {
       const dimsSpy = jest.spyOn(rn.Dimensions, 'get');
 
       try {
-        // 1. Screenshot state: Journey Begins with 22 Coins
+        // 1. Screenshot state: Regius Explorer with 22 Coins
         milestoneSpy.mockReturnValue({
           totalCoins: 22,
           currentTier: MILESTONE_START,
@@ -490,7 +554,7 @@ describe('Milestone Progression & Pro Unlocking Engine', () => {
         });
         expect(balanceNode).toBeDefined();
         const json22 = JSON.stringify(tree.toJSON());
-        expect(json22).toContain('Journey Begins');
+        expect(json22).toContain('Regius Explorer');
         expect(json22).not.toContain('Total Coins');
         expect(json22).toContain('22 Coins');
         expect(json22).toContain('3 Coins');
@@ -811,15 +875,23 @@ describe('Milestone Progression & Pro Unlocking Engine', () => {
       });
       expect(tree).toBeDefined();
       const json = JSON.stringify(tree.toJSON());
-      expect(json).toContain('Journey Begins');
-      expect(json).toContain('Novice Initiate');
-      expect(json).toContain('Focused Vanguard');
-      expect(json).toContain('Habitual Artisan');
+      expect(json).toContain('Regius Explorer');
+      expect(json).toContain('Focus Seeker');
+      expect(json).toContain('Rising Star');
+      expect(json).toContain('Momentum Builder');
       expect(json).toContain('Productive Master');
-      expect(json).toContain('Regius Sovereign');
-      expect(json).toContain('Imperial Luminary');
-      expect(json).toContain('Regius Ascendant');
-      expect(json).toContain('ROYAL SUMMIT');
+      expect(json).toContain('Goal Master');
+      expect(json).toContain('Regius Champion');
+      expect(json).toContain('Regius Legend');
+      expect(json).toContain('REGIUS LEGEND');
+      // Unique milestone emblems remain visible even when locked
+      expect(json).toContain('lucide-crosshair');
+      expect(json).toContain('lucide-star');
+      expect(json).toContain('lucide-trending-up');
+      expect(json).toContain('lucide-zap');
+      expect(json).toContain('lucide-target');
+      expect(json).toContain('lucide-trophy');
+      expect(json).toContain('lucide-crown');
     });
 
     it('renders Level 7 crown finish marker distinctly for Locked, Next Goal, and Unlocked states', () => {
@@ -844,16 +916,32 @@ describe('Milestone Progression & Pro Unlocking Engine', () => {
       };
 
       const lockedJson = renderRoad(100, MILESTONE_TIERS[1], MILESTONE_TIERS[2]);
-      expect(lockedJson).toContain('"LVL ","7"');
-      expect(lockedJson).toContain('LOCKED');
+      expect(lockedJson).toContain('LEVEL 07');
+      expect(lockedJson).not.toContain('"LVL "');
+      expect(lockedJson).not.toContain('"LOCKED"');
+      expect(lockedJson).toContain('"accessibilityLabel":"Locked"');
+      expect(lockedJson).toContain('lucide-lock');
+      // Exactly one "You're here" indicator
+      expect(lockedJson.match(/You're here/g)?.length).toBe(1);
 
       const nextGoalJson = renderRoad(1600, level6, level7);
-      expect(nextGoalJson).toContain('"LVL ","7"');
-      expect(nextGoalJson).toContain('NEXT GOAL');
+      expect(nextGoalJson).toContain('LEVEL 07');
+      expect(nextGoalJson).not.toContain('"LVL "');
+      expect(nextGoalJson).toContain('Next Goal');
+      expect(nextGoalJson.match(/You're here/g)?.length).toBe(1);
 
       const unlockedJson = renderRoad(2250, level7, null);
-      expect(unlockedJson).toContain('"LVL ","7"');
-      expect(unlockedJson).toContain('CURRENT');
+      expect(unlockedJson).toContain('LEVEL 07');
+      expect(unlockedJson).not.toContain('"LVL "');
+      expect(unlockedJson).toContain('Current');
+      expect(unlockedJson.match(/You're here/g)?.length).toBe(1);
+
+      // Start state: Focus Seeker keeps its sapphire identity (#6270F0) as next goal, single You're here
+      const startRoadJson = renderRoad(0, MILESTONE_START, MILESTONE_TIERS[0]);
+      expect(startRoadJson).toContain('#6270F0');
+      expect(startRoadJson).toContain('LEVEL 01');
+      expect(startRoadJson).toContain('START');
+      expect(startRoadJson.match(/You're here/g)?.length).toBe(1);
     });
 
     it('renders MilestoneDetailsScreen for Start, Next Goal, Locked, Recognition-only, Level 7, and invalid IDs', () => {
@@ -878,7 +966,7 @@ describe('Milestone Progression & Pro Unlocking Engine', () => {
 
       // Start trailhead: default themes included, no level number
       const startJson = renderDetails('journey_begins');
-      expect(startJson).toContain('Journey Begins');
+      expect(startJson).toContain('Regius Explorer');
       expect(startJson).toContain('Default Themes Included');
       expect(startJson).toContain('Warm Cream');
       expect(startJson).toContain('Obsidian Night');
@@ -886,28 +974,36 @@ describe('Milestone Progression & Pro Unlocking Engine', () => {
 
       // Level 1: recognition-only rank (no Warm Cream / Obsidian Night, no empty reward sections)
       const level1Json = renderDetails('novice_initiate');
-      expect(level1Json).toContain('Novice Initiate');
+      expect(level1Json).toContain('Focus Seeker');
       expect(level1Json).toContain('NEXT GOAL');
       expect(level1Json).not.toContain('Warm Cream');
       expect(level1Json).not.toContain('Obsidian Night');
       expect(level1Json).not.toContain('Luxury Bespoke Themes');
       expect(level1Json).not.toContain('Earned Rank Privileges');
 
-      // Level 2: future locked rank with real Cyprus Sand theme and no stale privileges
+      // Level 2: future locked rank with real Cyprus Sand theme and visible Star emblem
       const level2Json = renderDetails('focused_vanguard');
-      expect(level2Json).toContain('Focused Vanguard');
+      expect(level2Json).toContain('Rising Star');
+      expect(level2Json).toContain('lucide-star');
       expect(level2Json).toContain('Luxury Bespoke Themes');
       expect(level2Json).toContain('Cyprus Sand');
       expect(level2Json).not.toContain('Haptic Intensity Curves');
       expect(level2Json).not.toContain('Quick Wake Word Presets');
       expect(level2Json).not.toContain('Earned Rank Privileges');
 
-      // Level 7: Regius Ascendant crown & summit seal
+      // Level 6: Regius Champion shows Trophy emblem even when locked
+      const level6Json = renderDetails('imperial_luminary');
+      expect(level6Json).toContain('Regius Champion');
+      expect(level6Json).toContain('lucide-trophy');
+
+      // Level 7: Regius Legend crown & seal (no LVL text in badge face; Level 7 in hero content)
       const level7Json = renderDetails('regius_ascendant');
-      expect(level7Json).toContain('Regius Ascendant');
-      expect(level7Json).toContain('LVL');
+      expect(level7Json).toContain('Regius Legend');
+      expect(level7Json).toContain('Level 7');
+      expect(level7Json).not.toContain('LVL');
+      expect(level7Json).toContain('lucide-crown');
       expect(level7Json).toContain('Earned Rank Privileges');
-      expect(level7Json).toContain('Ascendant Summit Seal');
+      expect(level7Json).toContain('Regius Legend Crown Seal');
 
       // Invalid checkpoint ID: graceful fallback
       const invalidJson = renderDetails('invalid_checkpoint_xyz');
@@ -1069,7 +1165,7 @@ describe('Milestone Progression & Pro Unlocking Engine', () => {
           title: 'Task completed',
           unlockedTier: expect.objectContaining({
             level: 2,
-            title: 'Focused Vanguard',
+            title: 'Rising Star',
           }),
         }),
       );
@@ -1105,7 +1201,8 @@ describe('Milestone Progression & Pro Unlocking Engine', () => {
         const jsonStr = JSON.stringify(overlayTree.toJSON());
         expect(jsonStr).toContain('+22 Coins');
         expect(jsonStr).toContain('Level 1 Unlocked');
-        expect(jsonStr).toContain('Novice Initiate');
+        expect(jsonStr).toContain('Focus Seeker');
+        expect(jsonStr).toContain("You've taken a step toward more intentional days.");
         expect(announceSpy).toHaveBeenCalledTimes(1);
 
         act(() => {
@@ -1209,6 +1306,73 @@ describe('Milestone Progression & Pro Unlocking Engine', () => {
       expect(jsonStr).toContain('Habit checked in');
       expect(jsonStr).toContain('+26 Coins');
       expect(jsonStr).toContain('Habit checked in, plus 26 Coins');
+    });
+
+    it('renders HowToEarnCoinsScreen with COIN_RULES rewards, streak explanation, unlocks, and Explore Your Journey action', () => {
+      const milestoneCtx = require('../src/Context/MilestoneContext');
+      const themeCtx = require('../src/Theme/ThemeContext');
+      const navMock = require('@react-navigation/native');
+
+      const mockGoBack = jest.fn();
+      const mockNavigate = jest.fn();
+      const useNavSpy = jest.spyOn(navMock, 'useNavigation').mockReturnValue({
+        navigate: mockNavigate,
+        goBack: mockGoBack,
+        canGoBack: () => true,
+      });
+      const milestoneSpy = jest.spyOn(milestoneCtx, 'useMilestones').mockReturnValue({
+        totalCoins: 345,
+        currentTier: MilestoneService.getTierByCoins(345),
+        nextTier: MilestoneService.getNextTier(3),
+        tierProgress: 0.15,
+        currentInTier: 45,
+        requiredForTier: 300,
+        completedTasksCount: 10,
+        completedRemindersCount: 5,
+        habitsFollowedCount: 4,
+        isProgressLoaded: true,
+        openMilestoneJourney: jest.fn(),
+        lastPromotedTier: null,
+        clearPromotion: jest.fn(),
+      });
+      const themeSpy = jest.spyOn(themeCtx, 'useTheme').mockReturnValue({
+        isDarkMode: true,
+        Colors: require('../src/Assets/StyleUtilities/Colors').Colors,
+        themeId: 'classic_dark',
+        setTheme: jest.fn(),
+      });
+
+      try {
+        let tree: any;
+        act(() => {
+          tree = ReactTestRenderer.create(<HowToEarnCoinsScreen />);
+        });
+
+        const jsonStr = JSON.stringify(tree.toJSON());
+        expect(jsonStr).toContain('How to Earn Regius Coins');
+        expect(jsonStr).toContain('Small actions. Meaningful rewards.');
+        expect(jsonStr).toContain('Every effort counts.');
+        expect(jsonStr).toContain('345');
+        expect(jsonStr).toContain(`+${COIN_RULES.TASK_COMPLETION}`);
+        expect(jsonStr).toContain(`+${COIN_RULES.REMINDER_COMPLETION}`);
+        expect(jsonStr).toContain(`+${COIN_RULES.HABIT_CHECKIN}`);
+        expect(jsonStr).toContain(`+${COIN_RULES.HABIT_STREAK_BONUS_PER_DAY}`);
+        expect(jsonStr).toContain(`${MAX_HABIT_STREAK_BONUS_COINS}`);
+        expect(jsonStr).toContain('Every small step brings you closer.');
+
+        const exploreBtn = tree.root.findByProps({
+          accessibilityLabel: 'Explore Your Journey, return to milestone roadmap',
+        });
+        act(() => {
+          exploreBtn.props.onPress();
+        });
+        expect(mockGoBack).toHaveBeenCalledTimes(1);
+        expect(mockNavigate).not.toHaveBeenCalled();
+      } finally {
+        useNavSpy.mockRestore();
+        milestoneSpy.mockRestore();
+        themeSpy.mockRestore();
+      }
     });
   });
 });

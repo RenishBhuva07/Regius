@@ -20,6 +20,7 @@ import { ThemeScreen } from '../Screens/Theme';
 import {
   MilestoneRoadmapScreen,
   MilestoneDetailsScreen,
+  HowToEarnCoinsScreen,
 } from '../Screens/Milestones';
 import { SubscriptionScreen } from '../Screens/Subscription';
 import { HabitDetailsScreen, HabitInsightsScreen } from '../Screens/Habits';
@@ -158,6 +159,11 @@ export default function AppNavigator() {
           <Stack.Screen
             name="MilestoneDetailsScreen"
             component={MilestoneDetailsScreen}
+            options={{ animation: 'slide_from_right' }}
+          />
+          <Stack.Screen
+            name="HowToEarnCoinsScreen"
+            component={HowToEarnCoinsScreen}
             options={{ animation: 'slide_from_right' }}
           />
           <Stack.Screen

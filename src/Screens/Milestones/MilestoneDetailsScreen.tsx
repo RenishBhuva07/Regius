@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   Animated,
   Vibration,
+  useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
@@ -16,7 +17,6 @@ import {
   CheckCircle2,
   Crown,
   Compass,
-  Check,
 } from 'lucide-react-native';
 import Toast from 'react-native-toast-message';
 
@@ -33,6 +33,7 @@ import {
 import { Badge } from '../../Common/Badge';
 import CustomButton from '../../Common/CustomButton';
 import { RegiusCoinIcon } from '../../Common/RegiusCoinIcon';
+import { MilestoneEmblem } from '../../Common/MilestoneEmblem';
 import {
   SubScreenHeader,
   SUB_SCREEN_HEADER_HEIGHT,
@@ -43,6 +44,7 @@ import {
   Level7CrownVisualState,
   Level7SummitCrown,
 } from './Components/Level7SummitCrown';
+import { HeaderPatternSvg } from '../Dashboard/Components/HeaderPatternSvg';
 
 export interface MilestoneDetailsScreenRouteParams {
   checkpointId: string;
@@ -50,6 +52,7 @@ export interface MilestoneDetailsScreenRouteParams {
 
 export const MilestoneDetailsScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
+  const { width: screenWidth } = useWindowDimensions();
   const navigation = useNavigation<any>();
   const route =
     useRoute<RouteProp<{ params: MilestoneDetailsScreenRouteParams }, 'params'>>();
@@ -191,7 +194,6 @@ export const MilestoneDetailsScreen: React.FC = () => {
   }
 
   const isStart = checkpoint.level === 0;
-  const isLevel6 = checkpoint.level === 6;
   const isLevel7 = checkpoint.level === MILESTONE_TIERS.length;
   const isCurrent = checkpoint.level === currentTier.level;
   const isUnlocked = currentTier.level >= checkpoint.level;
@@ -233,29 +235,19 @@ export const MilestoneDetailsScreen: React.FC = () => {
 
   let discBg: string;
   let discBorderBottom: string;
-  if (isStart) {
-    discBg = isCurrent
-      ? Colors.VoiceMichaelAccent
-      : isDarkMode
-      ? Colors.RoadAsphaltLight
-      : Colors.SovereignCrestGold;
-    discBorderBottom = isCurrent ? Colors.Amber700 : Colors.SovereignWarmGold;
-  } else if (isLevel7 && isUnlocked) {
-    discBg = Colors.ObsidianGoldAntique;
+  const badgeAccent = checkpoint.accentColor || Colors.AccentYellow;
+  if (isLevel7 && isUnlocked) {
+    discBg = badgeAccent;
     discBorderBottom = Colors.Amber800;
-  } else if (isLevel6 && isUnlocked) {
-    discBg = Colors.VioletDeepAccent;
-    discBorderBottom = Colors.DeepVioletShadow;
-  } else if (isCurrent) {
-    discBg = Colors.VoiceMichaelAccent;
-    discBorderBottom = Colors.Amber700;
-  } else if (isUnlocked) {
-    discBg = checkpoint.accentColor || Colors.ToastSuccessAccent;
+  } else if (isCurrent || isUnlocked) {
+    discBg = badgeAccent;
     discBorderBottom =
-      checkpoint.level === 5 ? Colors.Amber700 : Colors.Emerald800;
+      checkpoint.level === 5
+        ? Colors.Amber700
+        : withAlpha(badgeAccent, 0.68);
   } else {
-    discBg = isDarkMode ? Colors.RoadAsphaltLight : Colors.Slate600;
-    discBorderBottom = Colors.Slate800;
+    discBg = Colors.RoadNodeLockedZigzagDarkBg;
+    discBorderBottom = withAlpha(badgeAccent, isNext ? 0.85 : 0.5);
   }
 
   const renderArtwork = () => {
@@ -267,54 +259,25 @@ export const MilestoneDetailsScreen: React.FC = () => {
           accessibilityElementsHidden
           style={styles.crownArtworkWrap}
         >
-          <Level7SummitCrown state={crownVisualState} isDarkMode={isDarkMode}>
-            <View
-              style={[
-                styles.summitDiscBody,
-                isUnlocked && styles.summitDiscBorder,
-                isNext && !isUnlocked && styles.luminaryDiscBorder,
-                {
-                  backgroundColor: discBg,
-                  borderBottomColor: discBorderBottom,
-                },
-              ]}
-            >
-              <View style={styles.discGlossHighlight} />
-              {isUnlocked ? (
-                <View style={styles.discCenterCol}>
-                  <Crown
-                    size={ResponsivePixels.size20}
-                    color={Colors.PureWhite}
-                    strokeWidth={2.4}
-                  />
-                  <Text style={styles.discCurrentLevelText}>
-                    LVL {checkpoint.level}
-                  </Text>
-                  <View style={styles.floatingRightSignSeal}>
-                    <Check
-                      size={ResponsivePixels.size9}
-                      color={Colors.PureWhite}
-                      strokeWidth={3.5}
-                    />
-                  </View>
-                </View>
-              ) : (
-                <View style={styles.discCenterCol}>
-                  <Lock
-                    size={ResponsivePixels.size17}
-                    color={isNext ? Colors.AccentYellow : Colors.Slate400}
-                    strokeWidth={2.4}
-                  />
-                  <Text
-                    style={[
-                      styles.discLockedText,
-                      isNext && { color: Colors.AccentYellow },
-                    ]}
-                  >
-                    LVL {checkpoint.level}
-                  </Text>
-                </View>
-              )}
+          <Level7SummitCrown state={crownVisualState} isDarkMode={true}>
+            <View style={styles.summitDiscOuterWrap}>
+              <View
+                style={[
+                  styles.summitDiscBody,
+                  isUnlocked && styles.summitDiscBorder,
+                  {
+                    backgroundColor: discBg,
+                    borderBottomColor: discBorderBottom,
+                  },
+                ]}
+              >
+                <View style={styles.discGlossHighlight} />
+                <Crown
+                  size={ResponsivePixels.size24}
+                  color={isUnlocked ? Colors.PureWhite : badgeAccent}
+                  strokeWidth={2.4}
+                />
+              </View>
             </View>
           </Level7SummitCrown>
         </View>
@@ -328,38 +291,37 @@ export const MilestoneDetailsScreen: React.FC = () => {
         accessibilityElementsHidden
         style={styles.medallionWrap}
       >
-        {isCurrent && <View style={styles.currentAuraRing} />}
+        {isCurrent && (
+          <View
+            style={[
+              styles.currentAuraRing,
+              {
+                borderColor: withAlpha(badgeAccent, 0.65),
+                backgroundColor: withAlpha(badgeAccent, 0.16),
+              },
+            ]}
+          />
+        )}
         <View
           style={[
             styles.disc3D,
             {
               backgroundColor: discBg,
               borderBottomColor: discBorderBottom,
+              borderTopColor:
+                isUnlocked || isCurrent
+                  ? withAlpha(Colors.PureWhite, 0.85)
+                  : withAlpha(badgeAccent, 0.55),
             },
           ]}
         >
           <View style={styles.discGlossHighlight} />
-          {isStart ? (
-            <Compass
-              size={ResponsivePixels.size26}
-              color={Colors.PureWhite}
-              strokeWidth={2.4}
-            />
-          ) : isCurrent ? (
-            <Crown
-              size={ResponsivePixels.size24}
-              color={Colors.PureWhite}
-              strokeWidth={2.4}
-            />
-          ) : isUnlocked ? (
-            <Text style={styles.discLevelText}>{checkpoint.level}</Text>
-          ) : (
-            <Lock
-              size={ResponsivePixels.size22}
-              color={isNext ? Colors.AccentYellow : Colors.Slate300}
-              strokeWidth={2.4}
-            />
-          )}
+          <MilestoneEmblem
+            level={checkpoint.level}
+            size={ResponsivePixels.size26}
+            color={isUnlocked || isCurrent ? Colors.PureWhite : badgeAccent}
+            strokeWidth={2.4}
+          />
         </View>
       </View>
     );
@@ -371,7 +333,7 @@ export const MilestoneDetailsScreen: React.FC = () => {
         title={checkpoint.title}
         subtitle={
           isStart
-            ? 'Trailhead • 0 Coins'
+            ? 'Start • 0 Coins'
             : `Level ${checkpoint.level} • ${formatCoins(checkpoint.minCoins)}`
         }
         scrollY={scrollY}
@@ -396,66 +358,47 @@ export const MilestoneDetailsScreen: React.FC = () => {
         onScroll={handleScroll}
         scrollEventThrottle={16}
       >
-        {/* Rank Hero Card */}
-        <View
-          style={[
-            styles.heroCard,
-            {
-              backgroundColor: cardBg,
-              borderColor: isCurrent
-                ? Colors.AccentYellow
-                : isLevel7 && isUnlocked
-                ? Colors.ObsidianGold
-                : isLevel6 && isUnlocked
-                ? Colors.SoftVioletAccent
-                : cardBorder,
-              borderBottomColor: isCurrent
-                ? Colors.HabitBurnishedAmber
-                : isDarkMode
-                ? Colors.DarkSurfaceDeep
-                : Colors.WarmStoneBorder,
-            },
-          ]}
-        >
-          <View
-            style={[
-              styles.topAccentStrip,
-              {
-                backgroundColor: checkpoint.accentColor || Colors.AccentYellow,
-              },
-            ]}
-          />
+        {/* Rank Hero Card (canonical Regius hero-card language) */}
+        <View style={styles.heroShadowWrapper}>
+          <View style={styles.heroCard}>
+            <HeaderPatternSvg width={screenWidth} insetsTop={insets.top} />
 
-          <View style={styles.heroArtworkCenter}>{renderArtwork()}</View>
+            <View style={styles.heroArtworkCenter}>{renderArtwork()}</View>
 
-          <View style={styles.heroBadgeRow}>
-            {!isStart && (
-              <Badge
-                label={`Level ${checkpoint.level}`}
-                variant={checkpoint.badgeVariant}
-                size="sm"
-              />
-            )}
-            <View
-              accessible
-              accessibilityLabel={`Status: ${statusAccessibilityText}`}
-            >
-              <ThreeDStatusBadge
-                state={badgeState}
-                requiredCoins={checkpoint.minCoins}
-              />
+            <View style={styles.heroBadgeRow}>
+              {!isStart && (
+                <Badge
+                  label={`Level ${checkpoint.level}`}
+                  variant={checkpoint.badgeVariant}
+                  size="sm"
+                />
+              )}
+              <View
+                accessible
+                accessibilityLabel={`Status: ${statusAccessibilityText}`}
+              >
+                <ThreeDStatusBadge
+                  state={badgeState}
+                  requiredCoins={checkpoint.minCoins}
+                />
+              </View>
+              {isStart && isCurrent && (
+                <Badge label="Current" variant="yellow" size="sm" />
+              )}
             </View>
-            {isStart && isCurrent && (
-              <Badge label="Current" variant="yellow" size="sm" />
-            )}
-          </View>
 
-          <Text style={[styles.heroTitle, { color: textPrimary }]}>
-            {checkpoint.title}
-          </Text>
-          <Text style={[styles.heroSubtitle, { color: textSecondary }]}>
-            {checkpoint.subtitle}
-          </Text>
+            <Text style={styles.heroTitle}>
+              {checkpoint.title}
+            </Text>
+            <Text style={styles.heroSubtitle}>
+              {checkpoint.subtitle}
+            </Text>
+            {(isStart ? checkpoint.encouragement : isUnlocked && checkpoint.promotionMessage) ? (
+              <Text style={styles.heroPromoNote}>
+                {isStart ? checkpoint.encouragement : checkpoint.promotionMessage}
+              </Text>
+            ) : null}
+          </View>
         </View>
 
         {/* XP Threshold & Progress Section */}
@@ -481,7 +424,7 @@ export const MilestoneDetailsScreen: React.FC = () => {
           <View style={[styles.xpSummaryBox, { backgroundColor: sectionBg, borderColor: cardBorder }]}>
             <View style={styles.xpSummaryCol}>
               <Text style={[styles.xpSummaryLabel, { color: textSecondary }]}>
-                {isStart ? 'Trailhead' : 'Unlock Threshold'}
+                {isStart ? 'Starting Point' : 'Unlock Threshold'}
               </Text>
               <Text style={[styles.xpSummaryValue, { color: textPrimary }]}>
                 {formatCoins(checkpoint.minCoins)}
@@ -494,7 +437,7 @@ export const MilestoneDetailsScreen: React.FC = () => {
               <Text style={[styles.xpSummaryLabel, { color: textSecondary }]}>
                 {isStart
                   ? isCurrent
-                    ? 'First Goal'
+                    ? 'Next Goal'
                     : 'Status'
                   : isUnlocked
                   ? 'Status'
@@ -858,23 +801,25 @@ const styles = StyleSheet.create({
     paddingHorizontal: ResponsivePixels.size16,
     gap: ResponsivePixels.size14,
   },
+  heroShadowWrapper: {
+    borderRadius: ResponsivePixels.size24,
+    shadowColor: Colors.PureBlack,
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.28,
+    shadowRadius: 18,
+    elevation: 8,
+  },
   heroCard: {
     borderRadius: ResponsivePixels.size24,
-    borderWidth: 2,
-    borderBottomWidth: 4,
-    paddingHorizontal: ResponsivePixels.size18,
+    borderWidth: 4,
+    borderColor: withAlpha(Colors.PureWhite, 0.9),
+    backgroundColor: Colors.NeroBlack,
+    paddingHorizontal: ResponsivePixels.size20,
     paddingTop: ResponsivePixels.size24,
-    paddingBottom: ResponsivePixels.size20,
+    paddingBottom: ResponsivePixels.size22,
     alignItems: 'center',
     overflow: 'hidden',
     position: 'relative',
-  },
-  topAccentStrip: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: ResponsivePixels.size5,
   },
   heroArtworkCenter: {
     alignItems: 'center',
@@ -890,11 +835,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     position: 'relative',
   },
+  summitDiscOuterWrap: {
+    width: ResponsivePixels.size58,
+    height: ResponsivePixels.size58,
+    position: 'relative',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   currentAuraRing: {
     position: 'absolute',
-    width: ResponsivePixels.size80,
-    height: ResponsivePixels.size80,
-    borderRadius: ResponsivePixels.size40,
+    width: ResponsivePixels.size82,
+    height: ResponsivePixels.size82,
+    borderRadius: ResponsivePixels.size41,
     borderWidth: 2,
     borderColor: withAlpha(Colors.AccentYellow, 0.55),
     backgroundColor: withAlpha(Colors.AccentYellow, 0.14),
@@ -965,19 +917,6 @@ const styles = StyleSheet.create({
     color: Colors.Slate300,
     marginTop: ResponsivePixels.size1,
   },
-  floatingRightSignSeal: {
-    position: 'absolute',
-    top: -ResponsivePixels.size4,
-    right: -ResponsivePixels.size10,
-    width: ResponsivePixels.size16,
-    height: ResponsivePixels.size16,
-    borderRadius: ResponsivePixels.size8,
-    backgroundColor: Colors.ToastSuccessAccent,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1.5,
-    borderColor: Colors.PureWhite,
-  },
   heroBadgeRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -989,14 +928,24 @@ const styles = StyleSheet.create({
   heroTitle: {
     fontFamily: Fonts.ranade.bold,
     fontSize: ResponsivePixels.size22,
+    color: Colors.PureWhite,
     textAlign: 'center',
-    marginBottom: ResponsivePixels.size4,
+    marginBottom: ResponsivePixels.size6,
   },
   heroSubtitle: {
     fontFamily: Fonts.poppins.regular,
     fontSize: ResponsivePixels.size13,
     lineHeight: ResponsivePixels.size19,
+    color: withAlpha(Colors.PureWhite, 0.78),
     textAlign: 'center',
+  },
+  heroPromoNote: {
+    fontFamily: Fonts.poppins.medium,
+    fontSize: ResponsivePixels.size12,
+    lineHeight: ResponsivePixels.size17,
+    color: Colors.AccentYellow,
+    textAlign: 'center',
+    marginTop: ResponsivePixels.size6,
   },
   sectionCard: {
     borderRadius: ResponsivePixels.size20,
