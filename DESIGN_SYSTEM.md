@@ -968,3 +968,13 @@ All creation modals (`AddTaskModal`, `AddReminderModal`, `AddHabitModal`), dialo
 - **Category Chips & Selectors**: Deep jewel backgrounds (`#2A2416` Works, `#162820` Sport, `#202336` Mindful, `#331F18` Events) with high-contrast active borders and glowing accents.
 - **Platform Pickers**: Native iOS `DateTimePicker` sets `textColor="#FFFFFF"` and `themeVariant="dark"` when `isDarkMode` is true or when `UnifiedSchedulePickerModal` enters Night mode (`diurnalPhase === 'night'`) in `time` mode. In Morning and Evening modes, it adapts to light surface brightness unless global Dark Mode is enabled.
 - **Destructive & Cancel Controls**: Outlined slate buttons (`#252932` fill, `#363944` border) for cancel actions; high-contrast crimson `#EF4444` for delete actions.
+
+---
+
+## 11. Regius Voice & Tone Guidelines (`src/Utils/regiusCopy.ts`)
+
+Regius communicates as a thoughtful personal companion for progress:
+
+- **Tone**: Warm without being overly casual, encouraging without being patronizing, honest about device/offline capabilities, and concise.
+- **Celebration vs. Utility**: Achievements and milestones (`EncouragementService.ts`, `MilestoneSection.tsx`) may use emotionally resonant phrasing; permissions, privacy, errors, storage management, and destructive operations must use straightforward, technically accurate language.
+- **Avoid**: Excessive exclamation marks, artificial praise, guilt-inducing messages, unverified AI/privacy claims, or technical implementation jargon (`Tier 0`) in user-facing UI.
