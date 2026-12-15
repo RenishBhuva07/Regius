@@ -42,6 +42,7 @@ import {
   REMINDERS_STORAGE_KEY,
   ReminderNotificationService,
   ScheduleReminderResult,
+  NotificationPermissionStatus,
 } from '../Services/Reminders/ReminderNotificationService';
 import { COIN_RULES } from '../Services/Milestone/MilestoneService';
 import { emitCoinAward } from '../Services/Milestone/CoinRewardFeedback';
@@ -312,6 +313,7 @@ interface ReminderContextType {
   reminders: Reminder[];
   isRemindersHydrated: boolean;
   hasNotificationPermission: boolean;
+  notificationStatus: NotificationPermissionStatus;
   hasExactAlarmPermission: boolean;
   isPermissionSheetVisible: boolean;
   permissionSheetMode: PermissionSheetMode;
@@ -353,6 +355,7 @@ const ReminderContext = createContext<ReminderContextType>({
   reminders: [],
   isRemindersHydrated: false,
   hasNotificationPermission: false,
+  notificationStatus: 'disabled',
   hasExactAlarmPermission: Platform.OS !== 'android',
   isPermissionSheetVisible: false,
   permissionSheetMode: 'notifications',
@@ -426,6 +429,8 @@ export const ReminderProvider: React.FC<{ children: ReactNode }> = ({
   const [isRemindersHydrated, setIsRemindersHydrated] = useState(false);
   const [hasNotificationPermission, setHasNotificationPermission] =
     useState(false);
+  const [notificationStatus, setNotificationStatus] =
+    useState<NotificationPermissionStatus>('disabled');
   const [hasExactAlarmPermission, setHasExactAlarmPermission] = useState(
     Platform.OS !== 'android',
   );
@@ -565,6 +570,9 @@ export const ReminderProvider: React.FC<{ children: ReactNode }> = ({
         }
 
         setHasNotificationPermission(permState.notificationsGranted);
+        if (permState.notificationStatus) {
+          setNotificationStatus(permState.notificationStatus);
+        }
         setHasExactAlarmPermission(permState.exactAlarmGranted);
 
         let hydrated: Reminder[] = remindersRef.current.map(r =>
@@ -687,6 +695,9 @@ export const ReminderProvider: React.FC<{ children: ReactNode }> = ({
           const permState =
             await ReminderNotificationService.getPermissionState();
           setHasNotificationPermission(permState.notificationsGranted);
+          if (permState.notificationStatus) {
+            setNotificationStatus(permState.notificationStatus);
+          }
           setHasExactAlarmPermission(permState.exactAlarmGranted);
 
           applySchedulePatch(newRem.id, res);
@@ -1436,6 +1447,7 @@ export const ReminderProvider: React.FC<{ children: ReactNode }> = ({
       reminders,
       isRemindersHydrated,
       hasNotificationPermission,
+      notificationStatus,
       hasExactAlarmPermission,
       isPermissionSheetVisible,
       permissionSheetMode,
@@ -1464,6 +1476,7 @@ export const ReminderProvider: React.FC<{ children: ReactNode }> = ({
       reminders,
       isRemindersHydrated,
       hasNotificationPermission,
+      notificationStatus,
       hasExactAlarmPermission,
       isPermissionSheetVisible,
       permissionSheetMode,

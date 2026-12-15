@@ -463,6 +463,11 @@ export const KokoroTTSService = {
     await AudioPlayerService.stop();
   },
 
+  async getCacheEntryCount(): Promise<number> {
+    await loadPersistentCache();
+    return audioCache.size;
+  },
+
   async clearCache(): Promise<void> {
     audioCache.clear();
     isCacheLoadedFromStorage = false;

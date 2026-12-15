@@ -34,9 +34,16 @@ const CHANNEL_DEFAULT = 'regius_reminders';
 const CHANNEL_URGENT = 'regius_reminders_urgent';
 const IOS_CATEGORY_REMINDER = 'REMINDER_ACTIONS';
 
+export type NotificationPermissionStatus =
+  | 'enabled'
+  | 'disabled'
+  | 'provisional'
+  | 'not_configured';
+
 export interface ReminderPermissionState {
   notificationsGranted: boolean;
   exactAlarmGranted: boolean;
+  notificationStatus?: NotificationPermissionStatus;
 }
 
 export interface ScheduleReminderResult {
@@ -152,6 +159,15 @@ class ReminderNotificationServiceImpl {
         settings.authorizationStatus === AuthorizationStatus.AUTHORIZED ||
         settings.authorizationStatus === AuthorizationStatus.PROVISIONAL;
 
+      const notificationStatus: NotificationPermissionStatus =
+        settings.authorizationStatus === AuthorizationStatus.AUTHORIZED
+          ? 'enabled'
+          : settings.authorizationStatus === AuthorizationStatus.PROVISIONAL
+          ? 'provisional'
+          : settings.authorizationStatus === AuthorizationStatus.NOT_DETERMINED
+          ? 'not_configured'
+          : 'disabled';
+
       let exactAlarmGranted = Platform.OS !== 'android';
       if (Platform.OS === 'android') {
         // Notifee exposes exact alarm access via android.alarm on Android 12+
@@ -159,11 +175,12 @@ class ReminderNotificationServiceImpl {
           settings.android?.alarm === AndroidNotificationSetting.ENABLED;
       }
 
-      return { notificationsGranted, exactAlarmGranted };
+      return { notificationsGranted, exactAlarmGranted, notificationStatus };
     } catch {
       return {
         notificationsGranted: false,
         exactAlarmGranted: Platform.OS !== 'android',
+        notificationStatus: 'disabled',
       };
     }
   }

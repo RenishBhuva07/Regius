@@ -16,6 +16,7 @@ import { EditProfileScreen, ProfileScreen } from '../Screens/Profile';
 import { LanguageScreen } from '../Screens/Language';
 import { HelpFaqScreen } from '../Screens/HelpFaq';
 import { PrivacySecurityScreen } from '../Screens/PrivacySecurity';
+import { AboutRegiusScreen } from '../Screens/About';
 import { ThemeScreen } from '../Screens/Theme';
 import {
   MilestoneRoadmapScreen,
@@ -144,6 +145,11 @@ export default function AppNavigator() {
           <Stack.Screen
             name="PrivacySecurityScreen"
             component={PrivacySecurityScreen}
+            options={{ animation: 'slide_from_right' }}
+          />
+          <Stack.Screen
+            name="AboutRegiusScreen"
+            component={AboutRegiusScreen}
             options={{ animation: 'slide_from_right' }}
           />
           <Stack.Screen

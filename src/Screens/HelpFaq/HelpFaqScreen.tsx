@@ -108,7 +108,7 @@ const FAQS: FaqItem[] = [
     question: 'How is my data stored, and are accounts or cloud sync active?',
     answer:
       'All tasks, reminders, habits, and profile details are stored locally on your device. This offline release has no cloud sync, remote accounts, billing, archive export, or server deletion.',
-    tip: 'You can clear cached speech audio anytime in Settings > Privacy & Local Data.',
+    tip: 'You can clear temporary audio anytime in Settings > Storage & Data.',
   },
 ];
 
@@ -187,8 +187,8 @@ export const HelpFaqScreen: React.FC = () => {
 
       {/* Scroll-Reactive Header */}
       <SubScreenHeader
-        title="Help & FAQs"
-        subtitle="Guides & Dedicated Desk"
+        title="Help Center"
+        subtitle="Find answers and helpful tips."
         scrollY={scrollY}
         isScrolled={isScrolled}
         badge={{ label: 'SUPPORT', variant: 'green' }}
