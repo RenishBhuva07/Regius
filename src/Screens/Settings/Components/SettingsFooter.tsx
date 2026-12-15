@@ -7,6 +7,7 @@ import { useAppTheme } from '../../../Theme/useAppTheme';
 import { RecessedText, RecessedTextSegment } from '../../../Common/RecessedText';
 import { useSettingsTheme } from './types';
 import SettingsWatermarkDoodleSvg from './SettingsWatermarkDoodleSvg';
+import { APP_METADATA } from '../../../Utils/appMetadata';
 
 export const SettingsFooter: React.FC = () => {
   const { isDarkMode } = useSettingsTheme();
@@ -94,7 +95,7 @@ export const SettingsFooter: React.FC = () => {
         style={[styles.versionText, { color: subtextColor }]}
         numberOfLines={1}
       >
-        Version 2.4.0 (Build 2408) • Production
+        {`Version ${APP_METADATA.version}`}
       </Text>
     </View>
   );

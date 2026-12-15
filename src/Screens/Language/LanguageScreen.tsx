@@ -21,7 +21,6 @@ import {
   Volume2,
 } from 'lucide-react-native';
 import Toast from 'react-native-toast-message';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { Fonts } from '../../Theme/fonts';
 import { Colors, withAlpha } from '../../Assets/StyleUtilities/Colors';
@@ -37,8 +36,12 @@ import { StickyBottomButton } from '../../Common/StickyBottomButton';
 import { useTheme } from '../../Theme/ThemeContext';
 import { SettingsBackgroundSvg } from '../Settings/Components/SettingsBackgroundSvg';
 import ResponsivePixels from '../../Assets/StyleUtilities/ResponsivePixels';
+import {
+  DEFAULT_LANGUAGE_CODE,
+  loadLanguagePreference,
+  saveLanguagePreference,
+} from '../../Utils/languageStorage';
 
-const APP_LANGUAGE_KEY = '@regius_app_language';
 const HEADER_HEIGHT = SUB_SCREEN_HEADER_HEIGHT;
 
 interface LanguageOption {
@@ -48,6 +51,7 @@ interface LanguageOption {
   flag: string;
   region: 'Americas' | 'Europe' | 'Asia';
   hasNeuralVoice: boolean;
+  isSupported: boolean;
   sampleGreeting: string;
 }
 
@@ -59,6 +63,7 @@ const LANGUAGES: LanguageOption[] = [
     flag: '🇺🇸',
     region: 'Americas',
     hasNeuralVoice: true,
+    isSupported: true,
     sampleGreeting: 'Welcome to Regius. Plan your day in details.',
   },
   {
@@ -68,6 +73,7 @@ const LANGUAGES: LanguageOption[] = [
     flag: '🇬🇧',
     region: 'Europe',
     hasNeuralVoice: true,
+    isSupported: false,
     sampleGreeting: 'Good day. Ready for your mindful schedule.',
   },
   {
@@ -77,6 +83,7 @@ const LANGUAGES: LanguageOption[] = [
     flag: '🇪🇸',
     region: 'Europe',
     hasNeuralVoice: true,
+    isSupported: false,
     sampleGreeting: 'Bienvenido a Regius. Organiza tu día con calma.',
   },
   {
@@ -86,6 +93,7 @@ const LANGUAGES: LanguageOption[] = [
     flag: '🇫🇷',
     region: 'Europe',
     hasNeuralVoice: true,
+    isSupported: false,
     sampleGreeting: 'Bienvenue sur Regius. Planifiez votre journée.',
   },
   {
@@ -95,6 +103,7 @@ const LANGUAGES: LanguageOption[] = [
     flag: '🇩🇪',
     region: 'Europe',
     hasNeuralVoice: false,
+    isSupported: false,
     sampleGreeting: 'Willkommen bei Regius. Gestalten Sie Ihren Tag.',
   },
   {
@@ -104,6 +113,7 @@ const LANGUAGES: LanguageOption[] = [
     flag: '🇯🇵',
     region: 'Asia',
     hasNeuralVoice: true,
+    isSupported: false,
     sampleGreeting: 'Regiusへようこそ。充実した一日を。',
   },
   {
@@ -113,6 +123,7 @@ const LANGUAGES: LanguageOption[] = [
     flag: '🇮🇹',
     region: 'Europe',
     hasNeuralVoice: false,
+    isSupported: false,
     sampleGreeting: 'Benvenuto in Regius. Pianifica la tua giornata.',
   },
   {
@@ -122,6 +133,7 @@ const LANGUAGES: LanguageOption[] = [
     flag: '🇧🇷',
     region: 'Americas',
     hasNeuralVoice: false,
+    isSupported: false,
     sampleGreeting: 'Bem-vindo ao Regius. Organize o seu dia.',
   },
   {
@@ -131,6 +143,7 @@ const LANGUAGES: LanguageOption[] = [
     flag: '🇮🇳',
     region: 'Asia',
     hasNeuralVoice: true,
+    isSupported: false,
     sampleGreeting: 'रेगियस में आपका स्वागत है। अपनी दिनचर्या बनाएं।',
   },
 ];
@@ -153,21 +166,15 @@ export const LanguageScreen: React.FC = () => {
   const { scrollY, isScrolled, handleScroll } = useScrollReactiveHeader();
 
   useEffect(() => {
-    AsyncStorage.getItem(APP_LANGUAGE_KEY)
-      .then(saved => {
-        if (saved) {
-          try {
-            const parsed = JSON.parse(saved);
-            if (parsed.code) setSelectedLanguageCode(parsed.code);
-            if (parsed.autoDetect !== undefined) {
-              setAutoDetect(parsed.autoDetect);
-            }
-          } catch {
-            setSelectedLanguageCode(saved);
-          }
-        }
-      })
-      .catch(() => {});
+    loadLanguagePreference().then(pref => {
+      const supported = LANGUAGES.find(
+        l => l.code === pref.code && l.isSupported,
+      );
+      setSelectedLanguageCode(
+        supported ? supported.code : DEFAULT_LANGUAGE_CODE,
+      );
+      setAutoDetect(pref.autoDetect);
+    });
   }, []);
 
   // Current active language object
@@ -199,6 +206,8 @@ export const LanguageScreen: React.FC = () => {
   }, [searchQuery, activeFilter]);
 
   const handleSelectLanguage = (code: string) => {
+    const target = LANGUAGES.find(l => l.code === code);
+    if (!target?.isSupported) return;
     Vibration.vibrate(20);
     setSelectedLanguageCode(code);
   };
@@ -229,10 +238,7 @@ export const LanguageScreen: React.FC = () => {
     const chosen = LANGUAGES.find(l => l.code === selectedLanguageCode);
 
     try {
-      await AsyncStorage.setItem(
-        APP_LANGUAGE_KEY,
-        JSON.stringify({ code: selectedLanguageCode, autoDetect }),
-      );
+      await saveLanguagePreference({ code: selectedLanguageCode, autoDetect });
       Toast.show({
         type: 'success',
         text1: 'Language Updated',
@@ -462,22 +468,47 @@ export const LanguageScreen: React.FC = () => {
         {/* Languages Section */}
         <View style={styles.sectionHeaderRow}>
           <Text style={[styles.sectionHeading, { color: textSecondary }]}>
-            AVAILABLE REGIONAL DIALECTS ({filteredLanguages.length})
+            SUPPORTED INTERFACE LANGUAGE
           </Text>
         </View>
+        <Text
+          style={[
+            styles.langEnglishName,
+            {
+              color: textSecondary,
+              marginBottom: ResponsivePixels.size10,
+              paddingHorizontal: ResponsivePixels.size2,
+            },
+          ]}
+        >
+          English is the supported interface language in this release.
+        </Text>
 
         <View style={styles.languagesContainer}>
           {filteredLanguages.map(lang => {
             const isSelected = selectedLanguageCode === lang.code;
+            const isSelectable = lang.isSupported;
 
             return (
               <TouchableOpacity
                 key={lang.code}
-                activeOpacity={0.75}
+                activeOpacity={isSelectable ? 0.75 : 1}
+                disabled={!isSelectable}
                 onPress={() => handleSelectLanguage(lang.code)}
+                accessibilityRole="button"
+                accessibilityState={{
+                  selected: isSelected,
+                  disabled: !isSelectable,
+                }}
+                accessibilityLabel={
+                  isSelectable
+                    ? `${lang.nativeName}, ${isSelected ? 'Selected' : 'Available'}`
+                    : `${lang.nativeName}, Coming soon`
+                }
                 style={[
                   styles.languageCard,
                   {
+                    opacity: isSelectable ? 1 : 0.58,
                     backgroundColor: isSelected
                       ? isDarkMode
                         ? Colors.VoiceCardDarkSelectedBg
@@ -522,8 +553,10 @@ export const LanguageScreen: React.FC = () => {
                       >
                         {lang.nativeName}
                       </Text>
-                      {lang.hasNeuralVoice && (
-                        <Badge label="VOICE READY" variant="green" size="sm" />
+                      {lang.isSupported ? (
+                        <Badge label="SUPPORTED" variant="green" size="sm" />
+                      ) : (
+                        <Badge label="COMING SOON" variant="neutral" size="sm" />
                       )}
                     </View>
                     <Text

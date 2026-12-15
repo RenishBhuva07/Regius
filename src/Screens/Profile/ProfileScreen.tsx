@@ -200,20 +200,20 @@ export const ProfileScreen: React.FC = () => {
           onPress={openMilestones}
           style={styles.milestoneStrip}
           accessibilityRole="button"
-          accessibilityLabel={
-            isMaxLevel
-              ? `Royal Summit reached, ${formatCoins(totalCoins)}. Open Milestones roadmap`
-              : `Next goal: ${nextTier.title}, ${formatCoins(
-                  Math.max(0, nextTier.minCoins - totalCoins),
-                )} to go. Open Milestones roadmap`
-          }
-        >
-          <View style={styles.milestoneStripTop}>
-            <Text style={[styles.nextGoalText, { color: textPrimary }]}>
-              {isMaxLevel
-                ? 'Royal Summit reached'
-                : `Next goal: ${nextTier.title}`}
-            </Text>
+            accessibilityLabel={
+              isMaxLevel
+                ? `${currentTier.title} reached, ${formatCoins(totalCoins)}. Open Milestones roadmap`
+                : `Next goal: ${nextTier.title}, ${formatCoins(
+                    Math.max(0, nextTier.minCoins - totalCoins),
+                  )} to go. Open Milestones roadmap`
+            }
+          >
+            <View style={styles.milestoneStripTop}>
+              <Text style={[styles.nextGoalText, { color: textPrimary }]}>
+                {isMaxLevel
+                  ? `${currentTier.title} reached`
+                  : `Next goal: ${nextTier.title}`}
+              </Text>
             <View style={styles.nextGoalRight}>
               <RegiusCoinIcon size={ResponsivePixels.size13} />
               <Text style={[styles.nextGoalMeta, { color: textSecondary }]}>
