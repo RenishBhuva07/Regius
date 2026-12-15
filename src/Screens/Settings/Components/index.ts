@@ -8,6 +8,7 @@ export { default as ProfileCardBackgroundSvg } from './ProfileCardBackgroundSvg'
 export { default as DefaultVoiceSection } from './DefaultVoiceSection';
 export { default as WakeWordSection } from './WakeWordSection';
 export { default as AppearanceSection } from './AppearanceSection';
+export { default as LanguageSection } from './LanguageSection';
 export { default as AiWorkflowSection } from './AiWorkflowSection';
 export { default as StorageSection } from './StorageSection';
 export { default as AccountSupportSection } from './AccountSupportSection';

@@ -1,29 +1,38 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
-  ScrollView,
+  useWindowDimensions,
+  PixelRatio,
 } from 'react-native';
-import {
-  Globe,
-  Lock,
-  Check,
-  Palette,
-  ChevronRight,
-} from 'lucide-react-native';
-import Toast from 'react-native-toast-message';
-import { Typography } from '../../../Theme/Typographys';
+import { Check, Palette, ChevronRight } from 'lucide-react-native';
 import { Fonts } from '../../../Theme/fonts';
 import {
   Colors as StaticColors,
   withAlpha,
 } from '../../../Assets/StyleUtilities/Colors';
 import ResponsivePixels from '../../../Assets/StyleUtilities/ResponsivePixels';
+import { HeaderActionButton } from '../../../Common/HeaderActionButton';
 import { useSettingsTheme } from './types';
-import { useTheme, isLightColor } from '../../../Theme/ThemeContext';
-import { useMilestones } from '../../../Context/MilestoneContext';
+import {
+  useTheme,
+  getThemeColorTokens,
+  getThemeFourSwatches,
+  isLightColor,
+} from '../../../Theme/ThemeContext';
+import { ThemeMotifArtwork } from '../../Theme/Components/ThemeMotifArtwork';
+import { RegiusCopy } from '../../../Utils/regiusCopy';
+
+const THEME_PERSONALITIES: Record<string, string> = {
+  classic_light: 'Soft, warm and timeless.',
+  classic_dark: 'Deep obsidian calm for focused nights.',
+  cyprus_sand: 'Sunlit sand paired with deep cyprus teal.',
+  emerald_velvet: 'Rich forest emerald with crisp mint clarity.',
+  celestial_azure: 'Calm midnight sapphire with soft sky accents.',
+  obsidian_gold: 'Jet-black elegance accented with warm gold.',
+};
 
 export type HapticIntensity = 'subtle' | 'medium' | 'crisp';
 
@@ -38,9 +47,12 @@ interface AppearanceSectionProps {
 }
 
 export const AppearanceSection: React.FC<AppearanceSectionProps> = ({
-  onOpenMilestones,
   onOpenTheme,
 }) => {
+  const { width: windowWidth } = useWindowDimensions();
+  const fontScale = PixelRatio.getFontScale();
+  const isCompactLayout = windowWidth < 360 || fontScale >= 1.25;
+
   const {
     isDarkMode,
     cardBg,
@@ -50,8 +62,26 @@ export const AppearanceSection: React.FC<AppearanceSectionProps> = ({
     borderLight,
     surfaceAlt,
   } = useSettingsTheme();
-  const { activeThemeId, setActiveThemeId, themePresets } = useTheme();
-  const { isThemeUnlocked } = useMilestones();
+  const { activeThemeId, themePresets, isThemeHydrated } = useTheme();
+
+  const activeTheme = useMemo(
+    () => themePresets.find(t => t.id === activeThemeId) || themePresets[0],
+    [activeThemeId, themePresets],
+  );
+
+  const isHydrated = isThemeHydrated !== false;
+  const activeTokens = useMemo(
+    () => getThemeColorTokens(activeTheme.id),
+    [activeTheme.id],
+  );
+  const swatchHexes = useMemo(
+    () => getThemeFourSwatches(activeTheme.id).map(s => s.hex),
+    [activeTheme.id],
+  );
+  const isPreviewCanvasLight = isLightColor(activeTokens.Background);
+  const themeDescription =
+    THEME_PERSONALITIES[activeTheme.id] ||
+    'A calm, crafted atmosphere for your day.';
 
   return (
     <>
@@ -62,13 +92,23 @@ export const AppearanceSection: React.FC<AppearanceSectionProps> = ({
             color={StaticColors.AccentYellow}
             strokeWidth={2.4}
           />
-          <Text style={[styles.sectionTitle, { color: canvasTextPrimary }]}>
-            Appearance & Themes
+          <Text
+            style={[styles.sectionTitle, { color: canvasTextPrimary }]}
+            numberOfLines={2}
+          >
+            {RegiusCopy.appearance.sectionTitle}
           </Text>
         </View>
+
+        <HeaderActionButton
+          label={RegiusCopy.appearance.exploreAction}
+          icon={ChevronRight}
+          iconPosition="right"
+          onPress={() => onOpenTheme?.()}
+          accessibilityLabel={RegiusCopy.appearance.exploreAction}
+        />
       </View>
 
-      {/* 3D Tactile Settings Bento Card */}
       <View
         style={[
           styles.settingsGroupCard,
@@ -95,223 +135,162 @@ export const AppearanceSection: React.FC<AppearanceSectionProps> = ({
           },
         ]}
       >
-        {/* Bespoke Luxury Themes (Unlocked via Milestones) */}
-        <View
+        {/* Applied Theme Summary */}
+        <TouchableOpacity
+          activeOpacity={0.85}
+          onPress={() => onOpenTheme?.()}
+          accessibilityRole="button"
+          accessibilityLabel={`${activeTheme.name}. ${themeDescription} ${RegiusCopy.appearance.inUseLabel}. Tap to explore themes.`}
           style={[
-            styles.themesContainer,
+            styles.summaryCard,
             { backgroundColor: surfaceAlt, borderColor: borderLight },
           ]}
         >
-          <TouchableOpacity
-            activeOpacity={0.7}
-            style={styles.themesHeader}
-            onPress={onOpenTheme}
-            accessibilityRole="button"
-            accessibilityLabel="Open all prestige themes"
-          >
-            <View style={styles.themesHeaderLeft}>
-              <Palette
-                size={ResponsivePixels.size14}
-                color={StaticColors.AccentYellow}
-                strokeWidth={2.2}
-              />
-              <Text
-                style={[styles.themesHeaderTitle, { color: textSecondary }]}
-              >
-                Prestige Themes ({themePresets.length}):
-              </Text>
-            </View>
-            <View style={styles.themesHeaderRight}>
-              <Text style={styles.viewAllThemesText}>View All & Colors</Text>
-              <ChevronRight
-                size={ResponsivePixels.size14}
-                color={StaticColors.AccentYellow}
-                strokeWidth={2.4}
-              />
-            </View>
-          </TouchableOpacity>
-
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={styles.themesScroll}
-            contentContainerStyle={styles.themesScrollContent}
-          >
-            {themePresets.map(theme => {
-              const unlocked = isThemeUnlocked(theme.id);
-              const isSelected = activeThemeId === theme.id;
-              const [cCanvas, cSurface, cAccent, cForeground] = theme.palette;
-              return (
-                <TouchableOpacity
-                  key={theme.id}
-                  activeOpacity={0.85}
-                  style={styles.roundThemeItem}
-                  onPress={() => {
-                    if (unlocked) {
-                      setActiveThemeId(theme.id);
-                      Toast.show({
-                        type: 'info',
-                        text2: `Theme switched to ${theme.name}`,
-                      });
-                    } else {
-                      Toast.show({
-                        type: 'info',
-                        text2: `Unlocks at Tier ${theme.requiredTierLevel}. Complete more tasks, reminders, and habits to unlock.`,
-                      });
-                      onOpenMilestones?.();
-                    }
-                  }}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${theme.name} theme, ${
-                    unlocked
-                      ? isSelected
-                        ? 'Active theme'
-                        : 'Unlocked'
-                      : `Locked, requires Tier ${theme.requiredTierLevel}`
-                  }`}
-                >
-                  <View
-                    style={[
-                      styles.roundThemeCircleWrap,
-                      isSelected && {
-                        borderColor: theme.accent,
-                        shadowColor: theme.accent,
-                        shadowOpacity: 0.35,
-                        elevation: 4,
-                      },
-                    ]}
-                  >
-                    {/* 4-Quadrant Color Disc */}
-                    <View style={styles.quadCircle}>
-                      <View style={styles.quadRow}>
-                        <View
-                          style={[
-                            styles.quadQuarter,
-                            { backgroundColor: cCanvas.hex },
-                          ]}
-                        />
-                        <View
-                          style={[
-                            styles.quadQuarter,
-                            { backgroundColor: cSurface.hex },
-                          ]}
-                        />
-                      </View>
-                      <View style={styles.quadRow}>
-                        <View
-                          style={[
-                            styles.quadQuarter,
-                            { backgroundColor: cAccent.hex },
-                          ]}
-                        />
-                        <View
-                          style={[
-                            styles.quadQuarter,
-                            { backgroundColor: cForeground.hex },
-                          ]}
-                        />
-                      </View>
-                    </View>
-
-                    {/* Unlocked & Selected Check Badge */}
-                    {unlocked ? (
-                      isSelected && (
-                        <View
-                          style={[
-                            styles.roundCheckBadge,
-                            { backgroundColor: theme.accent },
-                          ]}
-                        >
-                          <Check
-                            size={ResponsivePixels.size9}
-                            color={
-                              isLightColor(theme.accent)
-                                ? StaticColors.PureBlack
-                                : StaticColors.PureWhite
-                            }
-                            strokeWidth={3}
-                          />
-                        </View>
-                      )
-                    ) : (
-                      /* Locked Overlay with Lock Icon */
-                      <View style={styles.roundLockedOverlay}>
-                        <Lock
-                          size={ResponsivePixels.size12}
-                          color={StaticColors.PureWhite}
-                          strokeWidth={2.4}
-                        />
-                      </View>
-                    )}
-                  </View>
-
-                  {/* Theme Name */}
-                  <Text
-                    style={[
-                      styles.roundThemeName,
-                      {
-                        color: isSelected ? textPrimary : textSecondary,
-                        fontFamily: isSelected
-                          ? Fonts.poppins.semiBold
-                          : Fonts.poppins.medium,
-                      },
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {theme.name}
-                  </Text>
-
-                  {/* Tier indicator if locked */}
-                  {!unlocked && (
-                    <Text style={styles.roundThemeTierText}>
-                      Tier {theme.requiredTierLevel}
-                    </Text>
-                  )}
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-        </View>
-
-        <View style={[styles.itemDivider, { backgroundColor: borderLight }]} />
-
-        {/* Supported Language (Informational) */}
-        <View
-          style={styles.settingItemRow}
-          accessibilityLabel="App Language: English (Supported)"
-        >
-          <View style={styles.settingItemLeft}>
+          {isHydrated ? (
             <View
               style={[
-                styles.iconSquare,
-                {
-                  backgroundColor: isDarkMode
-                    ? StaticColors.CarbonSlate
-                    : StaticColors.WellnessLightBg,
-                },
+                styles.summaryBody,
+                isCompactLayout && styles.summaryBodyStacked,
               ]}
             >
-              <Globe
-                size={ResponsivePixels.size18}
-                color={StaticColors.LuminousGreen}
-                strokeWidth={2.2}
-              />
+              {/* Leading Decorative Miniature Today's Flow Preview */}
+              <View
+                accessibilityElementsHidden={true}
+                importantForAccessibility="no-hide-descendants"
+                style={[
+                  styles.miniPreviewCanvas,
+                  isCompactLayout && styles.miniPreviewCanvasStacked,
+                  {
+                    backgroundColor: activeTokens.Background,
+                    borderColor: isPreviewCanvasLight
+                      ? withAlpha(StaticColors.PureBlack, 0.1)
+                      : withAlpha(StaticColors.PureWhite, 0.14),
+                  },
+                ]}
+              >
+                <ThemeMotifArtwork
+                  themeId={activeTheme.id}
+                  accentColor={activeTokens.Accent}
+                  canvasColor={activeTokens.Background}
+                />
+
+                <View
+                  style={[
+                    styles.miniFlowSurface,
+                    {
+                      backgroundColor: activeTokens.CardBackground,
+                      borderColor: activeTokens.BorderLight,
+                    },
+                  ]}
+                >
+                  <View style={styles.miniFlowRow}>
+                    <View
+                      style={[
+                        styles.miniFlowDot,
+                        { backgroundColor: activeTokens.Accent },
+                      ]}
+                    />
+                    <View
+                      style={[
+                        styles.miniFlowTitleBar,
+                        {
+                          backgroundColor: withAlpha(
+                            activeTokens.PrimaryText,
+                            0.74,
+                          ),
+                        },
+                      ]}
+                    />
+                    <View
+                      style={[
+                        styles.miniFlowChip,
+                        { backgroundColor: activeTokens.Accent },
+                      ]}
+                    />
+                  </View>
+                  <View
+                    style={[
+                      styles.miniFlowTrack,
+                      {
+                        backgroundColor: withAlpha(
+                          activeTokens.PrimaryText,
+                          0.14,
+                        ),
+                      },
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.miniFlowFill,
+                        { backgroundColor: activeTokens.Accent },
+                      ]}
+                    />
+                  </View>
+                </View>
+              </View>
+
+              {/* Trailing Theme Identity, Active Label, and 4 Swatches */}
+              <View style={styles.identityCol}>
+                <View style={styles.identityHeader}>
+                  <Text
+                    style={[styles.themeName, { color: textPrimary }]}
+                    numberOfLines={2}
+                  >
+                    {activeTheme.name}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.themeDescription,
+                      { color: textSecondary },
+                    ]}
+                    numberOfLines={2}
+                  >
+                    {themeDescription}
+                  </Text>
+                  <View style={styles.activeBadgeRow}>
+                    <Check
+                      size={ResponsivePixels.size13}
+                      color={StaticColors.LuminousGreen}
+                      strokeWidth={2.6}
+                    />
+                    <Text
+                      style={[
+                        styles.activeLabel,
+                        { color: StaticColors.LuminousGreen },
+                      ]}
+                    >
+                      {RegiusCopy.appearance.inUseLabel}
+                    </Text>
+                  </View>
+                </View>
+
+                {/* Decorative 4-Swatch Strip: Canvas, Surface, Accent, Foreground */}
+                <View
+                  accessibilityElementsHidden={true}
+                  importantForAccessibility="no-hide-descendants"
+                  style={styles.swatchStrip}
+                >
+                  {swatchHexes.map((hex, index) => (
+                    <View
+                      key={`${activeTheme.id}-settings-swatch-${index}`}
+                      style={[
+                        styles.swatchPill,
+                        {
+                          backgroundColor: hex,
+                          borderColor: isLightColor(hex)
+                            ? withAlpha(StaticColors.PureBlack, 0.18)
+                            : withAlpha(StaticColors.PureWhite, 0.26),
+                        },
+                      ]}
+                    />
+                  ))}
+                </View>
+              </View>
             </View>
-            <View style={styles.settingItemMeta}>
-              <Text style={[styles.settingItemTitle, { color: textPrimary }]}>
-                App Language
-              </Text>
-              <Text style={[styles.settingItemDesc, { color: textSecondary }]}>
-                English is the supported language in this release
-              </Text>
-            </View>
-          </View>
-          <View style={styles.settingItemRight}>
-            <Text style={[styles.settingValueLabel, { color: textSecondary }]}>
-              English
-            </Text>
-          </View>
-        </View>
+          ) : (
+            <View style={styles.hydratingPlaceholder} />
+          )}
+        </TouchableOpacity>
       </View>
     </>
   );
@@ -320,8 +299,10 @@ export const AppearanceSection: React.FC<AppearanceSectionProps> = ({
 const styles = StyleSheet.create({
   sectionHeaderRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: ResponsivePixels.size8,
     marginBottom: ResponsivePixels.size12,
     marginTop: ResponsivePixels.size4,
   },
@@ -329,214 +310,130 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: ResponsivePixels.size8,
+    flexShrink: 1,
   },
   sectionTitle: {
     fontFamily: Fonts.ranade.bold,
     fontSize: ResponsivePixels.size17,
+    flexShrink: 1,
   },
   settingsGroupCard: {
     borderRadius: ResponsivePixels.size22,
     borderWidth: 1.5,
     borderBottomWidth: 3.5,
-    paddingHorizontal: ResponsivePixels.size16,
-    paddingVertical: ResponsivePixels.size6,
+    paddingHorizontal: ResponsivePixels.size14,
+    paddingVertical: ResponsivePixels.size14,
     marginBottom: ResponsivePixels.size24,
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.1,
     shadowRadius: 14,
     elevation: 4,
   },
-  settingItemRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: ResponsivePixels.size12,
-  },
-  settingItemLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: ResponsivePixels.size12,
-    flex: 1,
-    paddingRight: ResponsivePixels.size10,
-  },
-  iconSquare: {
-    width: ResponsivePixels.size38,
-    height: ResponsivePixels.size38,
-    borderRadius: ResponsivePixels.size12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  settingItemMeta: {
-    flex: 1,
-  },
-  settingItemTitle: {
-    ...Typography.bodyMediumPoppinsSemiBold,
-    fontSize: ResponsivePixels.size14,
-  },
-  settingItemDesc: {
-    ...Typography.bodySmallPoppinsRegular,
-    fontSize: ResponsivePixels.size11,
-    marginTop: ResponsivePixels.size1,
-  },
-  settingItemRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: ResponsivePixels.size6,
-  },
-  settingValueLabel: {
-    ...Typography.bodySmallPoppinsRegular,
-    fontSize: ResponsivePixels.size13,
-  },
-  itemDivider: {
-    height: 1,
-    width: '100%',
-  },
-  intensityContainer: {
-    borderRadius: ResponsivePixels.size14,
+  summaryCard: {
+    borderRadius: ResponsivePixels.size16,
     borderWidth: 1,
-    padding: ResponsivePixels.size10,
-    marginBottom: ResponsivePixels.size10,
-    marginTop: ResponsivePixels.size2,
-  },
-  intensityHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: ResponsivePixels.size6,
-    marginBottom: ResponsivePixels.size8,
-  },
-  intensityHeaderTitle: {
-    fontFamily: Fonts.poppins.medium,
-    fontSize: ResponsivePixels.size11_5,
-  },
-  intensityPillsRow: {
-    flexDirection: 'row',
-    gap: ResponsivePixels.size8,
-  },
-  intensityPill: {
-    flex: 1,
-    paddingVertical: ResponsivePixels.size7,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: ResponsivePixels.size18,
-    borderWidth: 1,
-    borderBottomWidth: 2.2,
-  },
-  intensityPillActive: {
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  intensityPillText: {
-    fontSize: ResponsivePixels.size12,
-    letterSpacing: 0.3,
-  },
-  themesContainer: {
-    borderRadius: ResponsivePixels.size14,
-    borderWidth: 1,
-    padding: ResponsivePixels.size10,
-    marginTop: ResponsivePixels.size10,
-    marginBottom: ResponsivePixels.size4,
     overflow: 'hidden',
   },
-  themesHeader: {
+  summaryBody: {
     flexDirection: 'row',
     alignItems: 'center',
+    padding: ResponsivePixels.size12,
+    gap: ResponsivePixels.size12,
+  },
+  summaryBodyStacked: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
+  },
+  miniPreviewCanvas: {
+    width: ResponsivePixels.size108,
+    height: ResponsivePixels.size68,
+    borderRadius: ResponsivePixels.size12,
+    borderWidth: 1,
+    padding: ResponsivePixels.size8,
+    justifyContent: 'flex-end',
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  miniPreviewCanvasStacked: {
+    width: '100%',
+    height: ResponsivePixels.size76,
+  },
+  miniFlowSurface: {
+    borderRadius: ResponsivePixels.size8,
+    borderWidth: 1,
+    padding: ResponsivePixels.size6,
+    gap: ResponsivePixels.size5,
+  },
+  miniFlowRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: ResponsivePixels.size4,
+  },
+  miniFlowDot: {
+    width: ResponsivePixels.size6,
+    height: ResponsivePixels.size6,
+    borderRadius: ResponsivePixels.size3,
+  },
+  miniFlowTitleBar: {
+    flex: 1,
+    height: ResponsivePixels.size4,
+    borderRadius: ResponsivePixels.size2,
+  },
+  miniFlowChip: {
+    width: ResponsivePixels.size12,
+    height: ResponsivePixels.size4,
+    borderRadius: ResponsivePixels.size2,
+  },
+  miniFlowTrack: {
+    height: ResponsivePixels.size3,
+    borderRadius: ResponsivePixels.size1_5,
+    overflow: 'hidden',
+  },
+  miniFlowFill: {
+    width: '68%',
+    height: '100%',
+    borderRadius: ResponsivePixels.size1_5,
+  },
+  identityCol: {
+    flex: 1,
     justifyContent: 'space-between',
-    marginBottom: ResponsivePixels.size8,
+    gap: ResponsivePixels.size10,
   },
-  themesHeaderLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: ResponsivePixels.size6,
-  },
-  themesHeaderRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  identityHeader: {
     gap: ResponsivePixels.size3,
   },
-  viewAllThemesText: {
-    fontFamily: Fonts.poppins.bold,
-    fontSize: ResponsivePixels.size11,
-    color: StaticColors.AccentYellow,
+  themeName: {
+    fontFamily: Fonts.ranade.bold,
+    fontSize: ResponsivePixels.size16,
+    lineHeight: ResponsivePixels.size21,
   },
-  themesHeaderTitle: {
-    fontFamily: Fonts.poppins.medium,
+  themeDescription: {
+    fontFamily: Fonts.poppins.regular,
+    fontSize: ResponsivePixels.size12,
+    lineHeight: ResponsivePixels.size16,
+  },
+  activeBadgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: ResponsivePixels.size4,
+  },
+  activeLabel: {
+    fontFamily: Fonts.poppins.semiBold,
     fontSize: ResponsivePixels.size11_5,
   },
-  themesScroll: {
-    marginHorizontal: -ResponsivePixels.size10,
-  },
-  themesScrollContent: {
+  swatchStrip: {
     flexDirection: 'row',
-    gap: ResponsivePixels.size8,
-    paddingVertical: ResponsivePixels.size6,
-    paddingHorizontal: ResponsivePixels.size10,
-  },
-  roundThemeItem: {
     alignItems: 'center',
-    width: ResponsivePixels.size66,
+    gap: ResponsivePixels.size6,
   },
-  roundThemeCircleWrap: {
-    width: ResponsivePixels.size52,
-    height: ResponsivePixels.size52,
-    borderRadius: ResponsivePixels.size26,
-    borderWidth: 2,
-    borderColor: StaticColors.Transparent,
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-    shadowOffset: { width: 0, height: 2 },
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  quadCircle: {
-    width: ResponsivePixels.size44,
-    height: ResponsivePixels.size44,
-    borderRadius: ResponsivePixels.size22,
-    overflow: 'hidden',
+  swatchPill: {
+    flex: 1,
+    height: ResponsivePixels.size12,
+    borderRadius: ResponsivePixels.size6,
     borderWidth: 1,
-    borderColor: withAlpha(StaticColors.PureBlack, 0.12),
   },
-  quadRow: {
-    flex: 1,
-    flexDirection: 'row',
-  },
-  quadQuarter: {
-    flex: 1,
-  },
-  roundCheckBadge: {
-    position: 'absolute',
-    bottom: -ResponsivePixels.size1,
-    right: -ResponsivePixels.size1,
-    width: ResponsivePixels.size16,
-    height: ResponsivePixels.size16,
-    borderRadius: ResponsivePixels.size8,
-    borderWidth: 1.5,
-    borderColor: StaticColors.PureWhite,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  roundLockedOverlay: {
-    position: 'absolute',
-    width: ResponsivePixels.size44,
-    height: ResponsivePixels.size44,
-    borderRadius: ResponsivePixels.size22,
-    backgroundColor: withAlpha(StaticColors.PureBlack, 0.5),
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  roundThemeName: {
-    ...Typography.bodySmallPoppinsRegular,
-    fontSize: ResponsivePixels.size10_5,
-    marginTop: ResponsivePixels.size6,
-    textAlign: 'center',
-  },
-  roundThemeTierText: {
-    fontFamily: Fonts.poppins.bold,
-    fontSize: ResponsivePixels.size9,
-    color: StaticColors.MilestoneSlate,
-    marginTop: ResponsivePixels.size1,
+  hydratingPlaceholder: {
+    height: ResponsivePixels.size92,
   },
 });
 

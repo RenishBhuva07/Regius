@@ -28,9 +28,6 @@ export const SettingsHeader: React.FC<SettingsHeaderProps> = ({
   isScrolled = false,
 }) => {
   const {
-    isDarkMode,
-    textPrimary,
-    textSecondary,
     canvasTextPrimary,
     canvasTextSecondary,
     accentDeep,
@@ -103,18 +100,18 @@ export const SettingsHeader: React.FC<SettingsHeaderProps> = ({
         pointerEvents="none"
         style={[
           StyleSheet.absoluteFill,
+          styles.headerPatternOverlay,
           {
             opacity: headerPatternOpacity,
             borderBottomLeftRadius: headerRadius,
             borderBottomRightRadius: headerRadius,
-            overflow: 'hidden',
           },
         ]}
       >
         <HeaderPatternSvg width={screenWidth} insetsTop={insets.top} />
       </Animated.View>
 
-      <View style={[styles.header, { height: SETTINGS_HEADER_HEIGHT }]}>
+      <View style={[styles.header, { minHeight: SETTINGS_HEADER_HEIGHT }]}>
         <View style={styles.leftContainer}>
           {navigation.canGoBack() && (
             <BackButton isScrolled={isScrolled} />
@@ -138,10 +135,9 @@ export const SettingsHeader: React.FC<SettingsHeaderProps> = ({
                   ? styles.headerSubtitleScrolled
                   : { color: canvasTextSecondary },
               ]}
-              numberOfLines={1}
-              ellipsizeMode="tail"
+              numberOfLines={2}
             >
-              Preferences & AI Assistant Configuration
+              Regius Preferences &amp; AI Assistant Configurations
             </Text>
           </View>
         </View>
@@ -162,6 +158,9 @@ const styles = StyleSheet.create({
     shadowColor: Colors.DeepVioletShadow,
     shadowOffset: { width: 0, height: 6 },
     shadowRadius: 7,
+  },
+  headerPatternOverlay: {
+    overflow: 'hidden',
   },
   header: {
     paddingHorizontal: ResponsivePixels.size20,

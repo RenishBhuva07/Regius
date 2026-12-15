@@ -12,6 +12,7 @@ import {
   NativeSyntheticEvent,
   NativeScrollEvent,
   useWindowDimensions,
+  Alert,
 } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import {
@@ -34,6 +35,7 @@ import { VoiceOption, useSettingsTheme } from './types';
 import { KokoroTTSService } from '../../../Services/Kokoro/KokoroTTSService';
 import { VoiceAvatar } from '../VoiceStudio/Components/VoiceAvatar';
 import { getVoiceVisualTheme } from '../VoiceStudio/voiceThemes';
+import { RegiusCopy } from '../../../Utils/regiusCopy';
 
 interface DefaultVoiceSectionProps {
   selectedVoice: VoiceOption;
@@ -200,8 +202,8 @@ export const DefaultVoiceSection: React.FC<DefaultVoiceSectionProps> = ({
   );
 
   const capabilityCopy = onDeviceAvailable
-    ? 'On-device speech ready'
-    : 'Sample previews only · On-device speech unavailable';
+    ? RegiusCopy.voice.capabilityReady
+    : RegiusCopy.voice.capabilityPreviewsOnly;
   const playbackFeedback = isCurrentVoicePreparing
     ? `Preparing ${selectedVoice.name} preview…`
     : isCurrentVoicePlaying
@@ -286,12 +288,12 @@ export const DefaultVoiceSection: React.FC<DefaultVoiceSectionProps> = ({
             style={[styles.sectionTitle, { color: canvasTextPrimary }]}
             numberOfLines={2}
           >
-            Default Voice & Speech
+            {RegiusCopy.voice.sectionTitle}
           </Text>
         </View>
 
         <HeaderActionButton
-          label="Voice Studio"
+          label={RegiusCopy.voice.studioAction}
           icon={ChevronRight}
           iconPosition="right"
           onPress={onOpenVoiceStudio}
@@ -585,17 +587,17 @@ export const DefaultVoiceSection: React.FC<DefaultVoiceSectionProps> = ({
           )}
         </View>
 
-        {/* 4. Auto-Read Responses Toggle */}
+        {/* 4. Spoken Responses Toggle */}
         <View
           style={[styles.voiceTogglesBlock, { borderTopColor: borderLight }]}
         >
           <View style={styles.toggleRow}>
             <View style={styles.toggleMeta}>
               <Text style={[styles.toggleTitle, { color: textPrimary }]}>
-                Auto-Read Responses
+                {RegiusCopy.voice.spokenResponsesTitle}
               </Text>
               <Text style={[styles.toggleDesc, { color: textSecondary }]}>
-                Regius automatically reads back assistant reminders & tasks
+                {RegiusCopy.voice.spokenResponsesDesc}
               </Text>
             </View>
             <Switch
@@ -606,18 +608,32 @@ export const DefaultVoiceSection: React.FC<DefaultVoiceSectionProps> = ({
                 true: themeAccent,
               }}
               thumbColor={StaticColors.PureWhite}
+              accessibilityLabel={RegiusCopy.voice.spokenResponsesTitle}
+              accessibilityState={{ checked: autoSpeakReplies }}
             />
           </View>
         </View>
 
-        {/* 5. Reset Voice Defaults Action */}
+        {/* 5. Restore Voice Defaults Action */}
         {onResetDefaults && (
           <TouchableOpacity
             activeOpacity={0.7}
             style={[styles.insideResetRow, { borderTopColor: borderLight }]}
-            onPress={onResetDefaults}
+            onPress={() => {
+              Alert.alert(
+                RegiusCopy.voice.restoreConfirmTitle,
+                RegiusCopy.voice.restoreConfirmMessage,
+                [
+                  { text: 'Cancel', style: 'cancel' },
+                  {
+                    text: 'Restore',
+                    onPress: () => onResetDefaults(),
+                  },
+                ],
+              );
+            }}
             accessibilityRole="button"
-            accessibilityLabel="Reset voice defaults"
+            accessibilityLabel={RegiusCopy.voice.restoreDefaults}
           >
             <RotateCcw
               size={ResponsivePixels.size12}
@@ -625,7 +641,7 @@ export const DefaultVoiceSection: React.FC<DefaultVoiceSectionProps> = ({
               strokeWidth={2.2}
             />
             <Text style={[styles.insideResetText, { color: themeAccent }]}>
-              Reset Voice Defaults
+              {RegiusCopy.voice.restoreDefaults}
             </Text>
           </TouchableOpacity>
         )}

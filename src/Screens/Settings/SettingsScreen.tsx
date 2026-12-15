@@ -3,6 +3,7 @@ import React, {
   useEffect,
   useRef,
   useCallback,
+  useContext,
 } from 'react';
 import {
   View,
@@ -18,7 +19,6 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import Toast from 'react-native-toast-message';
-import { Colors } from '../../Assets/StyleUtilities/Colors';
 import ResponsivePixels from '../../Assets/StyleUtilities/ResponsivePixels';
 import {
   VoiceSettingsService,
@@ -32,6 +32,7 @@ import type { VoiceOption } from './Components';
 import { useVoiceWakeWord } from '../../Context/VoiceWakeWordContext';
 import { useMilestones } from '../../Context/MilestoneContext';
 import { useReminders } from '../../Context/ReminderContext';
+import { AuthContext } from '../../Context/AuthContext';
 import {
   VOICES,
   useSettingsTheme,
@@ -46,6 +47,7 @@ import {
   SettingsFooter,
   SettingsBackgroundSvg,
   ClearCacheModal,
+  LogoutConfirmModal,
   WakeWordSection,
   MilestoneSection,
 } from './Components';
@@ -53,7 +55,10 @@ import {
 export type { VoiceOption };
 export { VOICES };
 
-import { loadProfileData } from '../../Utils/profileStorage';
+import {
+  loadProfileData,
+} from '../../Utils/profileStorage';
+import { RegiusCopy } from '../../Utils/regiusCopy';
 
 const SettingsScreen: React.FC = () => {
   const { bgMain, isDarkMode, accentDeep } = useSettingsTheme();
@@ -76,6 +81,7 @@ const SettingsScreen: React.FC = () => {
     currentInTier,
     requiredForTier,
     completedTasksCount,
+    completedRemindersCount,
     habitsFollowedCount,
     openMilestoneModal,
     isProgressLoaded,
@@ -94,9 +100,24 @@ const SettingsScreen: React.FC = () => {
   const [autoSpeakReplies, setAutoSpeakReplies] = useState(true);
   const [voiceRemindersEnabled, setVoiceRemindersEnabled] = useState(true);
 
-  const { hasNotificationPermission, openNotificationSettings } = useReminders();
+  const {
+    hasNotificationPermission,
+    notificationStatus,
+    openNotificationSettings,
+  } = useReminders();
+  const { isAuthenticated, logout } = useContext(AuthContext);
 
   const [cacheConfirmVisible, setCacheConfirmVisible] = useState(false);
+  const [cacheEntryCount, setCacheEntryCount] = useState<number | undefined>(
+    undefined,
+  );
+  const [isClearingCache, setIsClearingCache] = useState(false);
+  const isClearingCacheRef = useRef(false);
+  const [speechAvailable, setSpeechAvailable] = useState(true);
+  const [logoutModalVisible, setLogoutModalVisible] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const isLoggingOutRef = useRef(false);
+  const [logoutError, setLogoutError] = useState<string | null>(null);
 
   const [isPlayingPreview, setIsPlayingPreview] = useState(false);
   const [isPreparingPreview, setIsPreparingPreview] = useState(false);
@@ -123,7 +144,17 @@ const SettingsScreen: React.FC = () => {
           setAutoSpeakReplies(saved.autoSpeakReplies);
         if (saved.voiceRemindersEnabled !== undefined)
           setVoiceRemindersEnabled(saved.voiceRemindersEnabled);
+
+        const activeVoiceId =
+          saved.selectedVoiceId || DEFAULT_VOICE_SETTINGS.selectedVoiceId;
+        KokoroTTSService.isOnDeviceVoiceAvailable(activeVoiceId)
+          .then(avail => setSpeechAvailable(avail))
+          .catch(() => setSpeechAvailable(false));
       });
+
+      KokoroTTSService.getCacheEntryCount()
+        .then(count => setCacheEntryCount(count))
+        .catch(() => {});
     }, []),
   );
 
@@ -352,12 +383,26 @@ const SettingsScreen: React.FC = () => {
   };
 
   const handleClearCache = async () => {
-    await KokoroTTSService.clearCache();
-    setCacheConfirmVisible(false);
-    Toast.show({
-      type: 'success',
-      text2: 'Voice cache cleared. Saved preferences kept.',
-    });
+    if (isClearingCacheRef.current) return;
+    isClearingCacheRef.current = true;
+    setIsClearingCache(true);
+    try {
+      await KokoroTTSService.clearCache();
+      setCacheEntryCount(0);
+      setCacheConfirmVisible(false);
+      Toast.show({
+        type: 'success',
+        text2: RegiusCopy.storage.clearSuccess,
+      });
+    } catch {
+      Toast.show({
+        type: 'error',
+        text2: RegiusCopy.settings.unexpectedError,
+      });
+    } finally {
+      isClearingCacheRef.current = false;
+      setIsClearingCache(false);
+    }
   };
 
   return (
@@ -407,8 +452,11 @@ const SettingsScreen: React.FC = () => {
           selectedVoiceName={selectedVoice.name}
           onEditPress={() => navigation.navigate('ProfileScreen')}
           milestoneTier={currentTier}
+          nextTier={nextTier}
           milestoneCoins={totalCoins}
           milestoneProgress={tierProgress}
+          currentInTier={currentInTier}
+          requiredForTier={requiredForTier}
           tasksDoneCount={completedTasksCount}
           habitsFollowedCount={habitsFollowedCount}
           onMilestonePress={openMilestoneModal}
@@ -421,6 +469,9 @@ const SettingsScreen: React.FC = () => {
           tierProgress={tierProgress}
           currentInTier={currentInTier}
           requiredForTier={requiredForTier}
+          completedTasksCount={completedTasksCount}
+          completedRemindersCount={completedRemindersCount}
+          habitsFollowedCount={habitsFollowedCount}
           isLoading={!isProgressLoaded}
           onOpenMilestoneJourney={openMilestoneModal}
         />
@@ -457,22 +508,32 @@ const SettingsScreen: React.FC = () => {
 
         <AiWorkflowSection
           notificationsEnabled={hasNotificationPermission}
+          notificationStatus={notificationStatus}
           onToggleNotifications={() => {
             openNotificationSettings().catch(() => {});
           }}
           voiceRemindersEnabled={voiceRemindersEnabled}
           onToggleVoiceReminders={handleToggleVoiceReminders}
+          speechAvailable={speechAvailable}
         />
 
         <StorageSection
+          cacheEntryCount={cacheEntryCount}
+          isClearing={isClearingCache}
           onClearCachePress={() => setCacheConfirmVisible(true)}
         />
 
         <AccountSupportSection
+          isAuthenticated={isAuthenticated}
+          onSignOutPress={() => {
+            setLogoutError(null);
+            setLogoutModalVisible(true);
+          }}
           onHelpFaqPress={() => navigation.navigate('HelpFaqScreen')}
           onPrivacySecurityPress={() =>
             navigation.navigate('PrivacySecurityScreen')
           }
+          onAboutPress={() => navigation.navigate('AboutRegiusScreen')}
         />
 
         <SettingsFooter />
@@ -480,8 +541,44 @@ const SettingsScreen: React.FC = () => {
 
       <ClearCacheModal
         visible={cacheConfirmVisible}
-        onCancel={() => setCacheConfirmVisible(false)}
+        isClearing={isClearingCache}
+        onCancel={() => {
+          if (!isClearingCacheRef.current) {
+            setCacheConfirmVisible(false);
+          }
+        }}
         onConfirm={handleClearCache}
+      />
+
+      <LogoutConfirmModal
+        visible={logoutModalVisible}
+        isLoggingOut={isLoggingOut}
+        errorMessage={logoutError}
+        onCancel={() => {
+          if (!isLoggingOutRef.current) {
+            setLogoutError(null);
+            setLogoutModalVisible(false);
+          }
+        }}
+        onConfirm={async () => {
+          if (isLoggingOutRef.current) return;
+          isLoggingOutRef.current = true;
+          setIsLoggingOut(true);
+          setLogoutError(null);
+          try {
+            await logout();
+            setLogoutModalVisible(false);
+            navigation.reset({
+              index: 0,
+              routes: [{ name: 'Login' }],
+            });
+          } catch {
+            setLogoutError("Couldn't log out. Please try again.");
+          } finally {
+            isLoggingOutRef.current = false;
+            setIsLoggingOut(false);
+          }
+        }}
       />
     </View>
   );

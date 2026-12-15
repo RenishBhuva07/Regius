@@ -1,24 +1,27 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Modal } from 'react-native';
-import { Trash2 } from 'lucide-react-native';
+import { HardDrive } from 'lucide-react-native';
 import { Typography } from '../../../Theme/Typographys';
 import ResponsivePixels from '../../../Assets/StyleUtilities/ResponsivePixels';
 import Colors, { withAlpha } from '../../../Assets/StyleUtilities/Colors';
 import { useSettingsTheme } from './types';
+import { RegiusCopy } from '../../../Utils/regiusCopy';
 
 interface ClearCacheModalProps {
   visible: boolean;
   cacheSize?: string;
+  isClearing?: boolean;
   onCancel: () => void;
   onConfirm: () => void;
 }
 
 export const ClearCacheModal: React.FC<ClearCacheModalProps> = ({
   visible,
+  isClearing = false,
   onCancel,
   onConfirm,
 }) => {
-  const { cardBg, textPrimary, textSecondary, borderLight } =
+  const { cardBg, textPrimary, textSecondary, borderLight, accent, isDarkMode } =
     useSettingsTheme();
 
   return (
@@ -38,21 +41,29 @@ export const ClearCacheModal: React.FC<ClearCacheModalProps> = ({
           <View
             style={[
               styles.dialogIconWrap,
-              { backgroundColor: Colors.VoiceBellaBg },
+              {
+                backgroundColor: isDarkMode
+                  ? Colors.CarbonSlate
+                  : Colors.MindfulLightBg,
+              },
             ]}
           >
-            <Trash2 size={ResponsivePixels.size24} color={Colors.CrimsonPulse} strokeWidth={2.2} />
+            <HardDrive
+              size={ResponsivePixels.size24}
+              color={accent || Colors.PrimaryBlue}
+              strokeWidth={2.2}
+            />
           </View>
           <Text style={[styles.dialogTitle, { color: textPrimary }]}>
-            Clear Voice Cache?
+            {RegiusCopy.storage.clearModalTitle}
           </Text>
           <Text style={[styles.dialogDesc, { color: textSecondary }]}>
-            This removes locally cached speech audio entries. Your voice
-            preferences, tasks, and reminders will stay safe.
+            {RegiusCopy.storage.clearModalDesc}
           </Text>
           <View style={styles.dialogActions}>
             <TouchableOpacity
               activeOpacity={0.8}
+              disabled={isClearing}
               style={[
                 styles.dialogBtnSecondary,
                 { borderColor: borderLight },
@@ -70,13 +81,16 @@ export const ClearCacheModal: React.FC<ClearCacheModalProps> = ({
             </TouchableOpacity>
             <TouchableOpacity
               activeOpacity={0.85}
+              disabled={isClearing}
               style={[
                 styles.dialogBtnDanger,
-                { backgroundColor: Colors.CrimsonPulse },
+                { backgroundColor: accent || Colors.PrimaryBlue },
               ]}
               onPress={onConfirm}
             >
-              <Text style={styles.dialogBtnDangerText}>Clear Now</Text>
+              <Text style={styles.dialogBtnDangerText}>
+                {isClearing ? 'Clearing…' : RegiusCopy.storage.clearModalConfirm}
+              </Text>
             </TouchableOpacity>
           </View>
         </View>

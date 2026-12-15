@@ -1,5 +1,12 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Modal } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  Modal,
+  ActivityIndicator,
+} from 'react-native';
 import { LogOut } from 'lucide-react-native';
 import { Typography } from '../../../Theme/Typographys';
 import ResponsivePixels from '../../../Assets/StyleUtilities/ResponsivePixels';
@@ -8,16 +15,20 @@ import { useSettingsTheme } from './types';
 
 interface LogoutConfirmModalProps {
   visible: boolean;
+  isLoggingOut?: boolean;
+  errorMessage?: string | null;
   onCancel: () => void;
   onConfirm: () => void;
 }
 
 export const LogoutConfirmModal: React.FC<LogoutConfirmModalProps> = ({
   visible,
+  isLoggingOut = false,
+  errorMessage = null,
   onCancel,
   onConfirm,
 }) => {
-  const { cardBg, textPrimary, textSecondary, borderLight } =
+  const { isDarkMode, cardBg, textPrimary, textSecondary, borderLight } =
     useSettingsTheme();
 
   return (
@@ -25,7 +36,7 @@ export const LogoutConfirmModal: React.FC<LogoutConfirmModalProps> = ({
       visible={visible}
       transparent
       animationType="fade"
-      onRequestClose={onCancel}
+      onRequestClose={isLoggingOut ? undefined : onCancel}
     >
       <View style={styles.dialogBackdrop}>
         <View
@@ -37,26 +48,51 @@ export const LogoutConfirmModal: React.FC<LogoutConfirmModalProps> = ({
           <View
             style={[
               styles.dialogIconWrap,
-              { backgroundColor: Colors.VoiceBellaBg },
+              {
+                backgroundColor: isDarkMode
+                  ? withAlpha(Colors.CrimsonPulse, 0.16)
+                  : Colors.VoiceBellaBg,
+              },
             ]}
           >
-            <LogOut size={ResponsivePixels.size24} color={Colors.CrimsonPulse} strokeWidth={2.2} />
+            <LogOut
+              size={ResponsivePixels.size24}
+              color={Colors.CrimsonPulse}
+              strokeWidth={2.2}
+            />
           </View>
           <Text style={[styles.dialogTitle, { color: textPrimary }]}>
-            Sign Out?
+            Log out?
           </Text>
           <Text style={[styles.dialogDesc, { color: textSecondary }]}>
-            Are you sure you want to sign out of Regius? Your local offline
-            sync will pause until you log back in.
+            Tasks, reminders, habits, and other locally saved data stay on this
+            device.
           </Text>
+
+          {errorMessage ? (
+            <Text
+              style={styles.errorText}
+              accessibilityRole="alert"
+              accessibilityLiveRegion="polite"
+            >
+              {errorMessage}
+            </Text>
+          ) : null}
+
           <View style={styles.dialogActions}>
             <TouchableOpacity
               activeOpacity={0.8}
+              disabled={isLoggingOut}
               style={[
                 styles.dialogBtnSecondary,
-                { borderColor: borderLight },
+                {
+                  borderColor: borderLight,
+                  opacity: isLoggingOut ? 0.6 : 1,
+                },
               ]}
               onPress={onCancel}
+              accessibilityRole="button"
+              accessibilityLabel="Cancel"
             >
               <Text
                 style={[
@@ -69,13 +105,23 @@ export const LogoutConfirmModal: React.FC<LogoutConfirmModalProps> = ({
             </TouchableOpacity>
             <TouchableOpacity
               activeOpacity={0.85}
+              disabled={isLoggingOut}
               style={[
                 styles.dialogBtnDanger,
-                { backgroundColor: Colors.CrimsonPulse },
+                {
+                  backgroundColor: Colors.CrimsonPulse,
+                  opacity: isLoggingOut ? 0.75 : 1,
+                },
               ]}
               onPress={onConfirm}
+              accessibilityRole="button"
+              accessibilityLabel="Log out"
             >
-              <Text style={styles.dialogBtnDangerText}>Sign Out</Text>
+              {isLoggingOut ? (
+                <ActivityIndicator size="small" color={Colors.PureWhite} />
+              ) : (
+                <Text style={styles.dialogBtnDangerText}>Log out</Text>
+              )}
             </TouchableOpacity>
           </View>
         </View>
@@ -117,7 +163,14 @@ const styles = StyleSheet.create({
     fontSize: ResponsivePixels.size13,
     textAlign: 'center',
     lineHeight: ResponsivePixels.size18,
-    marginBottom: ResponsivePixels.size20,
+    marginBottom: ResponsivePixels.size16,
+  },
+  errorText: {
+    ...Typography.bodySmallPoppinsRegular,
+    fontSize: ResponsivePixels.size12,
+    color: Colors.CrimsonPulse,
+    textAlign: 'center',
+    marginBottom: ResponsivePixels.size12,
   },
   dialogActions: {
     flexDirection: 'row',

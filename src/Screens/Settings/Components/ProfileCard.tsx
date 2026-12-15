@@ -1,18 +1,26 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import { Edit3, Award, ChevronRight } from 'lucide-react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  useWindowDimensions,
+} from 'react-native';
+import { ArrowUpRight } from 'lucide-react-native';
 import { Fonts } from '../../../Theme/fonts';
 import Colors, {
   Colors as StaticColors,
   withAlpha,
 } from '../../../Assets/StyleUtilities/Colors';
-import { Badge } from '../../../Common/Badge';
 import { ProfileAvatar } from '../../../Common/ProfileAvatar';
-import { RegiusCoinIcon } from '../../../Common/RegiusCoinIcon';
 import ResponsivePixels from '../../../Assets/StyleUtilities/ResponsivePixels';
 import ProfileCardBackgroundSvg from './ProfileCardBackgroundSvg';
-import { MilestoneTier, formatCoins } from '../../../Services/Milestone/MilestoneService';
+import {
+  MILESTONE_START,
+  MilestoneTier,
+} from '../../../Services/Milestone/MilestoneService';
 import { useSettingsTheme } from './types';
+import { RegiusCopy } from '../../../Utils/regiusCopy';
 
 interface ProfileCardProps {
   name: string;
@@ -23,8 +31,11 @@ interface ProfileCardProps {
   selectedVoiceName: string;
   onEditPress: () => void;
   milestoneTier?: MilestoneTier;
+  nextTier?: MilestoneTier | null;
   milestoneCoins?: number;
   milestoneProgress?: number;
+  currentInTier?: number;
+  requiredForTier?: number;
   tasksDoneCount?: number;
   habitsFollowedCount?: number;
   onMilestonePress?: () => void;
@@ -32,81 +43,98 @@ interface ProfileCardProps {
   onProPress?: () => void;
 }
 
+function resolveProfileMessage(
+  tasksDoneCount: number,
+  milestoneLevel: number,
+  hasCustomName: boolean,
+): string {
+  if (milestoneLevel >= 2 && tasksDoneCount > 0) {
+    return RegiusCopy.profile.recentAchievementGreeting;
+  }
+  if (tasksDoneCount > 0) {
+    return RegiusCopy.profile.progressGreeting;
+  }
+  if (hasCustomName) {
+    return RegiusCopy.profile.returningUserGreeting;
+  }
+  return RegiusCopy.profile.newUserGreeting;
+}
+
 export const ProfileCard: React.FC<ProfileCardProps> = ({
   name,
-  email,
   bio,
-  role: _role,
   photoUri,
   selectedVoiceName,
   onEditPress,
   milestoneTier,
-  milestoneCoins = 0,
-  milestoneProgress = 0,
-  tasksDoneCount = 142,
-  habitsFollowedCount: _habitsFollowedCount = 8,
-  onMilestonePress,
-  isPremium: _isPremium = false,
-  onProPress: _onProPress,
+  tasksDoneCount = 0,
 }) => {
   const { accent } = useSettingsTheme();
+  const { width, fontScale } = useWindowDimensions();
   const themeAccent = accent || StaticColors.LavenderPurple;
+
+  const trimmedName = name?.trim() || '';
+  const hasCustomName =
+    trimmedName.length > 0 && trimmedName !== RegiusCopy.profile.fallbackName;
+  const displayName = trimmedName || RegiusCopy.profile.fallbackName;
+
+  const milestoneLevel = milestoneTier?.level ?? 0;
+  const milestoneTitle = milestoneTier?.title || MILESTONE_START.title;
+  const personalMessage = resolveProfileMessage(
+    tasksDoneCount,
+    milestoneLevel,
+    hasCustomName,
+  );
+
+  const isCompactStats = width < 320 || fontScale >= 1.35;
 
   return (
     <View style={styles.cardShadowWrapper}>
       <View style={styles.card}>
-        {/* Background pattern */}
-        <ProfileCardBackgroundSvg />
+        <View
+          pointerEvents="none"
+          accessible={false}
+          importantForAccessibility="no-hide-descendants"
+          style={StyleSheet.absoluteFill}
+        >
+          <ProfileCardBackgroundSvg />
+        </View>
 
         <View style={styles.cardContent}>
-          {/* Profile info */}
+          {/* Top Profile Identity & View Action */}
           <View style={styles.profileCardTop}>
-            <View style={styles.avatarWrapper}>
-              <View style={styles.avatarRing}>
-                <ProfileAvatar
-                  photoUri={photoUri}
-                  size={ResponsivePixels.size52}
-                />
-              </View>
+            <View style={styles.avatarRing}>
+              <ProfileAvatar
+                photoUri={photoUri}
+                size={ResponsivePixels.size50}
+              />
             </View>
 
             <View style={styles.profileDetails}>
-              <View style={styles.nameRow}>
-                <Text style={styles.profileName} numberOfLines={1}>
-                  {name}
-                </Text>
-              </View>
-              <Text style={styles.profileEmail} numberOfLines={1}>
-                {email}
+              <Text style={styles.profileName} numberOfLines={2}>
+                {displayName}
               </Text>
-              <View style={styles.roleBadgeWrapper}>
-                {milestoneTier && (
-                  <Badge
-                    label={
-                      milestoneTier.level === 0
-                        ? `START • ${milestoneTier.title}`
-                        : `Level ${milestoneTier.level} ${milestoneTier.title}`
-                    }
-                    variant={milestoneTier.badgeVariant}
-                    size="sm"
-                  />
-                )}
-              </View>
+              <Text style={styles.personalMessage}>
+                {personalMessage}
+              </Text>
             </View>
 
             <TouchableOpacity
               activeOpacity={0.8}
-              style={styles.editProfileBtn}
+              style={styles.viewProfileBtn}
               onPress={onEditPress}
               accessibilityRole="button"
-              accessibilityLabel="Edit Profile"
+              accessibilityLabel={RegiusCopy.profile.viewAccessibilityLabel}
+              accessibilityHint={RegiusCopy.profile.viewAccessibilityHint}
             >
-              <Edit3 size={ResponsivePixels.size14} color={Colors.PureWhite} strokeWidth={2.2} />
-              <Text style={styles.editProfileBtnText}>Edit</Text>
+              <ArrowUpRight
+                size={ResponsivePixels.size20}
+                color={Colors.PureWhite}
+                strokeWidth={2.2}
+              />
             </TouchableOpacity>
           </View>
 
-          {/* Role snippet */}
           {bio ? (
             <View style={styles.bioSnippet}>
               <Text style={styles.bioSnippetText} numberOfLines={2}>
@@ -115,93 +143,79 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
             </View>
           ) : null}
 
-          {/* Milestone progress */}
-          {milestoneTier && (
-            <TouchableOpacity
-              activeOpacity={0.85}
-              style={styles.milestoneBanner}
-              onPress={onMilestonePress}
-              accessibilityRole="button"
-              accessibilityLabel={
-                milestoneTier.level === 0
-                  ? `Milestone start, ${milestoneTier.title}, ${formatCoins(milestoneCoins)}. Tap to view rewards.`
-                  : `Milestone level ${milestoneTier.level}, ${milestoneTier.title}, ${formatCoins(milestoneCoins)}. Tap to view rewards.`
-              }
+          <View style={styles.topDivider} />
+
+          {/* Equal-width 3-Column Statistics with shared label baseline */}
+          <View
+            style={[
+              styles.profileMetricsRow,
+              isCompactStats && styles.profileMetricsRowCompact,
+            ]}
+          >
+            <View
+              style={[
+                styles.metricItem,
+                isCompactStats && styles.metricItemCompact,
+              ]}
+              accessible={true}
+              accessibilityLabel={`${RegiusCopy.profile.statTasksCompleted}: ${tasksDoneCount}`}
             >
-              <View style={styles.milestoneTopRow}>
-                <View style={styles.milestoneLeftInfo}>
-                  <Award
-                    size={ResponsivePixels.size15}
-                    color={milestoneTier.accentColor || Colors.AccentYellow}
-                    strokeWidth={2.4}
-                  />
-                  <Text style={styles.milestoneLevelText}>
-                    {milestoneTier.level === 0
-                      ? `START • ${milestoneTier.title}`
-                      : `Level ${milestoneTier.level} • ${milestoneTier.title}`}
-                  </Text>
-                </View>
-                <View style={styles.milestoneXpWrapper}>
-                  <RegiusCoinIcon size={ResponsivePixels.size13} />
-                  <Text style={styles.milestoneXpText}>
-                    {formatCoins(milestoneCoins)}
-                  </Text>
-                  <ChevronRight
-                    size={ResponsivePixels.size13}
-                    color={Colors.BriefingSilverText}
-                    strokeWidth={2}
-                  />
-                </View>
+              <View style={styles.metricValueWrap}>
+                <Text style={styles.metricValue}>{tasksDoneCount}</Text>
               </View>
+              <Text style={styles.metricLabel} numberOfLines={2}>
+                {RegiusCopy.profile.statTasksCompleted}
+              </Text>
+            </View>
 
-              {/* Progress bar */}
-              <View style={styles.milestoneBarTrack}>
-                <View
-                  style={[
-                    styles.milestoneBarFill,
-                    {
-                      width: `${Math.max(
-                        6,
-                        Math.min(100, Math.round(milestoneProgress * 100)),
-                      )}%`,
-                      backgroundColor:
-                        milestoneTier.accentColor || Colors.AccentYellow,
-                    },
-                  ]}
-                />
+            {!isCompactStats && <View style={styles.metricDivider} />}
+
+            <View
+              style={[
+                styles.metricItem,
+                isCompactStats && styles.metricItemCompact,
+              ]}
+              accessible={true}
+              accessibilityLabel={`Current Milestone: ${milestoneTitle}`}
+            >
+              <View style={styles.metricValueWrap}>
+                <Text
+                  style={[styles.metricValueText, { color: Colors.AccentYellow }]}
+                  numberOfLines={2}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.8}
+                >
+                  {milestoneTitle}
+                </Text>
               </View>
-            </TouchableOpacity>
-          )}
+              <Text style={styles.metricLabel} numberOfLines={2}>
+                Current Milestone
+              </Text>
+            </View>
 
-          {/* Metrics row */}
-          <View style={styles.profileMetricsRow}>
-            <View style={styles.metricItem}>
-              <Text style={styles.metricValue}>{tasksDoneCount}</Text>
-              <Text style={styles.metricLabel}>Tasks Done</Text>
-            </View>
-            <View style={styles.metricDivider} />
-            <View style={styles.metricItem}>
-              <Text
-                style={[
-                  styles.metricValue,
-                  milestoneTier && { color: milestoneTier.accentColor },
-                ]}
-              >
-                {milestoneTier ? `Tier ${milestoneTier.level}` : 'Tier 1'}
+            {!isCompactStats && <View style={styles.metricDivider} />}
+
+            <View
+              style={[
+                styles.metricItem,
+                isCompactStats && styles.metricItemCompact,
+              ]}
+              accessible={true}
+              accessibilityLabel={`${RegiusCopy.profile.statYourVoice}: ${selectedVoiceName}`}
+            >
+              <View style={styles.metricValueWrap}>
+                <Text
+                  style={[styles.metricValueText, { color: themeAccent }]}
+                  numberOfLines={2}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.8}
+                >
+                  {selectedVoiceName}
+                </Text>
+              </View>
+              <Text style={styles.metricLabel} numberOfLines={2}>
+                {RegiusCopy.profile.statYourVoice}
               </Text>
-              <Text style={styles.metricLabel}>Milestone Rank</Text>
-            </View>
-            <View style={styles.metricDivider} />
-            <View style={styles.metricItem}>
-              <Text
-                style={[
-                  styles.metricValue,
-                  { color: themeAccent },
-                ]}
-              >
-                {selectedVoiceName}
-              </Text>
-              <Text style={styles.metricLabel}>AI Voice</Text>
             </View>
           </View>
         </View>
@@ -235,10 +249,7 @@ const styles = StyleSheet.create({
   profileCardTop: {
     flexDirection: 'row',
     alignItems: 'center',
-  },
-  avatarWrapper: {
-    position: 'relative',
-    marginRight: ResponsivePixels.size12,
+    gap: ResponsivePixels.size12,
   },
   avatarRing: {
     width: ResponsivePixels.size56,
@@ -250,138 +261,113 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
+    flexShrink: 0,
   },
   profileDetails: {
     flex: 1,
-    marginRight: ResponsivePixels.size8,
     justifyContent: 'center',
-  },
-  nameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: ResponsivePixels.size7,
+    gap: ResponsivePixels.size2,
   },
   profileName: {
     fontFamily: Fonts.ranade.bold,
-    fontSize: ResponsivePixels.size17,
+    fontSize: ResponsivePixels.size18,
     lineHeight: ResponsivePixels.size22,
     color: Colors.PureWhite,
   },
-  profileEmail: {
+  personalMessage: {
     fontFamily: Fonts.poppins.regular,
-    fontSize: ResponsivePixels.size12,
-    color: Colors.BriefingMutedSilver,
-    marginTop: ResponsivePixels.size1,
+    fontSize: ResponsivePixels.size12_5,
+    lineHeight: ResponsivePixels.size17,
+    color: withAlpha(Colors.PureWhite, 0.74),
   },
-  roleBadgeWrapper: {
-    marginTop: ResponsivePixels.size4,
-    alignSelf: 'flex-start',
-  },
-  editProfileBtn: {
-    flexDirection: 'row',
+  viewProfileBtn: {
     alignItems: 'center',
-    gap: ResponsivePixels.size6,
-    paddingHorizontal: ResponsivePixels.size14,
-    paddingVertical: ResponsivePixels.size7,
-    borderRadius: ResponsivePixels.size20,
+    justifyContent: 'center',
+    alignSelf: 'flex-start',
     backgroundColor: withAlpha(Colors.PureWhite, 0.12),
     borderWidth: 1,
     borderColor: withAlpha(Colors.PureWhite, 0.22),
-    alignSelf: 'center',
-  },
-  editProfileBtnText: {
-    fontFamily: Fonts.poppins.semiBold,
-    fontSize: ResponsivePixels.size12_5,
-    color: Colors.PureWhite,
+    width: ResponsivePixels.size44,
+    height: ResponsivePixels.size44,
+    borderRadius: ResponsivePixels.size22,
+    flexShrink: 0,
   },
   bioSnippet: {
     marginTop: ResponsivePixels.size12,
-    paddingHorizontal: ResponsivePixels.size14,
-    paddingVertical: ResponsivePixels.size9,
-    borderRadius: ResponsivePixels.size14,
-    backgroundColor: withAlpha(Colors.PureWhite, 0.07),
+    paddingHorizontal: ResponsivePixels.size12,
+    paddingVertical: ResponsivePixels.size8,
+    borderRadius: ResponsivePixels.size12,
+    backgroundColor: withAlpha(Colors.PureWhite, 0.06),
     borderWidth: 1,
     borderColor: withAlpha(Colors.PureWhite, 0.08),
   },
   bioSnippetText: {
-    fontFamily: Fonts.poppins.medium,
+    fontFamily: Fonts.poppins.regular,
     fontSize: ResponsivePixels.size12,
     lineHeight: ResponsivePixels.size17,
-    color: Colors.BriefingSilverText,
+    color: withAlpha(Colors.PureWhite, 0.78),
   },
-  milestoneBanner: {
-    marginTop: ResponsivePixels.size12,
-    paddingHorizontal: ResponsivePixels.size12,
-    paddingVertical: ResponsivePixels.size10,
-    borderRadius: ResponsivePixels.size14,
-    backgroundColor: withAlpha(Colors.PureWhite, 0.06),
-    borderWidth: 1,
-    borderColor: withAlpha(Colors.PureWhite, 0.1),
-  },
-  milestoneTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: ResponsivePixels.size6,
-  },
-  milestoneLeftInfo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: ResponsivePixels.size6,
-    flex: 1,
-  },
-  milestoneLevelText: {
-    fontFamily: Fonts.poppins.semiBold,
-    fontSize: ResponsivePixels.size11_5,
-    color: Colors.PureWhite,
-  },
-  milestoneXpWrapper: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: ResponsivePixels.size4,
-  },
-  milestoneXpText: {
-    fontFamily: Fonts.poppins.bold,
-    fontSize: ResponsivePixels.size11_5,
-    color: Colors.AccentYellow,
-  },
-  milestoneBarTrack: {
-    height: ResponsivePixels.size5,
-    borderRadius: ResponsivePixels.size2_5,
+  topDivider: {
+    height: 1,
     backgroundColor: withAlpha(Colors.PureWhite, 0.12),
-    overflow: 'hidden',
-  },
-  milestoneBarFill: {
-    height: '100%',
-    borderRadius: ResponsivePixels.size2_5,
+    marginTop: ResponsivePixels.size14,
+    marginBottom: ResponsivePixels.size12,
   },
   profileMetricsRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-around',
-    marginTop: ResponsivePixels.size14,
-    paddingTop: ResponsivePixels.size12,
-    borderTopWidth: 1,
-    borderTopColor: withAlpha(Colors.PureWhite, 0.12),
+    alignItems: 'stretch',
+    justifyContent: 'space-between',
+  },
+  profileMetricsRowCompact: {
+    flexDirection: 'column',
+    gap: ResponsivePixels.size10,
   },
   metricItem: {
-    alignItems: 'center',
     flex: 1,
+    minWidth: 0,
+    alignItems: 'center',
+    justifyContent: 'flex-start',
+    paddingHorizontal: ResponsivePixels.size4,
+    gap: ResponsivePixels.size4,
+  },
+  metricItemCompact: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: ResponsivePixels.size8,
+    paddingVertical: ResponsivePixels.size6,
+    backgroundColor: withAlpha(Colors.PureWhite, 0.04),
+    borderRadius: ResponsivePixels.size12,
+  },
+  metricValueWrap: {
+    minHeight: ResponsivePixels.size30,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   metricValue: {
     fontFamily: Fonts.poppins.bold,
-    fontSize: ResponsivePixels.size16,
+    fontSize: ResponsivePixels.size18,
+    lineHeight: ResponsivePixels.size22,
     color: Colors.PureWhite,
+    textAlign: 'center',
+  },
+  metricValueText: {
+    fontFamily: Fonts.poppins.semiBold,
+    fontSize: ResponsivePixels.size14,
+    lineHeight: ResponsivePixels.size18,
+    textAlign: 'center',
   },
   metricLabel: {
     fontFamily: Fonts.poppins.medium,
     fontSize: ResponsivePixels.size11,
-    color: Colors.MilestoneSlate,
-    marginTop: ResponsivePixels.size2,
+    lineHeight: ResponsivePixels.size15,
+    color: withAlpha(Colors.PureWhite, 0.64),
+    textAlign: 'center',
   },
   metricDivider: {
     width: 1,
-    height: ResponsivePixels.size24,
+    alignSelf: 'stretch',
+    marginVertical: ResponsivePixels.size4,
     backgroundColor: withAlpha(Colors.PureWhite, 0.12),
   },
 });

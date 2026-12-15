@@ -55,6 +55,8 @@ import { SettingsHeader } from '../src/Screens/Settings/Components/SettingsHeade
 import { ProfileCard } from '../src/Screens/Settings/Components/ProfileCard';
 import { StorageSection } from '../src/Screens/Settings/Components/StorageSection';
 import { AppearanceSection } from '../src/Screens/Settings/Components/AppearanceSection';
+import { LanguageSection } from '../src/Screens/Settings/Components/LanguageSection';
+import { LogoutConfirmModal } from '../src/Screens/Settings/Components/LogoutConfirmModal';
 import { DefaultVoiceSection } from '../src/Screens/Settings/Components/DefaultVoiceSection';
 import WakeWordSection from '../src/Screens/Settings/Components/WakeWordSection';
 import { SettingsFooter } from '../src/Screens/Settings/Components/SettingsFooter';
@@ -132,7 +134,7 @@ describe('Settings Redesign & Fixes Suite', () => {
   });
 
   describe('StorageSection', () => {
-    it('renders Clear Voice Cache without cloud sync or hardcoded cache size', async () => {
+    it('renders Clear Temporary Audio without cloud sync or hardcoded cache size', async () => {
       const onClearCacheMock = jest.fn();
       let tree: any;
       await act(async () => {
@@ -142,13 +144,13 @@ describe('Settings Redesign & Fixes Suite', () => {
       });
 
       const str = JSON.stringify(tree.toJSON());
-      expect(str).toContain('Clear Voice Cache');
+      expect(str).toContain('Clear Temporary Audio');
       expect(str).not.toContain('Sync Now');
       expect(str).not.toContain('Cloud Backup');
       expect(str).not.toContain('14.8 MB');
 
       const clearBtn = tree.root.findByProps({
-        accessibilityLabel: 'Clear Voice Cache',
+        accessibilityLabel: 'Clear Temporary Audio',
       });
       act(() => {
         clearBtn.props.onPress();
@@ -158,17 +160,58 @@ describe('Settings Redesign & Fixes Suite', () => {
   });
 
   describe('AppearanceSection', () => {
-    it('renders English as the supported language and hides unwired haptic controls', () => {
+    it('renders Themes header action button and applied theme summary without App Language or Browse themes', () => {
+      const onOpenThemeMock = jest.fn();
       let tree: any;
       act(() => {
-        tree = ReactTestRenderer.create(<AppearanceSection />);
+        tree = ReactTestRenderer.create(
+          <AppearanceSection onOpenTheme={onOpenThemeMock} />,
+        );
       });
 
       const str = JSON.stringify(tree.toJSON());
-      expect(str).toContain('App Language');
-      expect(str).toContain('English');
+      expect(str).toContain('Appearance');
+      expect(str).toContain('Explore Themes');
+      expect(str).toContain('Warm Cream');
+      expect(str).toContain('In Use');
+      expect(str).not.toContain('Browse themes');
+      expect(str).not.toContain('App Language');
+      expect(str).not.toContain('View All & Colors');
       expect(str).not.toContain('Haptic Feedback');
       expect(str).not.toContain('Haptic Intensity');
+
+      const themesBtn = tree.root.findByProps({
+        accessibilityLabel: 'Explore Themes',
+      });
+      act(() => {
+        themesBtn.props.onPress();
+      });
+      expect(onOpenThemeMock).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('LanguageSection', () => {
+    it('renders dedicated Language section with tappable App Language row', () => {
+      const onPressMock = jest.fn();
+      let tree: any;
+      act(() => {
+        tree = ReactTestRenderer.create(
+          <LanguageSection currentLanguage="English" onPress={onPressMock} />,
+        );
+      });
+
+      const str = JSON.stringify(tree.toJSON());
+      expect(str).toContain('Language');
+      expect(str).toContain('App Language');
+      expect(str).toContain('English');
+
+      const rowBtn = tree.root.findByProps({
+        accessibilityLabel: 'App Language, English',
+      });
+      act(() => {
+        rowBtn.props.onPress();
+      });
+      expect(onPressMock).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -208,8 +251,8 @@ describe('Settings Redesign & Fixes Suite', () => {
       expect(str).not.toContain('Speech Speed:');
 
       // Capability copy
-      expect(str).toContain('Sample previews only');
-      expect(str).toContain('On-device speech unavailable');
+      expect(str).toContain('Voice previews are available');
+      expect(str).toContain('Spoken responses are currently unavailable');
       expect(str).not.toContain('Switch Voice Preset:');
 
       // Preview button
@@ -219,7 +262,14 @@ describe('Settings Redesign & Fixes Suite', () => {
       expect(playBtn).toBeTruthy();
     });
 
-    it('triggers inside Reset Voice Defaults button when pressed', () => {
+    it('triggers inside Restore Voice Defaults button when confirmed', () => {
+      const { Alert } = require('react-native');
+      const alertSpy = jest
+        .spyOn(Alert, 'alert')
+        .mockImplementation((_t: any, _m: any, buttons: any) => {
+          const restoreBtn = buttons?.find((b: any) => b.text === 'Restore');
+          restoreBtn?.onPress?.();
+        });
       const onResetMock = jest.fn();
       let tree: any;
       act(() => {
@@ -241,12 +291,14 @@ describe('Settings Redesign & Fixes Suite', () => {
       });
 
       const resetBtn = tree.root.findByProps({
-        accessibilityLabel: 'Reset voice defaults',
+        accessibilityLabel: 'Restore Voice Defaults',
       });
       act(() => {
         resetBtn.props.onPress();
       });
+      expect(alertSpy).toHaveBeenCalledTimes(1);
       expect(onResetMock).toHaveBeenCalledTimes(1);
+      alertSpy.mockRestore();
     });
 
     it('triggers Voice Studio HeaderActionButton navigation when pressed', () => {
@@ -355,7 +407,8 @@ describe('Settings Redesign & Fixes Suite', () => {
       expect(str).toContain('Crafted');
       expect(str).toContain('with AI & Precision');
       expect(str).toContain('Ahmedabad, India');
-      expect(str).toContain('Version 2.4.0 (Build 2408) • Production');
+      expect(str).toContain('Version 1.0');
+      expect(str).not.toContain('Production');
     });
   });
 
@@ -376,10 +429,58 @@ describe('Settings Redesign & Fixes Suite', () => {
       });
 
       const str = JSON.stringify(tree.toJSON());
-      expect(str).toContain('Help & FAQs');
-      expect(str).toContain('Privacy & Local Data');
+      expect(str).toContain('Help Center');
+      expect(str).toContain('Privacy & Your Data');
+      expect(str).toContain('Privacy Policy');
+      expect(str).toContain('Share Feedback');
+      expect(str).not.toContain('Log out');
       expect(str).not.toContain('Subscription & Plans');
       expect(str).not.toContain('Sign Out of Regius');
+    });
+
+    it('renders Sign Out row only when authenticated and triggers confirmation modal', () => {
+      const onSignOutMock = jest.fn();
+      let tree: any;
+      act(() => {
+        tree = ReactTestRenderer.create(
+          <AccountSupportSection
+            isAuthenticated={true}
+            onSignOutPress={onSignOutMock}
+          />,
+        );
+      });
+
+      const str = JSON.stringify(tree.toJSON());
+      expect(str).toContain('Sign Out');
+
+      const logoutBtn = tree.root.findByProps({
+        accessibilityLabel: 'Sign Out',
+      });
+      act(() => {
+        logoutBtn.props.onPress();
+      });
+      expect(onSignOutMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('renders LogoutConfirmModal with local-data reassurance and Cancel/Log out actions', () => {
+      const onCancel = jest.fn();
+      const onConfirm = jest.fn();
+      let tree: any;
+      act(() => {
+        tree = ReactTestRenderer.create(
+          <LogoutConfirmModal
+            visible={true}
+            onCancel={onCancel}
+            onConfirm={onConfirm}
+          />,
+        );
+      });
+
+      const str = JSON.stringify(tree.toJSON());
+      expect(str).toContain('Log out?');
+      expect(str).toContain('locally saved data stay on this device');
+      expect(str).toContain('Cancel');
+      expect(str).toContain('Log out');
     });
   });
 
@@ -401,7 +502,7 @@ describe('Settings Redesign & Fixes Suite', () => {
         tree = ReactTestRenderer.create(<HelpFaqScreen />);
       });
       const str = JSON.stringify(tree.toJSON());
-      expect(str).toContain('Help & FAQs');
+      expect(str).toContain('Help Center');
       expect(str).toContain('How do I use the Sia assistant?');
       expect(str).toContain('Regius Offline Support');
       expect(str).not.toContain('256-bit AES');

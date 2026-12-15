@@ -1,13 +1,22 @@
 import React from 'react';
-import { View, Text, StyleSheet, Switch } from 'react-native';
-import { Zap, Volume2, Mic } from 'lucide-react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  Switch,
+  TouchableOpacity,
+} from 'react-native';
+import { Bell, Volume2, ChevronRight } from 'lucide-react-native';
 import { Typography } from '../../../Theme/Typographys';
+import { Fonts } from '../../../Theme/fonts';
 import {
   Colors as StaticColors,
   withAlpha,
 } from '../../../Assets/StyleUtilities/Colors';
 import ResponsivePixels from '../../../Assets/StyleUtilities/ResponsivePixels';
 import { useSettingsTheme } from './types';
+import { RegiusCopy } from '../../../Utils/regiusCopy';
+import { NotificationPermissionStatus } from '../../../Services/Reminders/ReminderNotificationService';
 
 interface AiWorkflowSectionProps {
   smartCategorization?: boolean;
@@ -15,16 +24,21 @@ interface AiWorkflowSectionProps {
   morningBriefing?: boolean;
   onToggleMorningBriefing?: (val: boolean) => void;
   notificationsEnabled: boolean;
+  notificationStatus?: NotificationPermissionStatus;
   onToggleNotifications: (val: boolean) => void;
+  onOpenSystemNotificationSettings?: () => void;
   voiceRemindersEnabled?: boolean;
   onToggleVoiceReminders?: (val: boolean) => void;
+  speechAvailable?: boolean;
 }
 
 export const AiWorkflowSection: React.FC<AiWorkflowSectionProps> = ({
   notificationsEnabled,
   onToggleNotifications,
+  onOpenSystemNotificationSettings,
   voiceRemindersEnabled = true,
   onToggleVoiceReminders,
+  speechAvailable = true,
 }) => {
   const {
     isDarkMode,
@@ -37,17 +51,21 @@ export const AiWorkflowSection: React.FC<AiWorkflowSectionProps> = ({
     accent,
   } = useSettingsTheme();
 
+  const handleOpenSettings =
+    onOpenSystemNotificationSettings ||
+    (() => onToggleNotifications(!notificationsEnabled));
+
   return (
     <>
       <View style={styles.sectionHeaderRow}>
         <View style={styles.sectionTitleWithIcon}>
-          <Zap
+          <Bell
             size={ResponsivePixels.size18}
             color={StaticColors.AccentGreen}
             strokeWidth={2.4}
           />
           <Text style={[styles.sectionTitle, { color: canvasTextPrimary }]}>
-            Reminders & Notifications
+            {RegiusCopy.notifications.sectionTitle}
           </Text>
         </View>
       </View>
@@ -78,87 +96,134 @@ export const AiWorkflowSection: React.FC<AiWorkflowSectionProps> = ({
           },
         ]}
       >
-        <View style={styles.settingItemRow}>
-          <View style={styles.settingItemLeft}>
-            <View
-              style={[
-                styles.iconSquare,
-                {
-                  backgroundColor: isDarkMode
-                    ? StaticColors.CarbonSlate
-                    : StaticColors.WellnessLightBg,
-                },
-              ]}
+        {/* Notifications Switch Row */}
+        <View style={styles.rowBlock}>
+          <View style={styles.settingItemRow}>
+            <View style={styles.settingItemLeft}>
+              <View
+                style={[
+                  styles.iconSquare,
+                  {
+                    backgroundColor: isDarkMode
+                      ? StaticColors.CarbonSlate
+                      : StaticColors.WellnessLightBg,
+                  },
+                ]}
+              >
+                <Bell
+                  size={ResponsivePixels.size18}
+                  color={
+                    isDarkMode
+                      ? StaticColors.AccentGreen
+                      : StaticColors.GreenGracious
+                  }
+                  strokeWidth={2.2}
+                />
+              </View>
+              <View style={styles.settingItemMeta}>
+                <Text style={[styles.settingItemTitle, { color: textPrimary }]}>
+                  {RegiusCopy.notifications.rowTitle}
+                </Text>
+                <Text
+                  style={[styles.settingItemDesc, { color: textSecondary }]}
+                >
+                  {RegiusCopy.notifications.rowDesc}
+                </Text>
+              </View>
+            </View>
+            <Switch
+              value={notificationsEnabled}
+              onValueChange={onToggleNotifications}
+              trackColor={{
+                false: StaticColors.FogGrey,
+                true: StaticColors.AccentGreen,
+              }}
+              thumbColor={StaticColors.PureWhite}
+              accessibilityLabel={RegiusCopy.notifications.rowTitle}
+              accessibilityState={{ checked: notificationsEnabled }}
+            />
+          </View>
+
+          {!notificationsEnabled && (
+            <TouchableOpacity
+              activeOpacity={0.75}
+              onPress={handleOpenSettings}
+              style={styles.subtleHelperRow}
+              accessibilityRole="button"
+              accessibilityLabel={RegiusCopy.notifications.systemSettingsHint}
             >
-              <Volume2
-                size={ResponsivePixels.size18}
-                color={
-                  isDarkMode
-                    ? StaticColors.AccentGreen
-                    : StaticColors.GreenGracious
-                }
+              <Text
+                style={[
+                  styles.subtleHelperText,
+                  { color: accent || StaticColors.LavenderPurple },
+                ]}
+              >
+                {RegiusCopy.notifications.systemSettingsHint}
+              </Text>
+              <ChevronRight
+                size={ResponsivePixels.size13}
+                color={accent || StaticColors.LavenderPurple}
                 strokeWidth={2.2}
               />
-            </View>
-            <View style={styles.settingItemMeta}>
-              <Text style={[styles.settingItemTitle, { color: textPrimary }]}>
-                Notification Settings
-              </Text>
-              <Text style={[styles.settingItemDesc, { color: textSecondary }]}>
-                Opens Android system settings for alerts and banners
-              </Text>
-            </View>
-          </View>
-          <Switch
-            value={notificationsEnabled}
-            onValueChange={onToggleNotifications}
-            trackColor={{
-              false: StaticColors.FogGrey,
-              true: StaticColors.AccentGreen,
-            }}
-            thumbColor={StaticColors.PureWhite}
-            accessibilityLabel="Open Android system notification settings"
-          />
+            </TouchableOpacity>
+          )}
         </View>
 
         <View style={[styles.itemDivider, { backgroundColor: borderLight }]} />
 
-        <View style={styles.settingItemRow}>
-          <View style={styles.settingItemLeft}>
-            <View
-              style={[
-                styles.iconSquare,
-                {
-                  backgroundColor: isDarkMode
-                    ? StaticColors.CarbonSlate
-                    : StaticColors.WorkLightBg,
-                },
-              ]}
-            >
-              <Mic
-                size={ResponsivePixels.size18}
-                color={StaticColors.AccentYellow}
-                strokeWidth={2.2}
-              />
+        {/* Spoken Reminders Switch Row */}
+        <View style={styles.rowBlock}>
+          <View style={styles.settingItemRow}>
+            <View style={styles.settingItemLeft}>
+              <View
+                style={[
+                  styles.iconSquare,
+                  {
+                    backgroundColor: isDarkMode
+                      ? StaticColors.CarbonSlate
+                      : StaticColors.WorkLightBg,
+                  },
+                ]}
+              >
+                <Volume2
+                  size={ResponsivePixels.size18}
+                  color={StaticColors.AccentYellow}
+                  strokeWidth={2.2}
+                />
+              </View>
+              <View style={styles.settingItemMeta}>
+                <Text style={[styles.settingItemTitle, { color: textPrimary }]}>
+                  {RegiusCopy.notifications.spokenRemindersTitle}
+                </Text>
+                <Text
+                  style={[styles.settingItemDesc, { color: textSecondary }]}
+                >
+                  {RegiusCopy.notifications.spokenRemindersDesc}
+                </Text>
+              </View>
             </View>
-            <View style={styles.settingItemMeta}>
-              <Text style={[styles.settingItemTitle, { color: textPrimary }]}>
-                Voice Reminders
-              </Text>
-              <Text style={[styles.settingItemDesc, { color: textSecondary }]}>
-                Regius speaks reminder alerts aloud with personalized tone
-              </Text>
-            </View>
+            <Switch
+              value={voiceRemindersEnabled}
+              onValueChange={onToggleVoiceReminders}
+              trackColor={{
+                false: StaticColors.FogGrey,
+                true: StaticColors.AccentYellow,
+              }}
+              thumbColor={StaticColors.PureWhite}
+              accessibilityLabel={RegiusCopy.notifications.spokenRemindersTitle}
+              accessibilityState={{ checked: voiceRemindersEnabled }}
+            />
           </View>
-          <Switch
-            value={voiceRemindersEnabled}
-            onValueChange={onToggleVoiceReminders}
-            trackColor={{
-              false: StaticColors.FogGrey,
-              true: StaticColors.AccentYellow,
-            }}
-            thumbColor={StaticColors.PureWhite}
-          />
+
+          {!speechAvailable && (
+            <View style={styles.subtleInfoBlock}>
+              <Text
+                style={[styles.subtleInfoText, { color: textSecondary }]}
+              >
+                {RegiusCopy.notifications.spokenUnavailableInfo}
+              </Text>
+            </View>
+          )}
         </View>
       </View>
     </>
@@ -179,8 +244,8 @@ const styles = StyleSheet.create({
     gap: ResponsivePixels.size8,
   },
   sectionTitle: {
-    ...Typography.h6Bold,
-    fontSize: ResponsivePixels.size16,
+    fontFamily: Fonts.ranade.bold,
+    fontSize: ResponsivePixels.size17,
   },
   settingsGroupCard: {
     borderRadius: ResponsivePixels.size22,
@@ -194,18 +259,22 @@ const styles = StyleSheet.create({
     shadowRadius: 14,
     elevation: 4,
   },
+  rowBlock: {
+    paddingVertical: ResponsivePixels.size2,
+  },
   settingItemRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: ResponsivePixels.size12,
+    minHeight: ResponsivePixels.size48,
+    gap: ResponsivePixels.size8,
   },
   settingItemLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: ResponsivePixels.size12,
     flex: 1,
-    paddingRight: ResponsivePixels.size10,
+    gap: ResponsivePixels.size12,
   },
   iconSquare: {
     width: ResponsivePixels.size38,
@@ -223,12 +292,33 @@ const styles = StyleSheet.create({
   },
   settingItemDesc: {
     ...Typography.bodySmallPoppinsRegular,
-    fontSize: ResponsivePixels.size11,
-    marginTop: ResponsivePixels.size1,
+    fontSize: ResponsivePixels.size12,
+    marginTop: ResponsivePixels.size2,
+  },
+  subtleHelperRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: ResponsivePixels.size4,
+    paddingLeft: ResponsivePixels.size50,
+    paddingBottom: ResponsivePixels.size10,
+    minHeight: ResponsivePixels.size32,
+  },
+  subtleHelperText: {
+    fontFamily: Fonts.poppins.medium,
+    fontSize: ResponsivePixels.size11_5,
+  },
+  subtleInfoBlock: {
+    paddingLeft: ResponsivePixels.size50,
+    paddingBottom: ResponsivePixels.size10,
+  },
+  subtleInfoText: {
+    fontFamily: Fonts.poppins.regular,
+    fontSize: ResponsivePixels.size11_5,
+    opacity: 0.85,
   },
   itemDivider: {
     height: 1,
-    width: '100%',
+    marginLeft: ResponsivePixels.size50,
   },
 });
 

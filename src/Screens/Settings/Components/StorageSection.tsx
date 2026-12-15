@@ -7,7 +7,7 @@ import {
 } from 'react-native';
 import {
   Database,
-  Trash2,
+  HardDrive,
   ChevronRight,
 } from 'lucide-react-native';
 import { Typography } from '../../../Theme/Typographys';
@@ -18,16 +18,21 @@ import {
   withAlpha,
 } from '../../../Assets/StyleUtilities/Colors';
 import { useSettingsTheme } from './types';
+import { RegiusCopy } from '../../../Utils/regiusCopy';
 
 interface StorageSectionProps {
   cloudSync?: boolean;
   onToggleCloudSync?: (val: boolean) => void;
   cacheSize?: string;
+  cacheEntryCount?: number;
+  isClearing?: boolean;
   onClearCachePress: () => void;
   onSyncNow?: () => Promise<void> | void;
 }
 
 export const StorageSection: React.FC<StorageSectionProps> = ({
+  cacheEntryCount,
+  isClearing = false,
   onClearCachePress,
 }) => {
   const {
@@ -37,7 +42,12 @@ export const StorageSection: React.FC<StorageSectionProps> = ({
     textPrimary,
     textSecondary,
     canvasTextPrimary,
+    accent,
   } = useSettingsTheme();
+
+  const hasEntries =
+    typeof cacheEntryCount === 'number' ? cacheEntryCount > 0 : true;
+  const isDisabled = isClearing || cacheEntryCount === 0;
 
   return (
     <>
@@ -49,12 +59,11 @@ export const StorageSection: React.FC<StorageSectionProps> = ({
             strokeWidth={2.4}
           />
           <Text style={[styles.sectionTitle, { color: canvasTextPrimary }]}>
-            Local Storage & Cache
+            {RegiusCopy.storage.sectionTitle}
           </Text>
         </View>
       </View>
 
-      {/* 3D Tactile Settings Bento Card */}
       <View
         style={[
           styles.settingsGroupCard,
@@ -81,13 +90,18 @@ export const StorageSection: React.FC<StorageSectionProps> = ({
           },
         ]}
       >
-        {/* Clear Voice Cache Row */}
         <TouchableOpacity
           activeOpacity={0.7}
-          style={styles.settingItemRow}
+          disabled={isDisabled}
+          style={[styles.settingItemRow, isDisabled && styles.rowDisabled]}
           onPress={onClearCachePress}
           accessibilityRole="button"
-          accessibilityLabel="Clear Voice Cache"
+          accessibilityLabel={
+            hasEntries
+              ? RegiusCopy.storage.clearAudioTitle
+              : `${RegiusCopy.storage.clearAudioTitle}, ${RegiusCopy.storage.emptyState}`
+          }
+          accessibilityState={{ disabled: isDisabled, busy: isClearing }}
         >
           <View style={styles.settingItemLeft}>
             <View
@@ -96,28 +110,36 @@ export const StorageSection: React.FC<StorageSectionProps> = ({
                 {
                   backgroundColor: isDarkMode
                     ? StaticColors.CarbonSlate
-                    : StaticColors.VoiceBellaBg,
+                    : StaticColors.MindfulLightBg,
                 },
               ]}
             >
-              <Trash2
+              <HardDrive
                 size={ResponsivePixels.size18}
-                color={StaticColors.CrimsonPulse}
+                color={accent || StaticColors.PrimaryBlue}
                 strokeWidth={2.2}
               />
             </View>
             <View style={styles.settingItemMeta}>
               <Text style={[styles.settingItemTitle, { color: textPrimary }]}>
-                Clear Voice Cache
+                {RegiusCopy.storage.clearAudioTitle}
               </Text>
               <Text style={[styles.settingItemDesc, { color: textSecondary }]}>
-                Remove cached speech audio without resetting voice preferences
+                {hasEntries
+                  ? RegiusCopy.storage.clearAudioDesc
+                  : RegiusCopy.storage.emptyState}
               </Text>
             </View>
           </View>
-          <View style={styles.settingItemRight}>
-            <ChevronRight size={ResponsivePixels.size16} color={textSecondary} strokeWidth={2} />
-          </View>
+          {hasEntries && (
+            <View style={styles.settingItemRight}>
+              <ChevronRight
+                size={ResponsivePixels.size16}
+                color={textSecondary}
+                strokeWidth={2}
+              />
+            </View>
+          )}
         </TouchableOpacity>
       </View>
     </>
@@ -158,13 +180,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: ResponsivePixels.size12,
+    minHeight: ResponsivePixels.size48,
+  },
+  rowDisabled: {
+    opacity: 0.65,
   },
   settingItemLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: ResponsivePixels.size12,
     flex: 1,
-    paddingRight: ResponsivePixels.size10,
+    gap: ResponsivePixels.size12,
   },
   iconSquare: {
     width: ResponsivePixels.size38,
@@ -182,81 +207,13 @@ const styles = StyleSheet.create({
   },
   settingItemDesc: {
     ...Typography.bodySmallPoppinsRegular,
-    fontSize: ResponsivePixels.size11,
-    marginTop: ResponsivePixels.size1,
-  },
-  syncPillContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: ResponsivePixels.size12,
-    paddingVertical: ResponsivePixels.size8,
-    borderRadius: ResponsivePixels.size14,
-    borderWidth: 1,
-    marginBottom: ResponsivePixels.size8,
+    fontSize: ResponsivePixels.size12,
     marginTop: ResponsivePixels.size2,
-  },
-  lastSyncedInfo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: ResponsivePixels.size6,
-  },
-  lastSyncedPillText: {
-    fontFamily: Fonts.poppins.medium,
-    fontSize: ResponsivePixels.size11_5,
-  },
-  syncNowBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: ResponsivePixels.size5,
-    backgroundColor: StaticColors.PrimaryBlue,
-    borderColor: StaticColors.PureWhite,
-    borderWidth: 1,
-    borderBottomWidth: 2.2,
-    borderBottomColor: StaticColors.PrimaryBlueBevel,
-    paddingHorizontal: ResponsivePixels.size12,
-    paddingVertical: ResponsivePixels.size5_5,
-    borderRadius: ResponsivePixels.size16,
-    shadowColor: StaticColors.PrimaryBlue,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 3.5,
-    elevation: 3,
-  },
-  syncNowBtnDisabled: {
-    opacity: 0.55,
-  },
-  syncNowBtnText: {
-    fontFamily: Fonts.poppins.semiBold,
-    fontSize: ResponsivePixels.size11,
-    color: StaticColors.PureWhite,
-    letterSpacing: 0.2,
   },
   settingItemRight: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: ResponsivePixels.size8,
-  },
-  cachePill: {
-    paddingHorizontal: ResponsivePixels.size10,
-    paddingVertical: ResponsivePixels.size3_5,
-    borderRadius: ResponsivePixels.size14,
-    borderWidth: 1,
-    borderBottomWidth: 2,
-    shadowColor: StaticColors.PureBlack,
-    shadowOffset: { width: 0, height: 1.5 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2.5,
-    elevation: 2,
-  },
-  cachePillText: {
-    fontFamily: Fonts.poppins.semiBold,
-    fontSize: ResponsivePixels.size11,
-    color: StaticColors.CrimsonPulse,
-  },
-  itemDivider: {
-    height: 1,
-    width: '100%',
   },
 });
 

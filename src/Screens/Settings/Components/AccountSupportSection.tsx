@@ -1,30 +1,45 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Linking } from 'react-native';
 import {
   Shield,
   HelpCircle,
   ChevronRight,
+  LogOut,
+  FileText,
+  MessageSquare,
+  Info,
 } from 'lucide-react-native';
 import Toast from 'react-native-toast-message';
 import { Typography } from '../../../Theme/Typographys';
+import { Fonts } from '../../../Theme/fonts';
 import {
   Colors as StaticColors,
   withAlpha,
 } from '../../../Assets/StyleUtilities/Colors';
 import ResponsivePixels from '../../../Assets/StyleUtilities/ResponsivePixels';
 import { useSettingsTheme } from './types';
+import { RegiusCopy } from '../../../Utils/regiusCopy';
+
+const PRIVACY_POLICY_URL = 'https://www.renishpatel.in/regius/privacy';
+const FEEDBACK_MAILTO_URL =
+  'mailto:code.renish@gmail.com?subject=Regius%20Feedback';
 
 interface AccountSupportSectionProps {
+  isAuthenticated?: boolean;
   profileEmail?: string;
   onSignOutPress?: () => void;
   onHelpFaqPress?: () => void;
   onPrivacySecurityPress?: () => void;
+  onAboutPress?: () => void;
   onSubscriptionPress?: () => void;
 }
 
 export const AccountSupportSection: React.FC<AccountSupportSectionProps> = ({
+  isAuthenticated = false,
+  onSignOutPress,
   onHelpFaqPress,
   onPrivacySecurityPress,
+  onAboutPress,
 }) => {
   const {
     isDarkMode,
@@ -38,6 +53,26 @@ export const AccountSupportSection: React.FC<AccountSupportSectionProps> = ({
   } = useSettingsTheme();
   const themeAccent = accent || StaticColors.LavenderPurple;
 
+  const handleOpenPrivacyPolicy = () => {
+    Linking.openURL(PRIVACY_POLICY_URL).catch(() => {
+      Toast.show({
+        type: 'info',
+        text1: RegiusCopy.helpPrivacy.privacyPolicyTitle,
+        text2: PRIVACY_POLICY_URL,
+      });
+    });
+  };
+
+  const handleShareFeedback = () => {
+    Linking.openURL(FEEDBACK_MAILTO_URL).catch(() => {
+      Toast.show({
+        type: 'info',
+        text1: RegiusCopy.helpPrivacy.shareFeedbackTitle,
+        text2: 'Email code.renish@gmail.com',
+      });
+    });
+  };
+
   return (
     <>
       <View style={styles.sectionHeaderRow}>
@@ -48,7 +83,7 @@ export const AccountSupportSection: React.FC<AccountSupportSectionProps> = ({
             strokeWidth={2.4}
           />
           <Text style={[styles.sectionTitle, { color: canvasTextPrimary }]}>
-            Support & Account
+            {RegiusCopy.helpPrivacy.sectionTitle}
           </Text>
         </View>
       </View>
@@ -79,16 +114,19 @@ export const AccountSupportSection: React.FC<AccountSupportSectionProps> = ({
           },
         ]}
       >
+        {/* Help Center */}
         <TouchableOpacity
           activeOpacity={0.7}
           style={styles.settingItemRow}
+          accessibilityRole="button"
+          accessibilityLabel={RegiusCopy.helpPrivacy.helpCenterTitle}
           onPress={() => {
             if (onHelpFaqPress) {
               onHelpFaqPress();
             } else {
               Toast.show({
                 type: 'info',
-                text2: 'Regius Help Center & Documentation',
+                text2: RegiusCopy.helpPrivacy.helpCenterTitle,
               });
             }
           }}
@@ -112,28 +150,35 @@ export const AccountSupportSection: React.FC<AccountSupportSectionProps> = ({
             </View>
             <View style={styles.settingItemMeta}>
               <Text style={[styles.settingItemTitle, { color: textPrimary }]}>
-                Help & FAQs
+                {RegiusCopy.helpPrivacy.helpCenterTitle}
               </Text>
               <Text style={[styles.settingItemDesc, { color: textSecondary }]}>
-                Guides, tutorials & keyboard shortcuts
+                {RegiusCopy.helpPrivacy.helpCenterDesc}
               </Text>
             </View>
           </View>
-          <ChevronRight size={ResponsivePixels.size16} color={textSecondary} strokeWidth={2} />
+          <ChevronRight
+            size={ResponsivePixels.size16}
+            color={textSecondary}
+            strokeWidth={2}
+          />
         </TouchableOpacity>
 
         <View style={[styles.itemDivider, { backgroundColor: borderLight }]} />
 
+        {/* Privacy & Your Data */}
         <TouchableOpacity
           activeOpacity={0.7}
           style={styles.settingItemRow}
+          accessibilityRole="button"
+          accessibilityLabel={RegiusCopy.helpPrivacy.privacyTitle}
           onPress={() => {
             if (onPrivacySecurityPress) {
               onPrivacySecurityPress();
             } else {
               Toast.show({
                 type: 'info',
-                text2: 'Regius Privacy Policy & Terms of Service',
+                text2: RegiusCopy.helpPrivacy.privacyTitle,
               });
             }
           }}
@@ -157,15 +202,210 @@ export const AccountSupportSection: React.FC<AccountSupportSectionProps> = ({
             </View>
             <View style={styles.settingItemMeta}>
               <Text style={[styles.settingItemTitle, { color: textPrimary }]}>
-                Privacy & Local Data
+                {RegiusCopy.helpPrivacy.privacyTitle}
               </Text>
               <Text style={[styles.settingItemDesc, { color: textSecondary }]}>
-                Local device storage & on-device speech details
+                {RegiusCopy.helpPrivacy.privacyDesc}
               </Text>
             </View>
           </View>
-          <ChevronRight size={ResponsivePixels.size16} color={textSecondary} strokeWidth={2} />
+          <ChevronRight
+            size={ResponsivePixels.size16}
+            color={textSecondary}
+            strokeWidth={2}
+          />
         </TouchableOpacity>
+
+        <View style={[styles.itemDivider, { backgroundColor: borderLight }]} />
+
+        {/* Privacy Policy */}
+        <TouchableOpacity
+          activeOpacity={0.7}
+          style={styles.settingItemRow}
+          accessibilityRole="link"
+          accessibilityLabel={RegiusCopy.helpPrivacy.privacyPolicyTitle}
+          onPress={handleOpenPrivacyPolicy}
+        >
+          <View style={styles.settingItemLeft}>
+            <View
+              style={[
+                styles.iconSquare,
+                {
+                  backgroundColor: isDarkMode
+                    ? StaticColors.CarbonSlate
+                    : StaticColors.WellnessLightBg,
+                },
+              ]}
+            >
+              <FileText
+                size={ResponsivePixels.size18}
+                color={StaticColors.LuminousGreen}
+                strokeWidth={2.2}
+              />
+            </View>
+            <View style={styles.settingItemMeta}>
+              <Text style={[styles.settingItemTitle, { color: textPrimary }]}>
+                {RegiusCopy.helpPrivacy.privacyPolicyTitle}
+              </Text>
+              <Text style={[styles.settingItemDesc, { color: textSecondary }]}>
+                {RegiusCopy.helpPrivacy.privacyPolicyDesc}
+              </Text>
+            </View>
+          </View>
+          <ChevronRight
+            size={ResponsivePixels.size16}
+            color={textSecondary}
+            strokeWidth={2}
+          />
+        </TouchableOpacity>
+
+        <View style={[styles.itemDivider, { backgroundColor: borderLight }]} />
+
+        {/* Share Feedback */}
+        <TouchableOpacity
+          activeOpacity={0.7}
+          style={styles.settingItemRow}
+          accessibilityRole="button"
+          accessibilityLabel={RegiusCopy.helpPrivacy.shareFeedbackTitle}
+          onPress={handleShareFeedback}
+        >
+          <View style={styles.settingItemLeft}>
+            <View
+              style={[
+                styles.iconSquare,
+                {
+                  backgroundColor: isDarkMode
+                    ? StaticColors.CarbonSlate
+                    : StaticColors.WorkLightBg,
+                },
+              ]}
+            >
+              <MessageSquare
+                size={ResponsivePixels.size18}
+                color={StaticColors.AccentYellow}
+                strokeWidth={2.2}
+              />
+            </View>
+            <View style={styles.settingItemMeta}>
+              <Text style={[styles.settingItemTitle, { color: textPrimary }]}>
+                {RegiusCopy.helpPrivacy.shareFeedbackTitle}
+              </Text>
+              <Text style={[styles.settingItemDesc, { color: textSecondary }]}>
+                {RegiusCopy.helpPrivacy.shareFeedbackDesc}
+              </Text>
+            </View>
+          </View>
+          <ChevronRight
+            size={ResponsivePixels.size16}
+            color={textSecondary}
+            strokeWidth={2}
+          />
+        </TouchableOpacity>
+
+        {onAboutPress && (
+          <>
+            <View
+              style={[styles.itemDivider, { backgroundColor: borderLight }]}
+            />
+            <TouchableOpacity
+              activeOpacity={0.7}
+              style={styles.settingItemRow}
+              accessibilityRole="button"
+              accessibilityLabel={RegiusCopy.helpPrivacy.aboutTitle}
+              onPress={onAboutPress}
+            >
+              <View style={styles.settingItemLeft}>
+                <View
+                  style={[
+                    styles.iconSquare,
+                    {
+                      backgroundColor: isDarkMode
+                        ? StaticColors.CarbonSlate
+                        : StaticColors.MindfulLightBg,
+                    },
+                  ]}
+                >
+                  <Info
+                    size={ResponsivePixels.size18}
+                    color={themeAccent}
+                    strokeWidth={2.2}
+                  />
+                </View>
+                <View style={styles.settingItemMeta}>
+                  <Text
+                    style={[styles.settingItemTitle, { color: textPrimary }]}
+                  >
+                    {RegiusCopy.helpPrivacy.aboutTitle}
+                  </Text>
+                  <Text
+                    style={[styles.settingItemDesc, { color: textSecondary }]}
+                  >
+                    {RegiusCopy.helpPrivacy.aboutDesc}
+                  </Text>
+                </View>
+              </View>
+              <ChevronRight
+                size={ResponsivePixels.size16}
+                color={textSecondary}
+                strokeWidth={2}
+              />
+            </TouchableOpacity>
+          </>
+        )}
+
+        {isAuthenticated && onSignOutPress ? (
+          <>
+            <View
+              style={[styles.itemDivider, { backgroundColor: borderLight }]}
+            />
+            <TouchableOpacity
+              activeOpacity={0.7}
+              style={styles.settingItemRow}
+              onPress={onSignOutPress}
+              accessibilityRole="button"
+              accessibilityLabel="Sign Out"
+            >
+              <View style={styles.settingItemLeft}>
+                <View
+                  style={[
+                    styles.iconSquare,
+                    {
+                      backgroundColor: isDarkMode
+                        ? StaticColors.CarbonSlate
+                        : StaticColors.VoiceBellaBg,
+                    },
+                  ]}
+                >
+                  <LogOut
+                    size={ResponsivePixels.size18}
+                    color={StaticColors.CrimsonPulse}
+                    strokeWidth={2.2}
+                  />
+                </View>
+                <View style={styles.settingItemMeta}>
+                  <Text
+                    style={[
+                      styles.settingItemTitle,
+                      { color: StaticColors.CrimsonPulse },
+                    ]}
+                  >
+                    Sign Out
+                  </Text>
+                  <Text
+                    style={[styles.settingItemDesc, { color: textSecondary }]}
+                  >
+                    End current session on this device
+                  </Text>
+                </View>
+              </View>
+              <ChevronRight
+                size={ResponsivePixels.size16}
+                color={textSecondary}
+                strokeWidth={2}
+              />
+            </TouchableOpacity>
+          </>
+        ) : null}
       </View>
     </>
   );
@@ -185,8 +425,8 @@ const styles = StyleSheet.create({
     gap: ResponsivePixels.size8,
   },
   sectionTitle: {
-    ...Typography.h6Bold,
-    fontSize: ResponsivePixels.size16,
+    fontFamily: Fonts.ranade.bold,
+    fontSize: ResponsivePixels.size17,
   },
   settingsGroupCard: {
     borderRadius: ResponsivePixels.size22,
@@ -205,13 +445,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: ResponsivePixels.size12,
+    minHeight: ResponsivePixels.size48,
   },
   settingItemLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: ResponsivePixels.size12,
     flex: 1,
-    paddingRight: ResponsivePixels.size10,
+    gap: ResponsivePixels.size12,
   },
   iconSquare: {
     width: ResponsivePixels.size38,
@@ -229,12 +469,12 @@ const styles = StyleSheet.create({
   },
   settingItemDesc: {
     ...Typography.bodySmallPoppinsRegular,
-    fontSize: ResponsivePixels.size11,
-    marginTop: ResponsivePixels.size1,
+    fontSize: ResponsivePixels.size12,
+    marginTop: ResponsivePixels.size2,
   },
   itemDivider: {
     height: 1,
-    width: '100%',
+    marginLeft: ResponsivePixels.size50,
   },
 });
 
