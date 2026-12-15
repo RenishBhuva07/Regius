@@ -1,14 +1,28 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Colors } from '../../Assets/StyleUtilities/Colors';
 
+export type MilestoneEmblemId =
+  | 'compass'
+  | 'focus'
+  | 'star'
+  | 'momentum'
+  | 'lightning'
+  | 'target'
+  | 'champion'
+  | 'crown';
+
 export interface MilestoneTier {
   id: string;
   level: number;
   title: string;
   subtitle: string;
+  encouragement: string;
+  promotionMessage?: string;
+  emblemId: MilestoneEmblemId;
+  isFinalMilestone?: boolean;
   minCoins: number;
   maxCoins: number; // -1 for max level
-  badgeVariant: 'neutral' | 'yellow' | 'green' | 'purple' | 'orange';
+  badgeVariant: 'neutral' | 'yellow' | 'green' | 'purple' | 'orange' | 'red';
   accentColor: string;
   unlockedThemes: { id: string; name: string; hex: string; desc: string }[];
   unlockedFeatures: { id: string; name: string; desc: string }[];
@@ -17,8 +31,11 @@ export interface MilestoneTier {
 export const MILESTONE_START: MilestoneTier = {
   id: 'journey_begins',
   level: 0,
-  title: 'Journey Begins',
-  subtitle: 'Begin your discipline to unlock Level 1',
+  title: 'Regius Explorer',
+  subtitle: 'Every remarkable journey starts with a decision.',
+  encouragement: 'Your adventure starts here.',
+  emblemId: 'compass',
+  isFinalMilestone: false,
   minCoins: 0,
   maxCoins: 25,
   badgeVariant: 'neutral',
@@ -44,24 +61,30 @@ export const MILESTONE_TIERS: MilestoneTier[] = [
   {
     id: 'novice_initiate',
     level: 1,
-    title: 'Novice Initiate',
-    subtitle: 'Beginning your journey to royal focus',
+    title: 'Focus Seeker',
+    subtitle: 'Turning attention into intention.',
+    encouragement: 'Every intentional step moves you forward.',
+    promotionMessage: "You've taken a step toward more intentional days.",
+    emblemId: 'focus',
     minCoins: 25,
     maxCoins: 100,
     badgeVariant: 'neutral',
-    accentColor: Colors.MilestoneSlate,
+    accentColor: Colors.EmblemCobaltBlue,
     unlockedThemes: [],
     unlockedFeatures: [],
   },
   {
     id: 'focused_vanguard',
     level: 2,
-    title: 'Focused Vanguard',
-    subtitle: 'Consistent execution and daily momentum',
+    title: 'Rising Star',
+    subtitle: 'Small efforts are becoming meaningful progress.',
+    encouragement: 'Small efforts are adding up.',
+    promotionMessage: 'Your efforts are beginning to shine.',
+    emblemId: 'star',
     minCoins: 100,
     maxCoins: 300,
-    badgeVariant: 'yellow',
-    accentColor: Colors.AccentYellow,
+    badgeVariant: 'purple',
+    accentColor: Colors.LavenderPurple,
     unlockedThemes: [
       {
         id: 'cyprus_sand',
@@ -75,8 +98,11 @@ export const MILESTONE_TIERS: MilestoneTier[] = [
   {
     id: 'habitual_artisan',
     level: 3,
-    title: 'Habitual Artisan',
-    subtitle: 'Disciplined habit builder and routine master',
+    title: 'Momentum Builder',
+    subtitle: 'Building consistency, one step at a time.',
+    encouragement: 'Steady consistency is carrying you forward.',
+    promotionMessage: "You're building something remarkable.",
+    emblemId: 'momentum',
     minCoins: 300,
     maxCoins: 600,
     badgeVariant: 'green',
@@ -95,11 +121,14 @@ export const MILESTONE_TIERS: MilestoneTier[] = [
     id: 'productive_master',
     level: 4,
     title: 'Productive Master',
-    subtitle: 'Elite productivity with automated workflows',
+    subtitle: 'Making every meaningful effort count.',
+    encouragement: 'Your steady effort is making a difference.',
+    promotionMessage: "You're making meaningful progress count.",
+    emblemId: 'lightning',
     minCoins: 600,
     maxCoins: 1000,
-    badgeVariant: 'purple',
-    accentColor: Colors.LavenderPurple,
+    badgeVariant: 'orange',
+    accentColor: Colors.HabitBurnishedAmber,
     unlockedThemes: [
       {
         id: 'celestial_azure',
@@ -113,12 +142,15 @@ export const MILESTONE_TIERS: MilestoneTier[] = [
   {
     id: 'regius_sovereign',
     level: 5,
-    title: 'Regius Sovereign',
-    subtitle: 'Supreme mastery of time and execution',
+    title: 'Goal Master',
+    subtitle: 'Turning ambitions into accomplishments.',
+    encouragement: 'Your goals are taking shape through steady action.',
+    promotionMessage: "Look at what you've accomplished.",
+    emblemId: 'target',
     minCoins: 1000,
     maxCoins: 1500,
-    badgeVariant: 'orange',
-    accentColor: Colors.AccentAmber,
+    badgeVariant: 'red',
+    accentColor: Colors.CrimsonPulse,
     unlockedThemes: [
       {
         id: 'obsidian_gold',
@@ -132,40 +164,63 @@ export const MILESTONE_TIERS: MilestoneTier[] = [
   {
     id: 'imperial_luminary',
     level: 6,
-    title: 'Imperial Luminary',
-    subtitle: 'Radiant consistency across every daily ritual',
+    title: 'Regius Champion',
+    subtitle: 'A remarkable journey of dedication and growth.',
+    encouragement: 'Your dedication stands out at every turn.',
+    promotionMessage: 'Your dedication deserves to be celebrated.',
+    emblemId: 'champion',
     minCoins: 1500,
     maxCoins: 2200,
-    badgeVariant: 'purple',
-    accentColor: Colors.VioletDeepAccent,
+    badgeVariant: 'neutral',
+    accentColor: Colors.Slate400,
     unlockedThemes: [],
     unlockedFeatures: [
       {
         id: 'luminary_crest',
-        name: 'Luminary Violet-Gold Crest',
-        desc: 'Distinguished violet-and-gold rank insignia on your roadmap',
+        name: 'Champion Crest Insignia',
+        desc: 'Distinguished platinum rank insignia on your journey roadmap',
       },
     ],
   },
   {
     id: 'regius_ascendant',
     level: 7,
-    title: 'Regius Ascendant',
-    subtitle: 'Pinnacle of disciplined focus at the Royal Summit',
+    title: 'Regius Legend',
+    subtitle: 'The crown of an extraordinary personal journey.',
+    encouragement: 'Celebrate how far you have come.',
+    promotionMessage: "You've earned the crown. Celebrate how far you've come.",
+    emblemId: 'crown',
+    isFinalMilestone: true,
     minCoins: 2200,
-    maxCoins: -1, // Supreme summit level cap
-    badgeVariant: 'orange',
+    maxCoins: -1, // Final Regius Legend milestone
+    badgeVariant: 'yellow',
     accentColor: Colors.ObsidianGoldAntique,
     unlockedThemes: [],
     unlockedFeatures: [
       {
         id: 'ascendant_summit_seal',
-        name: 'Ascendant Summit Seal',
-        desc: 'Highest earned discipline emblem at the Royal Summit',
+        name: 'Regius Legend Crown Seal',
+        desc: 'Highest earned achievement emblem crowned as Regius Legend',
       },
     ],
   },
 ];
+
+export const ALL_MILESTONE_TIERS: MilestoneTier[] = [
+  MILESTONE_START,
+  ...MILESTONE_TIERS,
+];
+
+/** Maps legacy milestone display titles to their canonical stable IDs for backward compatibility. */
+export const LEGACY_MILESTONE_TITLE_TO_ID: Record<string, string> = {
+  'The Beginning': 'journey_begins',
+  'First Steps': 'novice_initiate',
+  'Rising Star': 'focused_vanguard',
+  'Momentum Builder': 'habitual_artisan',
+  Trailblazer: 'productive_master',
+  'Goal Master': 'regius_sovereign',
+  'Regius Ascendant': 'regius_ascendant',
+};
 
 export const COIN_RULES = {
   TASK_COMPLETION: 15,
@@ -220,6 +275,33 @@ export class MilestoneService {
       return MILESTONE_START;
     }
     return MILESTONE_TIERS.find(t => t.id === checkpointId) || null;
+  }
+
+  static getTierByLevel(level: number): MilestoneTier {
+    if (!Number.isFinite(level) || level <= 0) {
+      return MILESTONE_START;
+    }
+    return (
+      MILESTONE_TIERS.find(t => t.level === Math.floor(level)) ||
+      MILESTONE_TIERS[MILESTONE_TIERS.length - 1]
+    );
+  }
+
+  static getCheckpointByLegacyTitle(legacyTitle: string): MilestoneTier | null {
+    if (!legacyTitle) {
+      return null;
+    }
+    const normalized = legacyTitle.trim().toLowerCase();
+    // Resolve current canonical titles first so 'Regius Legend' deterministically maps to Level 7;
+    // previous Level 6 ('imperial_luminary') is preserved via its stable ID and numeric level.
+    const canonical = ALL_MILESTONE_TIERS.find(
+      t => t.title.toLowerCase() === normalized,
+    );
+    if (canonical) {
+      return canonical;
+    }
+    const mappedId = LEGACY_MILESTONE_TITLE_TO_ID[legacyTitle.trim()];
+    return mappedId ? MilestoneService.getCheckpointById(mappedId) : null;
   }
 
   static getTierByCoins(coins: number): MilestoneTier {

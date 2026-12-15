@@ -216,7 +216,7 @@ describe('ThemeScreen Compact Visual Gallery Suite', () => {
     });
 
     const text = extractText(tree.toJSON());
-    expect(text).toContain('Unlocks at Level 2 • Focused Vanguard');
+    expect(text).toContain('Unlocks at Level 2 • Rising Star');
     expect(text).toContain('View milestone');
 
     const viewMilestoneBtn = tree.root.findByProps({
@@ -350,7 +350,7 @@ describe('ThemeScreen Compact Visual Gallery Suite', () => {
     });
 
     modalText = extractText(tree.toJSON());
-    expect(modalText).toContain('Level 2 • Focused Vanguard');
+    expect(modalText).toContain('Level 2 • Rising Star');
     expect(modalText).toContain('View Milestone Journey');
   });
 

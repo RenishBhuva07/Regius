@@ -586,9 +586,16 @@ export const CoinRewardOverlay: React.FC = () => {
           <View style={styles.awardBackdrop}>
             <Text style={styles.awardText}>{`+${formatCoins(event.amount)}`}</Text>
             {event.unlockedTier && (
-              <Text style={styles.rankUpText}>
-                {`Level ${event.unlockedTier.level} Unlocked · ${event.unlockedTier.title}`}
-              </Text>
+              <>
+                <Text style={styles.rankUpText}>
+                  {`Level ${event.unlockedTier.level} Unlocked · ${event.unlockedTier.title}`}
+                </Text>
+                {event.unlockedTier.promotionMessage ? (
+                  <Text style={styles.rankUpPromoText}>
+                    {event.unlockedTier.promotionMessage}
+                  </Text>
+                ) : null}
+              </>
             )}
           </View>
         </Animated.View>
@@ -649,6 +656,12 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.poppins.semiBold,
     fontSize: ResponsivePixels.size11_5,
     color: Colors.CreamBackground,
+    textAlign: 'center',
+  },
+  rankUpPromoText: {
+    fontFamily: Fonts.poppins.regular,
+    fontSize: ResponsivePixels.size10_5,
+    color: Colors.Yellow100,
     textAlign: 'center',
   },
 });
