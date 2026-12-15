@@ -8,7 +8,7 @@ import {
   ActivityIndicator,
   StyleSheet,
 } from 'react-native';
-import { Sparkles, StopCircle, Volume2 } from 'lucide-react-native';
+import { StopCircle, Volume2 } from 'lucide-react-native';
 import { Fonts } from '../../../../Theme/fonts';
 import { Colors } from '../../../../Assets/StyleUtilities/Colors';
 import ResponsivePixels from '../../../../Assets/StyleUtilities/ResponsivePixels';
@@ -69,19 +69,7 @@ export const VoicePlaygroundCard: React.FC<VoicePlaygroundCardProps> =
             },
           ]}
         >
-          <View style={styles.playgroundHeader}>
-            <Sparkles
-              size={ResponsivePixels.size16}
-              color={themeAccent}
-              strokeWidth={2.4}
-            />
-            <Text
-              style={[styles.playgroundHeaderTitle, { color: textPrimary }]}
-            >
-              Real-Time Kokoro-82M Sandbox
-            </Text>
-          </View>
-
+          {/* Implementation note: Voice Studio uses Kokoro-82M through the existing TTS service. Engine branding is omitted from this screen’s UI. */}
           <View
             style={[
               styles.textInputBox,
@@ -92,10 +80,11 @@ export const VoicePlaygroundCard: React.FC<VoicePlaygroundCardProps> =
               style={[styles.textInputField, { color: textPrimary }]}
               value={testText}
               onChangeText={onChangeTestText}
-              placeholder="Enter text to synthesize with Kokoro..."
+              placeholder="Enter text to preview with the selected voice..."
               placeholderTextColor={textSecondary}
               multiline
               numberOfLines={3}
+              accessibilityLabel="Voice playground sample text"
             />
           </View>
 
@@ -159,13 +148,15 @@ export const VoicePlaygroundCard: React.FC<VoicePlaygroundCardProps> =
                 activeOpacity={0.8}
                 style={[styles.actionBtn, styles.stopBtn]}
                 onPress={onStop}
+                accessibilityRole="button"
+                accessibilityLabel="Stop sample"
               >
                 <StopCircle
                   size={ResponsivePixels.size16}
                   color={Colors.PureWhite}
                   strokeWidth={2.2}
                 />
-                <Text style={styles.actionBtnText}>Stop Speech</Text>
+                <Text style={styles.actionBtnText}>Stop sample</Text>
               </TouchableOpacity>
             ) : (
               <TouchableOpacity
@@ -180,6 +171,12 @@ export const VoicePlaygroundCard: React.FC<VoicePlaygroundCardProps> =
                 ]}
                 onPress={onSynthesize}
                 disabled={synthesisState === 'synthesizing'}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  synthesisState === 'synthesizing'
+                    ? 'Preparing sample'
+                    : 'Play sample'
+                }
               >
                 <Volume2
                   size={ResponsivePixels.size16}
@@ -193,8 +190,8 @@ export const VoicePlaygroundCard: React.FC<VoicePlaygroundCardProps> =
                   ]}
                 >
                   {synthesisState === 'synthesizing'
-                    ? 'Synthesizing...'
-                    : 'Synthesize & Speak with Kokoro ✦'}
+                    ? 'Preparing sample...'
+                    : 'Play sample'}
                 </Text>
               </TouchableOpacity>
             )}

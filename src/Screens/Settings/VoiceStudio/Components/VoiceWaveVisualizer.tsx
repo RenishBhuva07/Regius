@@ -160,10 +160,7 @@ export const VoiceWaveVisualizer: React.FC<VoiceWaveVisualizerProps> =
     ]);
 
     const label =
-      statusText ||
-      (isActive
-        ? 'Streaming Kokoro-82M Neural Audio'
-        : 'Kokoro Acoustic Buffer Primed & Ready');
+      statusText || (isActive ? 'Playing voice preview' : 'Preview paused');
 
     return (
       <View style={styles.waveVisualizerContainer}>
@@ -188,15 +185,15 @@ export const VoiceWaveVisualizer: React.FC<VoiceWaveVisualizerProps> =
 
 const styles = StyleSheet.create({
   waveVisualizerContainer: {
-    borderRadius: ResponsivePixels.size16,
+    borderRadius: ResponsivePixels.size14,
     backgroundColor: Colors.VoiceWaveDarkBg,
     borderWidth: 1,
     borderColor: withAlpha(Colors.PureWhite, 0.12),
-    paddingVertical: ResponsivePixels.size14,
-    paddingHorizontal: ResponsivePixels.size16,
+    paddingVertical: ResponsivePixels.size10,
+    paddingHorizontal: ResponsivePixels.size14,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: ResponsivePixels.size14,
+    marginTop: ResponsivePixels.size12,
   },
   waveBarsRow: {
     flexDirection: 'row',

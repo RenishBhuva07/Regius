@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -7,12 +7,16 @@ import {
   ScrollView,
   Switch,
   Animated,
+  ActivityIndicator,
+  AccessibilityInfo,
+  NativeSyntheticEvent,
+  NativeScrollEvent,
+  useWindowDimensions,
 } from 'react-native';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import {
-  Mic,
   Play,
-  Pause,
-  Check,
+  Square,
   Headphones,
   ChevronRight,
   RotateCcw,
@@ -25,9 +29,11 @@ import {
 } from '../../../Assets/StyleUtilities/Colors';
 import ResponsivePixels from '../../../Assets/StyleUtilities/ResponsivePixels';
 import { HeaderActionButton } from '../../../Common/HeaderActionButton';
-import { useTheme } from '../../../Theme/ThemeContext';
+import { useTheme, isLightColor } from '../../../Theme/ThemeContext';
 import { VoiceOption, useSettingsTheme } from './types';
 import { KokoroTTSService } from '../../../Services/Kokoro/KokoroTTSService';
+import { VoiceAvatar } from '../VoiceStudio/Components/VoiceAvatar';
+import { getVoiceVisualTheme } from '../VoiceStudio/voiceThemes';
 
 interface DefaultVoiceSectionProps {
   selectedVoice: VoiceOption;
@@ -35,9 +41,10 @@ interface DefaultVoiceSectionProps {
   onSelectVoice: (voice: VoiceOption) => void;
   onOpenVoiceStudio: () => void;
   isPlayingPreview: boolean;
+  isPreparingPreview?: boolean;
   playingVoiceId: string | null;
   onTogglePreview: (voiceId: string) => void;
-  waveAnims: Animated.Value[];
+  waveAnims?: Animated.Value[];
   speechSpeed?: number;
   onChangeSpeechSpeed?: (speed: number) => void;
   autoSpeakReplies: boolean;
@@ -51,9 +58,9 @@ export const DefaultVoiceSection: React.FC<DefaultVoiceSectionProps> = ({
   onSelectVoice,
   onOpenVoiceStudio,
   isPlayingPreview,
+  isPreparingPreview = false,
   playingVoiceId,
   onTogglePreview,
-  waveAnims,
   autoSpeakReplies,
   onToggleAutoSpeakReplies,
   onResetDefaults,
@@ -61,14 +68,15 @@ export const DefaultVoiceSection: React.FC<DefaultVoiceSectionProps> = ({
   const {
     isDarkMode,
     cardBg,
+    surfaceAlt,
     textPrimary,
     textSecondary,
     canvasTextPrimary,
     borderLight,
-    surfaceAlt,
     accent,
   } = useSettingsTheme();
   const { activeThemeId } = useTheme();
+  const { fontScale } = useWindowDimensions();
 
   const themeAccent =
     activeThemeId === 'cyprus_sand'
@@ -77,9 +85,46 @@ export const DefaultVoiceSection: React.FC<DefaultVoiceSectionProps> = ({
         : StaticColors.CyprusTeal
       : accent;
 
+  const isCardLight = isLightColor(cardBg);
+  const trayBgColor = isCardLight
+    ? StaticColors.CreamSurfaceMuted
+    : surfaceAlt || StaticColors.DarkSurfaceAlt;
+  const trayBorderColor = isCardLight
+    ? StaticColors.RingBorder
+    : StaticColors.CarbonSlate;
+
+  const selectedVoiceTheme = getVoiceVisualTheme(selectedVoice.kokoroVoiceId);
   const isCurrentVoicePlaying =
     isPlayingPreview && playingVoiceId === selectedVoice.id;
+  const isCurrentVoicePreparing =
+    isPreparingPreview && playingVoiceId === selectedVoice.id;
+
   const [onDeviceAvailable, setOnDeviceAvailable] = useState(false);
+  const [reduceMotion, setReduceMotion] = useState(false);
+  const [traySize, setTraySize] = useState({ width: 0, height: 0 });
+  const [contentWidth, setContentWidth] = useState(0);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
+
+  const pickerScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const itemLayoutsRef = useRef<Record<string, { x: number; width: number }>>(
+    {},
+  );
+  const hasAutoScrolledOnEntryRef = useRef(false);
+  const scrollOffsetRef = useRef(0);
+
+  const updateEdgeCues = useCallback(
+    (offsetX: number, viewW: number, totalW: number) => {
+      if (viewW <= 0 || totalW <= viewW + 4) {
+        setCanScrollLeft(false);
+        setCanScrollRight(false);
+        return;
+      }
+      setCanScrollLeft(offsetX > 4);
+      setCanScrollRight(offsetX + viewW < totalW - 4);
+    },
+    [],
+  );
 
   useEffect(() => {
     let active = true;
@@ -95,6 +140,138 @@ export const DefaultVoiceSection: React.FC<DefaultVoiceSectionProps> = ({
     };
   }, [selectedVoice.kokoroVoiceId]);
 
+  useEffect(() => {
+    let active = true;
+    Promise.resolve(AccessibilityInfo.isReduceMotionEnabled?.())
+      .then(enabled => {
+        if (active && typeof enabled === 'boolean') {
+          setReduceMotion(enabled);
+        }
+      })
+      .catch(() => {});
+
+    const sub = AccessibilityInfo.addEventListener?.(
+      'reduceMotionChanged',
+      enabled => {
+        if (active) setReduceMotion(enabled);
+      },
+    );
+    return () => {
+      active = false;
+      sub?.remove?.();
+    };
+  }, []);
+
+  // Scroll saved voice into view once on entry if offscreen; never snap back afterward
+  useEffect(() => {
+    if (hasAutoScrolledOnEntryRef.current) return;
+    if (traySize.width <= 0 || contentWidth <= 0) return;
+
+    const layout = itemLayoutsRef.current[selectedVoice.id];
+    if (!layout) return;
+
+    hasAutoScrolledOnEntryRef.current = true;
+    const itemRight = layout.x + layout.width;
+    if (itemRight > traySize.width || layout.x < 0) {
+      const targetX = Math.max(
+        0,
+        Math.min(
+          contentWidth - traySize.width,
+          layout.x - (traySize.width - layout.width) / 2,
+        ),
+      );
+      scrollOffsetRef.current = targetX;
+      pickerScrollRef.current?.scrollTo({ x: targetX, animated: false });
+      updateEdgeCues(targetX, traySize.width, contentWidth);
+    } else {
+      updateEdgeCues(scrollOffsetRef.current, traySize.width, contentWidth);
+    }
+  }, [selectedVoice.id, traySize.width, contentWidth, updateEdgeCues]);
+
+  const handlePickerScroll = useCallback(
+    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const x = e.nativeEvent.contentOffset.x;
+      const viewW = e.nativeEvent.layoutMeasurement.width;
+      const totalW = e.nativeEvent.contentSize.width;
+      scrollOffsetRef.current = x;
+      updateEdgeCues(x, viewW, totalW);
+    },
+    [updateEdgeCues],
+  );
+
+  const capabilityCopy = onDeviceAvailable
+    ? 'On-device speech ready'
+    : 'Sample previews only · On-device speech unavailable';
+  const playbackFeedback = isCurrentVoicePreparing
+    ? `Preparing ${selectedVoice.name} preview…`
+    : isCurrentVoicePlaying
+    ? `Playing ${selectedVoice.name} preview`
+    : null;
+
+  const isLargeText = fontScale > 1.2;
+
+  const renderVoicePickerItem = (voice: VoiceOption) => {
+    const isSelected = voice.id === selectedVoice.id;
+    const voiceTheme = getVoiceVisualTheme(voice.kokoroVoiceId);
+    const isVoicePlaying = isPlayingPreview && playingVoiceId === voice.id;
+
+    return (
+      <TouchableOpacity
+        key={voice.id}
+        activeOpacity={0.82}
+        onLayout={e => {
+          const { x, width } = e.nativeEvent.layout;
+          itemLayoutsRef.current[voice.id] = { x, width };
+        }}
+        style={[
+          styles.roundVoiceItem,
+          isLargeText && styles.roundVoiceItemLargeText,
+        ]}
+        onPress={() => onSelectVoice(voice)}
+        accessibilityRole="button"
+        accessibilityLabel={voice.name}
+        accessibilityState={{ selected: isSelected }}
+      >
+        <View
+          style={[
+            styles.pickerRingSlot,
+            {
+              borderColor: isSelected ? themeAccent : 'transparent',
+            },
+          ]}
+        >
+          <VoiceAvatar
+            kokoroVoiceId={voice.kokoroVoiceId}
+            size={ResponsivePixels.size46}
+            ringColor={voiceTheme.primaryAccent}
+            ringWidth={1.5}
+            fallbackBgColor={voice.bgColor}
+            fallbackIconColor={voiceTheme.primaryAccent}
+            isSpeaking={isVoicePlaying}
+            speakingPrimaryColor={voiceTheme.primaryAccent}
+            speakingSecondaryColor={voiceTheme.secondaryAccent}
+            reduceMotion={reduceMotion}
+          />
+        </View>
+
+        <Text
+          style={[
+            styles.roundVoiceName,
+            {
+              color: isSelected ? themeAccent : textPrimary,
+              fontFamily: isSelected
+                ? Fonts.poppins.semiBold
+                : Fonts.poppins.medium,
+            },
+          ]}
+          numberOfLines={isLargeText ? 2 : 1}
+        >
+          {voice.name}
+        </Text>
+      </TouchableOpacity>
+    );
+  };
+
   return (
     <View style={styles.container}>
       {/* Section Header: Title + Voice Studio CTA */}
@@ -107,8 +284,7 @@ export const DefaultVoiceSection: React.FC<DefaultVoiceSectionProps> = ({
           />
           <Text
             style={[styles.sectionTitle, { color: canvasTextPrimary }]}
-            numberOfLines={1}
-            ellipsizeMode="tail"
+            numberOfLines={2}
           >
             Default Voice & Speech
           </Text>
@@ -123,7 +299,7 @@ export const DefaultVoiceSection: React.FC<DefaultVoiceSectionProps> = ({
         />
       </View>
 
-      {/* 3D Tactile Active Voice Bento Card */}
+      {/* Active Voice Bento Card */}
       <View
         style={[
           styles.activeVoiceCard,
@@ -150,221 +326,266 @@ export const DefaultVoiceSection: React.FC<DefaultVoiceSectionProps> = ({
           },
         ]}
       >
-        {/* Selected Voice Info Row with Play/Pause Icon Button */}
+        {/* 1. Portrait-led Current Voice Row */}
         <View style={styles.voiceTopRow}>
-          <View
-            style={[
-              styles.voiceIconSquare,
-              {
-                backgroundColor: selectedVoice.bgColor,
-                borderColor: selectedVoice.borderColor,
-              },
-            ]}
-          >
-            <Mic
-              size={ResponsivePixels.size22}
-              color={selectedVoice.accentColor}
-              strokeWidth={2.2}
-            />
-          </View>
+          <VoiceAvatar
+            kokoroVoiceId={selectedVoice.kokoroVoiceId}
+            size={ResponsivePixels.size56}
+            ringColor={selectedVoiceTheme.primaryAccent}
+            ringWidth={2}
+            fallbackBgColor={selectedVoice.bgColor}
+            fallbackIconColor={selectedVoiceTheme.primaryAccent}
+            isSpeaking={isCurrentVoicePlaying}
+            speakingPrimaryColor={selectedVoiceTheme.primaryAccent}
+            speakingSecondaryColor={selectedVoiceTheme.secondaryAccent}
+            reduceMotion={reduceMotion}
+          />
 
           <View style={styles.voiceMeta}>
-            <View style={styles.voiceNameLine}>
-              <Text style={[styles.voiceNameText, { color: textPrimary }]}>
-                {selectedVoice.name}
-              </Text>
-              <View
-                style={[
-                  styles.voiceTagBadge,
-                  {
-                    backgroundColor: selectedVoice.bgColor,
-                    borderColor: selectedVoice.borderColor,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.voiceTagText,
-                    { color: selectedVoice.accentColor },
-                  ]}
-                  numberOfLines={1}
-                >
-                  {selectedVoice.tag}
-                </Text>
-              </View>
-            </View>
-            <Text
-              style={[styles.voiceSubtitle, { color: textSecondary }]}
-              numberOfLines={1}
-            >
-              {selectedVoice.gender} • {selectedVoice.accent} •{' '}
-              {selectedVoice.personality}
+            <Text style={[styles.voiceNameText, { color: textPrimary }]}>
+              {selectedVoice.name}
+            </Text>
+            <Text style={[styles.voiceSubtitle, { color: textSecondary }]}>
+              {selectedVoice.tag} · {selectedVoice.accent}
             </Text>
           </View>
 
-          {/* Compact Play/Pause Icon Button */}
           <TouchableOpacity
             activeOpacity={0.8}
             style={[
               styles.playPauseCircleBtn,
               {
                 backgroundColor: isCurrentVoicePlaying
-                  ? StaticColors.MidnightCharcoal
-                  : selectedVoice.accentColor,
+                  ? withAlpha(
+                      selectedVoiceTheme.primaryAccent,
+                      isDarkMode ? 0.24 : 0.14,
+                    )
+                  : withAlpha(
+                      selectedVoiceTheme.primaryAccent,
+                      isDarkMode ? 0.14 : 0.1,
+                    ),
+                borderColor: withAlpha(
+                  selectedVoiceTheme.primaryAccent,
+                  isCurrentVoicePlaying ? 0.9 : 0.45,
+                ),
               },
             ]}
             onPress={() => onTogglePreview(selectedVoice.id)}
             accessibilityRole="button"
             accessibilityLabel={
               isCurrentVoicePlaying
-                ? 'Pause Voice Preview'
-                : 'Play Voice Preview'
+                ? `Stop ${selectedVoice.name} preview`
+                : `Preview ${selectedVoice.name}`
             }
+            accessibilityState={{ busy: isCurrentVoicePreparing }}
           >
-            {isCurrentVoicePlaying ? (
-              <Pause
+            {isCurrentVoicePreparing ? (
+              <ActivityIndicator
+                size="small"
+                color={selectedVoiceTheme.primaryAccent}
+              />
+            ) : isCurrentVoicePlaying ? (
+              <Square
                 size={ResponsivePixels.size14}
-                color={StaticColors.PureWhite}
-                fill={StaticColors.PureWhite}
+                color={selectedVoiceTheme.primaryAccent}
+                fill={selectedVoiceTheme.primaryAccent}
               />
             ) : (
               <Play
                 size={ResponsivePixels.size14}
-                color={StaticColors.PureWhite}
-                fill={StaticColors.PureWhite}
+                color={selectedVoiceTheme.primaryAccent}
+                fill={selectedVoiceTheme.primaryAccent}
                 style={styles.playIconOffset}
               />
             )}
           </TouchableOpacity>
         </View>
 
-        {/* Dynamic Waveform & Sample Preview */}
-        <View
-          style={[styles.waveformContainer, { backgroundColor: surfaceAlt }]}
-        >
-          <View style={styles.waveformBars}>
-            {waveAnims.map((anim, index) => (
-              <Animated.View
-                key={index}
-                style={[
-                  styles.waveBar,
-                  {
-                    backgroundColor: selectedVoice.accentColor,
-                    transform: [{ scaleY: anim }],
-                  },
-                ]}
-              />
-            ))}
-          </View>
-          <Text
-            style={[styles.waveformSampleText, { color: textSecondary }]}
-            numberOfLines={2}
-          >
-            Bundled sample: &ldquo;{selectedVoice.sampleText}&rdquo;
+        {/* 2. Compact Capability & Playback Status */}
+        <View style={styles.capabilityRow}>
+          <Headphones
+            size={ResponsivePixels.size12}
+            color={textSecondary}
+            strokeWidth={2.2}
+          />
+          <Text style={[styles.capabilityText, { color: textSecondary }]}>
+            {playbackFeedback || capabilityCopy}
           </Text>
         </View>
 
-        {/* Voice Presets Inside Box (Matching Haptic Intensity design) */}
+        {/* 3. Recessed Portrait Picker Tray for All Seven Voices */}
         <View
+          onLayout={e => {
+            const { width, height } = e.nativeEvent.layout;
+            setTraySize({ width, height });
+            updateEdgeCues(scrollOffsetRef.current, width, contentWidth);
+          }}
           style={[
-            styles.presetsInsideBox,
-            { backgroundColor: surfaceAlt, borderColor: borderLight },
+            styles.pickerTray,
+            {
+              backgroundColor: trayBgColor,
+              borderColor: trayBorderColor,
+            },
           ]}
         >
-          <View style={styles.presetsInsideHeader}>
-            <Headphones
-              size={ResponsivePixels.size13}
-              color={themeAccent}
-              strokeWidth={2.2}
-            />
-            <Text style={[styles.presetsInsideTitle, { color: textSecondary }]}>
-              {onDeviceAvailable
-                ? 'Voice Presets (On-device ready):'
-                : 'Voice Presets (Sample preview only · On-device speech unavailable):'}
-            </Text>
-          </View>
+          {/* Decorative inner depth: top shadow + bottom highlight */}
+          {traySize.width > 0 && traySize.height > 0 && (
+            <View
+              pointerEvents="none"
+              accessible={false}
+              importantForAccessibility="no-hide-descendants"
+              style={StyleSheet.absoluteFill}
+            >
+              <Svg width={traySize.width} height={traySize.height}>
+                <Defs>
+                  <LinearGradient
+                    id="trayTopShadow"
+                    x1="0%"
+                    y1="0%"
+                    x2="0%"
+                    y2="100%"
+                  >
+                    <Stop
+                      offset="0%"
+                      stopColor={StaticColors.PureBlack}
+                      stopOpacity={isCardLight ? 0.08 : 0.34}
+                    />
+                    <Stop
+                      offset="100%"
+                      stopColor={StaticColors.PureBlack}
+                      stopOpacity={0}
+                    />
+                  </LinearGradient>
+                  <LinearGradient
+                    id="trayBottomHighlight"
+                    x1="0%"
+                    y1="0%"
+                    x2="0%"
+                    y2="100%"
+                  >
+                    <Stop
+                      offset="0%"
+                      stopColor={StaticColors.PureWhite}
+                      stopOpacity={0}
+                    />
+                    <Stop
+                      offset="100%"
+                      stopColor={StaticColors.PureWhite}
+                      stopOpacity={isCardLight ? 0.72 : 0.08}
+                    />
+                  </LinearGradient>
+                </Defs>
+                <Rect
+                  x={0}
+                  y={0}
+                  width={traySize.width}
+                  height={ResponsivePixels.size16}
+                  fill="url(#trayTopShadow)"
+                />
+                <Rect
+                  x={0}
+                  y={Math.max(0, traySize.height - ResponsivePixels.size8)}
+                  width={traySize.width}
+                  height={ResponsivePixels.size8}
+                  fill="url(#trayBottomHighlight)"
+                />
+              </Svg>
+            </View>
+          )}
 
           <ScrollView
+            ref={pickerScrollRef}
             horizontal
+            directionalLockEnabled={true}
             showsHorizontalScrollIndicator={false}
-            style={styles.voicePillsScroll}
+            onScroll={handlePickerScroll}
+            scrollEventThrottle={16}
+            onContentSizeChange={w => {
+              setContentWidth(w);
+              updateEdgeCues(scrollOffsetRef.current, traySize.width, w);
+            }}
             contentContainerStyle={styles.voicePillsScrollContent}
           >
-            {voices.map(voice => {
-              const isSelected = voice.id === selectedVoice.id;
-              return (
-                <TouchableOpacity
-                  key={voice.id}
-                  activeOpacity={0.85}
-                  style={styles.roundVoiceItem}
-                  onPress={() => onSelectVoice(voice)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Select voice ${voice.name}`}
-                >
-                  <View
-                    style={[
-                      styles.roundAvatarCircle,
-                      {
-                        backgroundColor: voice.bgColor,
-                        borderColor: isSelected
-                          ? voice.accentColor
-                          : isDarkMode
-                          ? StaticColors.DarkSteelBorder
-                          : StaticColors.RingBorder,
-                        borderWidth: isSelected ? 2.5 : 1.5,
-                        shadowColor: isSelected
-                          ? voice.accentColor
-                          : StaticColors.PureBlack,
-                        shadowOpacity: isSelected ? 0.3 : 0.06,
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.roundAvatarInitial,
-                        { color: voice.accentColor },
-                      ]}
-                    >
-                      {voice.name.charAt(0)}
-                    </Text>
-
-                    {isSelected && (
-                      <View
-                        style={[
-                          styles.roundCheckBadge,
-                          { backgroundColor: voice.accentColor },
-                        ]}
-                      >
-                        <Check
-                          size={ResponsivePixels.size8}
-                          color={StaticColors.PureWhite}
-                          strokeWidth={3}
-                        />
-                      </View>
-                    )}
-                  </View>
-
-                  <Text
-                    style={[
-                      styles.roundVoiceName,
-                      {
-                        color: isSelected ? voice.accentColor : textPrimary,
-                        fontFamily: isSelected
-                          ? Fonts.poppins.semiBold
-                          : Fonts.poppins.medium,
-                      },
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {voice.name}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
+            {voices.map(renderVoicePickerItem)}
           </ScrollView>
+
+          {/* Subtle edge fade cues only on sides with more content */}
+          {canScrollLeft && traySize.height > 0 && (
+            <View
+              pointerEvents="none"
+              style={[styles.edgeCue, styles.edgeCueLeft]}
+            >
+              <Svg width={ResponsivePixels.size18} height={traySize.height}>
+                <Defs>
+                  <LinearGradient
+                    id="trayLeftFade"
+                    x1="0%"
+                    y1="0%"
+                    x2="100%"
+                    y2="0%"
+                  >
+                    <Stop
+                      offset="0%"
+                      stopColor={trayBgColor}
+                      stopOpacity={0.92}
+                    />
+                    <Stop
+                      offset="100%"
+                      stopColor={trayBgColor}
+                      stopOpacity={0}
+                    />
+                  </LinearGradient>
+                </Defs>
+                <Rect
+                  x={0}
+                  y={0}
+                  width={ResponsivePixels.size18}
+                  height={traySize.height}
+                  fill="url(#trayLeftFade)"
+                />
+              </Svg>
+            </View>
+          )}
+
+          {canScrollRight && traySize.height > 0 && (
+            <View
+              pointerEvents="none"
+              style={[styles.edgeCue, styles.edgeCueRight]}
+            >
+              <Svg width={ResponsivePixels.size18} height={traySize.height}>
+                <Defs>
+                  <LinearGradient
+                    id="trayRightFade"
+                    x1="0%"
+                    y1="0%"
+                    x2="100%"
+                    y2="0%"
+                  >
+                    <Stop
+                      offset="0%"
+                      stopColor={trayBgColor}
+                      stopOpacity={0}
+                    />
+                    <Stop
+                      offset="100%"
+                      stopColor={trayBgColor}
+                      stopOpacity={0.92}
+                    />
+                  </LinearGradient>
+                </Defs>
+                <Rect
+                  x={0}
+                  y={0}
+                  width={ResponsivePixels.size18}
+                  height={traySize.height}
+                  fill="url(#trayRightFade)"
+                />
+              </Svg>
+            </View>
+          )}
         </View>
 
-        {/* Auto-Read Responses Toggle */}
+        {/* 4. Auto-Read Responses Toggle */}
         <View
           style={[styles.voiceTogglesBlock, { borderTopColor: borderLight }]}
         >
@@ -389,7 +610,7 @@ export const DefaultVoiceSection: React.FC<DefaultVoiceSectionProps> = ({
           </View>
         </View>
 
-        {/* Reset Action Placed Inside the Section Itself */}
+        {/* 5. Reset Voice Defaults Action */}
         {onResetDefaults && (
           <TouchableOpacity
             activeOpacity={0.7}
@@ -403,7 +624,9 @@ export const DefaultVoiceSection: React.FC<DefaultVoiceSectionProps> = ({
               color={themeAccent}
               strokeWidth={2.2}
             />
-            <Text style={[styles.insideResetText, { color: themeAccent }]}>Reset Voice Defaults</Text>
+            <Text style={[styles.insideResetText, { color: themeAccent }]}>
+              Reset Voice Defaults
+            </Text>
           </TouchableOpacity>
         )}
       </View>
@@ -417,16 +640,19 @@ const styles = StyleSheet.create({
   },
   sectionHeaderRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
+    rowGap: ResponsivePixels.size8,
+    columnGap: ResponsivePixels.size8,
     marginBottom: ResponsivePixels.size12,
   },
   sectionTitleWithIcon: {
     flex: 1,
+    minWidth: ResponsivePixels.size160,
     flexDirection: 'row',
     alignItems: 'center',
     gap: ResponsivePixels.size8,
-    marginRight: ResponsivePixels.size8,
   },
   sectionTitle: {
     fontFamily: Fonts.ranade.bold,
@@ -446,152 +672,89 @@ const styles = StyleSheet.create({
   voiceTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
-  },
-  voiceIconSquare: {
-    width: ResponsivePixels.size44,
-    height: ResponsivePixels.size44,
-    borderRadius: ResponsivePixels.size14,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: ResponsivePixels.size10,
-    flexShrink: 0,
+    gap: ResponsivePixels.size10,
   },
   voiceMeta: {
     flex: 1,
-    marginRight: ResponsivePixels.size8,
     justifyContent: 'center',
-  },
-  voiceNameLine: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: ResponsivePixels.size6,
+    gap: ResponsivePixels.size2,
   },
   voiceNameText: {
     fontFamily: Fonts.ranade.bold,
-    fontSize: ResponsivePixels.size17,
-  },
-  voiceTagBadge: {
-    paddingHorizontal: ResponsivePixels.size7,
-    paddingVertical: ResponsivePixels.size2,
-    borderRadius: ResponsivePixels.size8,
-    borderWidth: 1,
-    maxWidth: ResponsivePixels.size150,
-  },
-  voiceTagText: {
-    fontFamily: Fonts.poppins.semiBold,
-    fontSize: ResponsivePixels.size10,
+    fontSize: ResponsivePixels.size18,
   },
   voiceSubtitle: {
     ...Typography.bodySmallPoppinsRegular,
-    fontSize: ResponsivePixels.size11_5,
-    marginTop: ResponsivePixels.size2,
+    fontSize: ResponsivePixels.size12_5,
+    lineHeight: ResponsivePixels.size17,
   },
   playPauseCircleBtn: {
-    width: ResponsivePixels.size36,
-    height: ResponsivePixels.size36,
-    borderRadius: ResponsivePixels.size18,
+    width: ResponsivePixels.size44,
+    height: ResponsivePixels.size44,
+    borderRadius: ResponsivePixels.size22,
+    borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
-    shadowColor: StaticColors.PureBlack,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.18,
-    shadowRadius: 4,
-    elevation: 3,
   },
   playIconOffset: {
     marginLeft: ResponsivePixels.size2,
   },
-  waveformContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: ResponsivePixels.size12,
-    paddingHorizontal: ResponsivePixels.size12,
-    paddingVertical: ResponsivePixels.size9,
-    borderRadius: ResponsivePixels.size12,
-    marginTop: ResponsivePixels.size12,
-  },
-  waveformBars: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: ResponsivePixels.size3,
-    height: ResponsivePixels.size20,
-    width: ResponsivePixels.size24,
-    justifyContent: 'center',
-  },
-  waveBar: {
-    width: ResponsivePixels.size2_5,
-    height: ResponsivePixels.size18,
-    borderRadius: ResponsivePixels.size2,
-  },
-  waveformSampleText: {
-    ...Typography.bodySmallPoppinsRegular,
-    fontSize: ResponsivePixels.size11,
-    lineHeight: ResponsivePixels.size15,
-    flex: 1,
-    fontStyle: 'italic',
-  },
-  presetsInsideBox: {
-    borderRadius: ResponsivePixels.size14,
-    borderWidth: 1,
-    padding: ResponsivePixels.size10,
-    marginTop: ResponsivePixels.size14,
-    overflow: 'hidden',
-  },
-  presetsInsideHeader: {
+  capabilityRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: ResponsivePixels.size6,
-    marginBottom: ResponsivePixels.size8,
+    marginTop: ResponsivePixels.size10,
+    marginBottom: ResponsivePixels.size12,
   },
-  presetsInsideTitle: {
+  capabilityText: {
     fontFamily: Fonts.poppins.medium,
     fontSize: ResponsivePixels.size11_5,
+    lineHeight: ResponsivePixels.size16,
+    flex: 1,
   },
-  voicePillsScroll: {
-    marginHorizontal: -ResponsivePixels.size10,
+  pickerTray: {
+    borderRadius: ResponsivePixels.size18,
+    borderWidth: 1,
+    overflow: 'hidden',
+    position: 'relative',
   },
   voicePillsScrollContent: {
-    paddingHorizontal: ResponsivePixels.size10,
-    gap: ResponsivePixels.size12,
+    paddingHorizontal: ResponsivePixels.size12,
+    paddingTop: ResponsivePixels.size12,
+    paddingBottom: ResponsivePixels.size12,
+    gap: ResponsivePixels.size8,
   },
   roundVoiceItem: {
     alignItems: 'center',
-    width: ResponsivePixels.size56,
+    width: ResponsivePixels.size64,
   },
-  roundAvatarCircle: {
-    width: ResponsivePixels.size50,
-    height: ResponsivePixels.size50,
-    borderRadius: ResponsivePixels.size25,
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-    shadowOffset: { width: 0, height: 2 },
-    shadowRadius: 4,
-    elevation: 2,
+  roundVoiceItemLargeText: {
+    width: ResponsivePixels.size76,
   },
-  roundAvatarInitial: {
-    fontFamily: Fonts.ranade.bold,
-    fontSize: ResponsivePixels.size19,
-  },
-  roundCheckBadge: {
-    position: 'absolute',
-    bottom: -ResponsivePixels.size1,
-    right: -ResponsivePixels.size1,
-    width: ResponsivePixels.size15,
-    height: ResponsivePixels.size15,
-    borderRadius: ResponsivePixels.size7_5,
-    borderWidth: 1.5,
-    borderColor: StaticColors.PureWhite,
+  pickerRingSlot: {
+    borderRadius: ResponsivePixels.size32,
+    borderWidth: 2,
+    padding: ResponsivePixels.size2,
     alignItems: 'center',
     justifyContent: 'center',
   },
   roundVoiceName: {
     fontSize: ResponsivePixels.size11,
-    marginTop: ResponsivePixels.size5,
+    marginTop: ResponsivePixels.size4,
     textAlign: 'center',
+  },
+  edgeCue: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    width: ResponsivePixels.size18,
+  },
+  edgeCueLeft: {
+    left: 0,
+  },
+  edgeCueRight: {
+    right: 0,
   },
   voiceTogglesBlock: {
     marginTop: ResponsivePixels.size14,

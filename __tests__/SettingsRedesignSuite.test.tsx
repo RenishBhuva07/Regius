@@ -207,14 +207,14 @@ describe('Settings Redesign & Fixes Suite', () => {
       // Speech speed removed
       expect(str).not.toContain('Speech Speed:');
 
-      // Inside box header
-      expect(str).toContain('Voice Presets');
-      expect(str).toContain('Sample preview only');
+      // Capability copy
+      expect(str).toContain('Sample previews only');
+      expect(str).toContain('On-device speech unavailable');
       expect(str).not.toContain('Switch Voice Preset:');
 
-      // Play/Pause button
+      // Preview button
       const playBtn = tree.root.findByProps({
-        accessibilityLabel: 'Play Voice Preview',
+        accessibilityLabel: 'Preview Bella',
       });
       expect(playBtn).toBeTruthy();
     });

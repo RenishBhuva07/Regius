@@ -99,7 +99,9 @@ const SettingsScreen: React.FC = () => {
   const [cacheConfirmVisible, setCacheConfirmVisible] = useState(false);
 
   const [isPlayingPreview, setIsPlayingPreview] = useState(false);
+  const [isPreparingPreview, setIsPreparingPreview] = useState(false);
   const [playingVoiceId, setPlayingVoiceId] = useState<string | null>(null);
+  const previewRequestIdRef = useRef(0);
 
   // Sync profile data and voice settings whenever screen regains focus
   useFocusEffect(
@@ -152,15 +154,10 @@ const SettingsScreen: React.FC = () => {
   const waveAnim4 = useRef(new Animated.Value(0.9)).current;
   const waveAnim5 = useRef(new Animated.Value(0.5)).current;
 
-  // Setup audio preview finished listener
+  // Cleanup audio preview on unmount
   useEffect(() => {
-    const unsubFinished = AudioPlayerService.onPlaybackFinished(() => {
-      setIsPlayingPreview(false);
-      setPlayingVoiceId(null);
-    });
-
     return () => {
-      unsubFinished();
+      previewRequestIdRef.current += 1;
       AudioPlayerService.stop();
     };
   }, []);
@@ -257,20 +254,55 @@ const SettingsScreen: React.FC = () => {
   }, [isPlayingPreview, waveAnim1, waveAnim2, waveAnim3, waveAnim4, waveAnim5]);
 
   const handleTogglePreview = async (voiceId: string) => {
-    if (isPlayingPreview && playingVoiceId === voiceId) {
+    const requestId = ++previewRequestIdRef.current;
+
+    if ((isPlayingPreview || isPreparingPreview) && playingVoiceId === voiceId) {
       await AudioPlayerService.stop();
+      if (previewRequestIdRef.current !== requestId) return;
       setIsPlayingPreview(false);
+      setIsPreparingPreview(false);
       setPlayingVoiceId(null);
-    } else {
-      const targetVoice = VOICES.find(v => v.id === voiceId) || VOICES[0];
-      setPlayingVoiceId(voiceId);
-      setIsPlayingPreview(true);
-      await AudioPlayerService.play({
+      return;
+    }
+
+    const targetVoice = VOICES.find(v => v.id === voiceId) || VOICES[0];
+    setPlayingVoiceId(voiceId);
+    setIsPreparingPreview(true);
+    setIsPlayingPreview(false);
+
+    const ok = await AudioPlayerService.playWithCallbacks(
+      {
         id: targetVoice.id,
         url: targetVoice.previewUrl,
         title: targetVoice.name,
-        artist: 'Kokoro Neural Voice',
-      });
+        artist: 'Regius Voice',
+      },
+      {
+        onStart: () => {
+          if (previewRequestIdRef.current !== requestId) return;
+          setIsPreparingPreview(false);
+          setIsPlayingPreview(true);
+          setPlayingVoiceId(voiceId);
+        },
+        onEnded: () => {
+          if (previewRequestIdRef.current !== requestId) return;
+          setIsPreparingPreview(false);
+          setIsPlayingPreview(false);
+          setPlayingVoiceId(null);
+        },
+        onError: () => {
+          if (previewRequestIdRef.current !== requestId) return;
+          setIsPreparingPreview(false);
+          setIsPlayingPreview(false);
+          setPlayingVoiceId(null);
+        },
+      },
+    );
+
+    if (!ok && previewRequestIdRef.current === requestId) {
+      setIsPreparingPreview(false);
+      setIsPlayingPreview(false);
+      setPlayingVoiceId(null);
     }
   };
 
@@ -399,6 +431,7 @@ const SettingsScreen: React.FC = () => {
           onSelectVoice={handleSelectVoice}
           onOpenVoiceStudio={() => navigation.navigate('VoiceStudioScreen')}
           isPlayingPreview={isPlayingPreview}
+          isPreparingPreview={isPreparingPreview}
           playingVoiceId={playingVoiceId}
           onTogglePreview={handleTogglePreview}
           waveAnims={[waveAnim1, waveAnim2, waveAnim3, waveAnim4, waveAnim5]}

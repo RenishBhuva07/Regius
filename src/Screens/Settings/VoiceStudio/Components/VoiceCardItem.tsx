@@ -1,17 +1,27 @@
-import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { Mic, Play, Square, Check } from 'lucide-react-native';
+import React, { useState } from 'react';
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  StyleSheet,
+  ActivityIndicator,
+} from 'react-native';
+import { Play, Square } from 'lucide-react-native';
+
 import { Fonts } from '../../../../Theme/fonts';
 import { Colors, withAlpha } from '../../../../Assets/StyleUtilities/Colors';
-import { Badge } from '../../../../Common/Badge';
 import { VoiceOption } from '../../Components/types';
 import { isLightColor } from '../../../../Theme/ThemeContext';
 import ResponsivePixels from '../../../../Assets/StyleUtilities/ResponsivePixels';
+import { VoiceAvatar } from './VoiceAvatar';
+import { VoicePortraitBackdrop } from './VoicePortraitBackdrop';
+import { getVoiceVisualTheme } from '../voiceThemes';
 
 export interface VoiceCardItemProps {
   voice: VoiceOption;
   isSelected: boolean;
   isPreviewing: boolean;
+  isPreviewLoading?: boolean;
   onSelectVoice: (voice: VoiceOption) => void;
   onTogglePreview: (voiceId: string) => void;
   isDarkMode?: boolean;
@@ -21,6 +31,7 @@ export interface VoiceCardItemProps {
   surfaceAlt?: string;
   themeAccent?: string;
   cardBg?: string;
+  reduceMotion?: boolean;
 }
 
 export const VoiceCardItem: React.FC<VoiceCardItemProps> = React.memo(
@@ -28,6 +39,7 @@ export const VoiceCardItem: React.FC<VoiceCardItemProps> = React.memo(
     voice,
     isSelected,
     isPreviewing,
+    isPreviewLoading = false,
     onSelectVoice,
     onTogglePreview,
     isDarkMode = false,
@@ -36,52 +48,74 @@ export const VoiceCardItem: React.FC<VoiceCardItemProps> = React.memo(
     borderLight = Colors.RingBorder,
     surfaceAlt = Colors.CreamSurfaceAlt,
     themeAccent = Colors.LavenderPurple,
-    cardBg,
+    cardBg = Colors.PureWhite,
+    reduceMotion = false,
   }) => {
+    const [cardSize, setCardSize] = useState({ width: 0, height: 0 });
+
     const isCardLight = cardBg ? isLightColor(cardBg) : !isDarkMode;
+    const voiceTheme = getVoiceVisualTheme(voice.kokoroVoiceId);
+
+    const avatarSize = ResponsivePixels.size52;
+    const auraMargin = Math.max(6, Math.round(avatarSize * 0.08));
+    const avatarFootprint = avatarSize + auraMargin * 2;
+    const horizontalPadding = ResponsivePixels.size14;
+    const avatarCenterX = horizontalPadding + avatarFootprint / 2;
+    const avatarCenterY =
+      cardSize.height > 0 ? cardSize.height / 2 : ResponsivePixels.size38;
 
     return (
       <View
+        onLayout={e => {
+          const { width, height } = e.nativeEvent.layout;
+          if (width !== cardSize.width || height !== cardSize.height) {
+            setCardSize({ width, height });
+          }
+        }}
         style={[
-          styles.voiceItemRow,
-          isSelected && {
-            backgroundColor: isCardLight
-              ? withAlpha(Colors.CyprusTeal, 0.08)
-              : Colors.VoiceCardDarkSelectedBg,
+          styles.cardContainer,
+          {
+            backgroundColor: cardBg,
+            borderColor: isSelected ? themeAccent : borderLight,
+            borderWidth: isSelected ? 2 : 1.5,
           },
+          isCardLight ? styles.cardShadowLight : styles.cardShadowDark,
         ]}
       >
-        <TouchableOpacity
-          activeOpacity={0.7}
-          style={styles.voiceInfoClickable}
-          onPress={() => onSelectVoice(voice)}
-        >
-          <View
-            style={[
-              styles.voiceAvatar,
-              {
-                backgroundColor: isSelected
-                  ? themeAccent
-                  : surfaceAlt,
-                borderColor: isSelected ? Colors.PureWhite : borderLight,
-              },
-            ]}
-          >
-            <Mic
-              size={ResponsivePixels.size16}
-              color={
-                isSelected
-                  ? isLightColor(themeAccent)
-                    ? Colors.PureBlack
-                    : Colors.PureWhite
-                  : textSecondary
-              }
-              strokeWidth={2.2}
-            />
-          </View>
+        <VoicePortraitBackdrop
+          theme={voiceTheme}
+          width={cardSize.width}
+          height={cardSize.height}
+          centerX={avatarCenterX}
+          centerY={avatarCenterY}
+          radius={ResponsivePixels.size52}
+          quiet={true}
+          idPrefix={`card-${voice.id}`}
+        />
 
-          <View style={styles.voiceMeta}>
-            <View style={styles.voiceNameRow}>
+        <View style={styles.cardRow}>
+          <TouchableOpacity
+            activeOpacity={0.78}
+            style={styles.cardBodyTarget}
+            onPress={() => onSelectVoice(voice)}
+            accessibilityRole="button"
+            accessibilityLabel={`${voice.name}, ${voice.tag}, ${voice.accent}`}
+            accessibilityState={{ selected: isSelected }}
+          >
+            <VoiceAvatar
+              kokoroVoiceId={voice.kokoroVoiceId}
+              size={avatarSize}
+              ringColor={voiceTheme.primaryAccent}
+              ringWidth={2}
+              fallbackBgColor={surfaceAlt}
+              fallbackIconColor={voiceTheme.primaryAccent}
+              isSpeaking={isPreviewing}
+              speakingPrimaryColor={voiceTheme.primaryAccent}
+              speakingSecondaryColor={voiceTheme.secondaryAccent}
+              reduceMotion={reduceMotion}
+            />
+
+            <View style={styles.voiceMeta}>
               <Text
                 style={[
                   styles.voiceName,
@@ -91,52 +125,56 @@ export const VoiceCardItem: React.FC<VoiceCardItemProps> = React.memo(
               >
                 {voice.name}
               </Text>
-              <Badge
-                label={voice.tag}
-                variant={isSelected ? 'purple' : 'neutral'}
-                size="sm"
-              />
+              <Text style={[styles.voiceMetaLine, { color: textSecondary }]}>
+                {voice.tag} · {voice.accent}
+              </Text>
             </View>
-            <Text style={[styles.voiceItemDesc, { color: textSecondary }]}>
-              {voice.personality} • {voice.accent}
-            </Text>
-          </View>
-        </TouchableOpacity>
+          </TouchableOpacity>
 
-        <View style={styles.voiceItemActions}>
           <TouchableOpacity
-            activeOpacity={0.7}
+            activeOpacity={0.75}
             style={[
-              styles.itemPlayBtn,
+              styles.previewIconBtn,
               {
-                backgroundColor: surfaceAlt,
-                borderColor: borderLight,
+                backgroundColor: isPreviewing
+                  ? withAlpha(
+                      voiceTheme.primaryAccent,
+                      isCardLight ? 0.16 : 0.24,
+                    )
+                  : surfaceAlt,
+                borderColor: isPreviewing
+                  ? voiceTheme.primaryAccent
+                  : borderLight,
               },
             ]}
             onPress={() => onTogglePreview(voice.id)}
             accessibilityRole="button"
-            accessibilityLabel={`Preview ${voice.name}`}
+            accessibilityLabel={
+              isPreviewing
+                ? `Stop ${voice.name} preview`
+                : `Preview ${voice.name}`
+            }
+            accessibilityState={{ busy: isPreviewLoading }}
           >
-            {isPreviewing ? (
+            {isPreviewLoading ? (
+              <ActivityIndicator
+                size="small"
+                color={voiceTheme.primaryAccent}
+              />
+            ) : isPreviewing ? (
               <Square
                 size={ResponsivePixels.size14}
-                color={Colors.LavenderPurple}
-                fill={Colors.LavenderPurple}
+                color={voiceTheme.primaryAccent}
+                fill={voiceTheme.primaryAccent}
               />
             ) : (
               <Play
                 size={ResponsivePixels.size14}
-                color={Colors.LavenderPurple}
-                fill={Colors.LavenderPurple}
+                color={voiceTheme.primaryAccent}
+                fill={voiceTheme.primaryAccent}
               />
             )}
           </TouchableOpacity>
-
-          {isSelected && (
-            <View style={styles.activeCheckBadge}>
-              <Check size={ResponsivePixels.size14} color={Colors.PureWhite} strokeWidth={3} />
-            </View>
-          )}
         </View>
       </View>
     );
@@ -144,65 +182,60 @@ export const VoiceCardItem: React.FC<VoiceCardItemProps> = React.memo(
 );
 
 const styles = StyleSheet.create({
-  voiceItemRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+  cardContainer: {
+    borderRadius: ResponsivePixels.size20,
     paddingVertical: ResponsivePixels.size12,
     paddingHorizontal: ResponsivePixels.size14,
+    overflow: 'hidden',
   },
-  voiceInfoClickable: {
+  cardShadowLight: {
+    shadowColor: Colors.PureBlack,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.06,
+    shadowRadius: 12,
+    elevation: 2,
+  },
+  cardShadowDark: {
+    shadowColor: Colors.PureBlack,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.24,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  cardRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    flex: 1,
     gap: ResponsivePixels.size12,
   },
-  voiceAvatar: {
-    width: ResponsivePixels.size40,
-    height: ResponsivePixels.size40,
-    borderRadius: ResponsivePixels.size20,
-    borderWidth: 1,
+  cardBodyTarget: {
+    flex: 1,
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: ResponsivePixels.size12,
+    minHeight: ResponsivePixels.size44,
   },
   voiceMeta: {
     flex: 1,
-  },
-  voiceNameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: ResponsivePixels.size8,
-    marginBottom: ResponsivePixels.size2,
+    gap: ResponsivePixels.size2,
   },
   voiceName: {
-    fontFamily: Fonts.poppins.medium,
-    fontSize: ResponsivePixels.size14_5,
+    fontFamily: Fonts.poppins.semiBold,
+    fontSize: ResponsivePixels.size15_5,
+    letterSpacing: -0.2,
   },
   voiceNameSelected: {
     fontFamily: Fonts.poppins.bold,
   },
-  voiceItemDesc: {
+  voiceMetaLine: {
     fontFamily: Fonts.poppins.regular,
-    fontSize: ResponsivePixels.size11,
+    fontSize: ResponsivePixels.size12_5,
+    lineHeight: ResponsivePixels.size17,
   },
-  voiceItemActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: ResponsivePixels.size8,
-  },
-  itemPlayBtn: {
-    width: ResponsivePixels.size32,
-    height: ResponsivePixels.size32,
-    borderRadius: ResponsivePixels.size16,
+  previewIconBtn: {
+    width: ResponsivePixels.size44,
+    height: ResponsivePixels.size44,
+    borderRadius: ResponsivePixels.size22,
     borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  activeCheckBadge: {
-    width: ResponsivePixels.size22,
-    height: ResponsivePixels.size22,
-    borderRadius: ResponsivePixels.size11,
-    backgroundColor: Colors.LavenderPurple,
     alignItems: 'center',
     justifyContent: 'center',
   },
